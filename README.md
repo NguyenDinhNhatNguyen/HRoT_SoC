@@ -2,7 +2,7 @@
 
 SoC RISC-V hai lõi bất đối xứng với cách ly vật lý và khởi động bảo mật (Hardware Root of Trust & Secure Boot).
 Master Core băm firmware của App Core bằng SHA-256 phần cứng (CPU hoặc Secure DMA), khối Boot_Verifier tự so digest với golden hash trong Boot ROM,
-và App Core chỉ được nhả reset khi phần cứng báo VERIFIED. Ảnh sai thì Boot Guard khóa App tới khi cấp nguồn lại và xóa RAM App.
+và App Core chỉ được nhả reset khi phần cứng báo VERIFIED. Firmware sai thì Boot Guard khóa App tới khi cấp nguồn lại và xóa RAM App.
 
 ## Chạy nhanh (trong WSL, tại thư mục gốc repo)
 

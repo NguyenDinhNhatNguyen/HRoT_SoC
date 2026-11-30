@@ -48,7 +48,7 @@ Lõi Main lấy lệnh từ IMEM. Cùng thiết bị và cách đo như mục tr
 | DE10-Standard | 4.371 ALM | 4.899 | 233.664 bit | Fmax 62,23 MHz, slack setup +2,509 ns | +0,203 ns |
 | DE10-Nano | 4.410 ALM | 4.913 | 233.664 bit | Fmax 56,22 MHz, slack setup +2,213 ns | +0,303 ns |
 
-IMEM đọc ở cạnh lên nên mỗi địa chỉ lệnh mới tốn 1 chu kỳ chờ. Trong `SoC_App_tb` (ảnh đúng), lõi Main chờ lệnh 202.909 trên 365.782 chu kỳ sau khi được nhả (55%).
+IMEM đọc ở cạnh lên nên mỗi địa chỉ lệnh mới tốn 1 chu kỳ chờ. Trong `SoC_App_tb` (firmware hợp lệ), lõi Main chờ lệnh 202.909 trên 365.782 chu kỳ sau khi được nhả (55%).
 
 ## Build sau khi IMEM đọc trước lệnh kế (01/12/2026)
 
@@ -62,7 +62,7 @@ Trong cùng chu kỳ phục vụ một lệnh, IMEM đọc luôn từ kế tiế
 | DE10-Standard | 4.446 ALM | 4.941 | 233.664 bit | Fmax 61,63 MHz, slack setup +2,674 ns | +0,197 ns |
 | DE10-Nano | 4.452 ALM | 4.948 | 233.664 bit | Fmax 53,50 MHz, slack setup +1,307 ns | +0,238 ns |
 
-Chu kỳ lõi Main chờ lệnh trong `SoC_App_tb` (ảnh đúng) giảm từ 202.909 trên 365.782 (55%) xuống 51.700 trên 365.780 (14%).
+Chu kỳ lõi Main chờ lệnh trong `SoC_App_tb` (firmware hợp lệ) giảm từ 202.909 trên 365.782 (55%) xuống 51.700 trên 365.780 (14%).
 
 ## Công suất ước tính
 

@@ -9,7 +9,7 @@ Bus này chỉ có một master là lõi Master.
 
 | Địa chỉ | Khối | Ghi chú |
 | --- | --- | --- |
-| `0x0000_0000` 8 KB | Boot ROM | cổng A: fetch lệnh. Cổng B: lệnh `lw` đọc được ROM, chỉ đọc, ghi → `SLVERR` (để đặt `.rodata` và golden hash trong ROM, I-03). Địa chỉ từ `0x0000_2000` trở lên → `DECERR`, không alias. Nạp từ `firmware_imem.hex`. Firmware hiện đặt golden ở `0xFE0`–`0xFFF` (P-13), linker còn giới hạn ảnh trong 4 KB đầu |
+| `0x0000_0000` 8 KB | Boot ROM | cổng A: fetch lệnh. Cổng B: lệnh `lw` đọc được ROM, chỉ đọc, ghi → `SLVERR` (để đặt `.rodata` và golden hash trong ROM, I-03). Địa chỉ từ `0x0000_2000` trở lên → `DECERR`, không alias. Nạp từ `firmware_imem.hex`. Firmware hiện đặt golden ở `0xFE0`–`0xFFF` (P-13), linker còn giới hạn firmware trong 4 KB đầu |
 | `0x1000_0000` 8 KB | RAM Master | `.rodata/.data/.bss`, stack (`firmware_dmem.hex`). Địa chỉ từ `0x1000_2000` trở lên → `DECERR`. Linker hiện còn dùng 4 KB đầu |
 | `0x4000_0000` 64 KB | Cầu AXI→APB | bus ngoại vi, mỗi slave 4 KB (bảng dưới) |
 | `0x5000_0000` 64 KB | SHA-256 | thanh ghi ở `0x00`–`0x6C`, xem `SHA256_Register_Map.md`. Offset `0x100`–`0xFFFF`: đọc 0, ghi bỏ qua (không alias) |
