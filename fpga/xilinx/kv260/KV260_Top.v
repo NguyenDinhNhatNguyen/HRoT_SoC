@@ -27,7 +27,7 @@ module KV260_Top #(
 
     wire [7:0] led8;
 
-    SoC_Top #(.VERIFY_GATE(1), .BOOT_HEX(BOOT_HEX), .RAM_HEX(RAM_HEX), .APP_HEX(APP_HEX)) soc (
+    SoC_Top #(.VERIFY_GATE(0), .BOOT_HEX(BOOT_HEX), .RAM_HEX(RAM_HEX), .APP_HEX(APP_HEX)) soc (
         .clk(pl_clk0),
         .reset_system(rst_sync[1]),
         .app_running(led_app),

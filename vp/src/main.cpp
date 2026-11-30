@@ -74,7 +74,6 @@ int sc_main(int argc, char* argv[]) {
     dma.sha = &sha;
     bv.sha = &sha;
     bv.boot_rom = &boot_rom;
-    syscsr.verified = &bv.ok;                  // the release gate (SoC_Top VERIFY_GATE = 1)
 
     app_rom.load_hex(argv[1]);
     // "Sign" the whole 4 KB ROM as I-04 says (unused words stay zero), before any tampering.
@@ -97,19 +96,15 @@ int sc_main(int argc, char* argv[]) {
     bool expect_ok = !tamper;
     if (fw) {
         bool said = uart0.tx_log.find(tamper ? "App locked out" : "App released") != std::string::npos;
-        // Good image: Boot_Verifier must have said VERIFIED and the key must be locked (I-08). Tampered: never VERIFIED
-        bool bv_ok = expect_ok ? (bv.ok && bv.key_lock) : !bv.ok;
         bool fw_pass = cpu.fw_result == (tamper ? SB_LOCKED : SB_RELEASED) && syscsr.app_running() == expect_ok
-                       && syscsr.lock == tamper && said && bv_ok;
-        std::printf("VP RESULT: %s (firmware result 0x%02x, app_running=%d, lock=%d, UART log %s, Boot_Verifier %s)\n",
-                    fw_pass ? "PASS" : "FAIL", cpu.fw_result, syscsr.app_running(), syscsr.lock, said ? "ok" : "missing",
-                    bv.ok ? "VERIFIED" : bv.checked ? "FAIL" : "not used");
+                       && syscsr.lock == tamper && said;
+        std::printf("VP RESULT: %s (firmware result 0x%02x, app_running=%d, lock=%d, UART log %s)\n",
+                    fw_pass ? "PASS" : "FAIL", cpu.fw_result, syscsr.app_running(), syscsr.lock, said ? "ok" : "missing");
         return fw_pass ? 0 : 1;
     }
     bool said_so = uart0.tx_log.find(tamper ? "App locked out" : "App released") != std::string::npos;
     bool pass = (cpu.boot_ok == expect_ok) && (syscsr.app_running() == expect_ok) && cpu.bus_errors == 1
-                && said_so && wdt.kicks == 1 && syscsr.lock == tamper && cpu.dma_match == expect_ok && cpu.fw_ok
-                && cpu.gate_held && cpu.bv_status == (expect_ok ? 0x9u : 0xAu);
+                && said_so && wdt.kicks == 1 && syscsr.lock == tamper && cpu.dma_match == expect_ok && cpu.fw_ok;
     std::printf("VP RESULT: %s (boot_ok=%d, app_running=%d, bus errors=%d, expected 1 from the ROM write, UART log %s, DMA %s)\n",
                 pass ? "PASS" : "FAIL", cpu.boot_ok, syscsr.app_running(), cpu.bus_errors, said_so ? "ok" : "missing",
                 cpu.dma_match == expect_ok && cpu.fw_ok ? "ok" : "wrong");

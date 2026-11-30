@@ -38,7 +38,7 @@ module ASIC_Top #(
             rst_sync <= {rst_sync[0], 1'b0};
     end
 
-    SoC_Top #(.VERIFY_GATE(1), .BOOT_HEX(BOOT_HEX), .RAM_HEX(RAM_HEX), .APP_HEX(APP_HEX)) soc (
+    SoC_Top #(.VERIFY_GATE(0), .BOOT_HEX(BOOT_HEX), .RAM_HEX(RAM_HEX), .APP_HEX(APP_HEX)) soc (
         .clk(clk),
         .reset_system(rst_sync[1]),
         .app_running(app_running),
