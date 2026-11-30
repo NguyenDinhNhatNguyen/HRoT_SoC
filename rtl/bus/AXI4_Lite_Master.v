@@ -61,6 +61,8 @@ module AXI4_Lite_Master (
             M_AXI_BREADY  <= 0;
             M_AXI_ARVALID <= 0; 
             M_AXI_RREADY  <= 0;
+            M_AXI_AWADDR  <= 32'b0;     // the Master RAM decodes its SRAM bank from the address, also when idle
+            M_AXI_ARADDR  <= 32'b0;
             err_valid     <= 0;
             err_write     <= 0;
             err_resp      <= 2'b00;
