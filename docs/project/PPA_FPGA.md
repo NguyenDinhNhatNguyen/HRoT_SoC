@@ -50,6 +50,20 @@ Lõi Main lấy lệnh từ IMEM. Cùng thiết bị và cách đo như mục tr
 
 IMEM đọc ở cạnh lên nên mỗi địa chỉ lệnh mới tốn 1 chu kỳ chờ. Trong `SoC_App_tb` (ảnh đúng), lõi Main chờ lệnh 202.909 trên 365.782 chu kỳ sau khi được nhả (55%).
 
+## Build sau khi IMEM đọc trước lệnh kế (01/12/2026)
+
+Trong cùng chu kỳ phục vụ một lệnh, IMEM đọc luôn từ kế tiếp và giữ lệnh đang phục vụ trong một thanh ghi. Lệnh liền nhau không còn phải chờ, lệnh nhảy chờ 1 chu kỳ.
+
+| Kit | Logic | Thanh ghi | Bộ nhớ | Tốc độ | Hold |
+| --- | --- | --- | --- | --- | --- |
+| DE2 | 10.304 LE (31%) | 4.768 | 233.472 bit | Fmax 53,07 MHz, slack setup +1,157 ns | +0,391 ns |
+| Artix-7 100T | 5.955 LUT | 4.538 FF | 4,5 tile BRAM | WNS +2,926 ns | +0,021 ns |
+| KV260 | 5.865 LUT | 4.502 FF | 4,5 tile BRAM | WNS +5,085 ns | +0,012 ns |
+| DE10-Standard | 4.446 ALM | 4.941 | 233.664 bit | Fmax 61,63 MHz, slack setup +2,674 ns | +0,197 ns |
+| DE10-Nano | 4.452 ALM | 4.948 | 233.664 bit | Fmax 53,50 MHz, slack setup +1,307 ns | +0,238 ns |
+
+Chu kỳ lõi Main chờ lệnh trong `SoC_App_tb` (ảnh đúng) giảm từ 202.909 trên 365.782 (55%) xuống 51.700 trên 365.780 (14%).
+
 ## Công suất ước tính
 
 Đây là ước tính với toggle rate mặc định, không phải số đo, độ tin cậy do chính công cụ báo là thấp. Chỉ dùng để so sánh các thiết kế với nhau, không dùng làm công suất thực của chip.

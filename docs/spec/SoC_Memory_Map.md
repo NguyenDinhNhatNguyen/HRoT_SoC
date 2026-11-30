@@ -154,7 +154,7 @@ Firewall cho lõi Secure ghi thanh ghi khối SPI, đọc ROM (SPI), ghi IMEM v�
 | Còn reset | OKAY | `SLVERR`, không đổi dữ liệu | OKAY | Không chạy |
 | Đã được nhả | `SLVERR`, không đổi dữ liệu | `SLVERR` | `SLVERR` | Chỉ lấy lệnh |
 
-IMEM rộng 4 KB, đọc ở cạnh lên, dữ liệu có sau 1 chu kỳ. Khi lấy lệnh, IMEM giữ `instr_stall` = 1 cho tới khi lệnh của địa chỉ đang hỏi đã có (I-09). Lệnh lấy ngoài `0x0000_0000`..`0x0000_0FFF` trả về từ `0x0000_0000`, lõi coi là lệnh không hợp lệ (`mcause` 2).
+IMEM rộng 4 KB, đọc ở cạnh lên, dữ liệu có sau 1 chu kỳ. Khi lấy lệnh, IMEM đọc trước từ kế tiếp: lệnh liền nhau hoặc lõi đứng yên không phải chờ, lệnh nhảy chờ 1 chu kỳ qua `instr_stall` (I-09). Lệnh lấy ngoài `0x0000_0000`..`0x0000_0FFF` trả về từ `0x0000_0000`, lõi coi là lệnh không hợp lệ (`mcause` 2).
 
 ### Bus phía Normal
 
