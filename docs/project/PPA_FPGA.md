@@ -22,6 +22,20 @@ Fmax ước tính của Vivado = 1000 / (20 − WNS) MHz, Vivado không in Fmax 
 
 DE10 đo ngày 25/11/2026. Hai bản dùng `fpga/intel/de10/Data_Memory.v` thay cho `rtl/mem/Data_Memory.v`, vì Quartus 13.0sp1 dựng bản chung bằng flip-flop trên Cyclone V nên thiết kế không vừa chip. Bản thay đã so với bản gốc ở mức khối (10.180 lần đọc, 0 sai khác), chưa mô phỏng cả SoC. Timing model của chip là Preliminary, chân chưa gán, mã chip chưa đối chiếu với board. Fmax và slack lấy ở model Slow chậm nhất (Standard 85 °C, Nano 100 °C). Logic đếm bằng ALM nên không so trực tiếp với LE của DE2.
 
+## Build kiểm ngày 01/12/2026
+
+Sau khi gỡ Boot_Verifier, Secure DMA và nâng Secure ROM, RAM lên 8 KB (commit `5375ec7`). Chỉ đo tài nguyên và timing ở 50 MHz, chưa đo lại công suất. Các bảng khác trong file này vẫn là số của thiết kế cũ.
+
+| Kit | Thiết bị | Logic | Thanh ghi | Bộ nhớ | Tốc độ | Hold |
+| --- | --- | --- | --- | --- | --- | --- |
+| DE2 | `EP2C35F672C6` | 10.016 LE (30%) | 4.630 | 200.704 bit | Fmax 53,46 MHz, slack setup +1,296 ns | +0,391 ns |
+| Artix-7 | `xc7a100tcsg324-1` | 5.379 LUT | 4.102 FF | 3,5 tile BRAM | WNS +2,702 ns | +0,037 ns |
+| KV260 | `xck26-sfvc784-2LV-c` | 5.302 LUT | 4.065 FF | 3,5 tile BRAM | WNS +6,184 ns | +0,011 ns |
+| DE10-Standard | `5CSXFC6D6F31C6` | 4.319 ALM | 4.821 | 200.896 bit | Fmax 59,08 MHz, slack setup +2,871 ns | +0,206 ns |
+| DE10-Nano | `5CSEBA6U23I7` | 4.344 ALM | 4.815 | 200.896 bit | Fmax 53,76 MHz, slack setup +1,399 ns | +0,220 ns |
+
+Artix-7 lần này dùng chip khác với bảng trên (35T) nên không so trực tiếp. Hai bản DE10 đã gán chân (`fpga/intel/de10/de10_pins.tcl`) và dùng top `DE10_Top.v`. Quartus 13.0sp1 không xuất file `.sof` cho hai chip này, muốn nạp board cần Quartus mới hơn. Chưa thử trên board.
+
 ## Công suất ước tính
 
 Đây là ước tính với toggle rate mặc định, không phải số đo, độ tin cậy do chính công cụ báo là thấp. Chỉ dùng để so sánh các thiết kế với nhau, không dùng làm công suất thực của chip.
@@ -45,7 +59,7 @@ Tổng công suất của KV260 do bộ xử lý PS (Zynq UltraScale+) quyết �
 | KV260 | `make kv260` | `fpga/xilinx/kv260/build/utilization.rpt`, `timing_summary.rpt`, `power.rpt` |
 | DE10 | trong `fpga/intel/de10`: `quartus_sh -t build.tcl <standard hoặc nano> <boot.hex> <zero.hex> <app.hex>` sau `make hex` | `fpga/intel/de10/build/<bản>/output_files/hrot_de10.fit.summary`, `hrot_de10.sta.rpt`, `hrot_de10.pow.summary` |
 
-Kiểm nhanh sau mỗi lần đo DE2: bộ nhớ phải còn 135.168 bit và `RISCV_Core:master_core` phải có trong `hrot_de2.map.rpt`. Lần đo 07/11 đạt cả hai.
+Kiểm nhanh sau mỗi lần đo DE2: bộ nhớ phải còn 200.704 bit (135.168 bit trước khi nâng lên 8 KB) và `RISCV_Core:master_core` phải có trong `hrot_de2.map.rpt`. Lần đo 07/11 đạt cả hai.
 
 Virtex-7 chưa đo: máy hiện tại không có chip Virtex-7 trong Vivado. Khi có license, chạy `build.tcl` của Artix-7 với `-tclargs <mã chip>`.
 
