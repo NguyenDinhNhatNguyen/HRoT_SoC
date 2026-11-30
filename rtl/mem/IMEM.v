@@ -4,8 +4,7 @@
 // IMEM: 4 KB shared instruction memory of the two-world design (SoC_Memory_Map.md). One port, rising edge,
 // full words only, so it maps to one block RAM or one SRAM macro. The port belongs to one side at a time:
 //   released = 0 (Normal core in reset): zeroization first, then the Secure write, otherwise the Secure read
-//     unlocked: the Secure side writes, reads answer rerr
-//     locked  : the Secure side reads (data one cycle after reg_raddr), writes answer werr
+//     (data one cycle after reg_raddr)
 //   released = 1: the Normal core fetches, every Secure access answers an error
 // A new fetch address raises fetch_stall for one cycle (instr_stall, I-09). A fetch outside the 4 KB answers
 // 32'h0, an illegal instruction, so it never wraps around to a stored word.
@@ -21,7 +20,6 @@ module IMEM (
     output wire        fetch_stall,
 
     // from SYSCSR
-    input  wire        locked,          // IMEM_CTRL.LOCK
     input  wire        zero_en,         // Boot Guard zeroization
     input  wire [9:0]  zero_addr,
 
@@ -35,8 +33,8 @@ module IMEM (
     output wire        werr,
     output wire        rerr
 );
-    assign werr = reg_wen & (locked | released | (reg_wstrb != 4'hF));
-    assign rerr = ~locked | released;
+    assign werr = reg_wen & (released | (reg_wstrb != 4'hF));
+    assign rerr = released;
 
     wire       wr_secure = reg_wen & ~werr;
     wire       wr        = zero_en | wr_secure;
@@ -49,7 +47,7 @@ module IMEM (
     reg [31:0] q;
     // Low power: the RAM rests unless something is written or a read is needed. On the fetch side only the
     // first cycle of a new address reads, q then holds. The ASIC wrapper drives the macro CEN with ~en.
-    wire en = wr | (released ? fetch_stall : locked);
+    wire en = wr | (released ? fetch_stall : 1'b1);
     always @(posedge clk) begin
         if (en) begin
             if (wr)
