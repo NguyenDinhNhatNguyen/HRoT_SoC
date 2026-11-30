@@ -6,7 +6,8 @@
 // which this black box leaves out.
 (* blackbox *)
 module Dual_Port_ROM #(
-    parameter INIT_FILE = ""
+    parameter INIT_FILE = "",
+    parameter WORDS     = 1024
 )(
     input             clk,
     input      [31:0] addrA,

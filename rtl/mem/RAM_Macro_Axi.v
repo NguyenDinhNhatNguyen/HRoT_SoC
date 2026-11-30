@@ -1,7 +1,7 @@
 `timescale 1ns / 1ps
 `default_nettype none
 
-// RAM_Macro_Axi: the 4 KB Master RAM on one SRAM hard macro (sram_2k_macro) for the ASIC build.
+// RAM_Macro_Axi: the 8 KB Master RAM on two SRAM hard macros (sram_2k_macro) for the ASIC build.
 // It sits behind AXI4_Lite_Slave_Template, which has no wait signal, so the macro read delay is
 // hidden in cycles the template already spends:
 //   read   cycle 0 (template IDLE, ARVALID high): the macro reads raddr, and it keeps reading raddr
@@ -28,7 +28,7 @@ module RAM_Macro_Axi (
     wire        full = reg_wen & (reg_wstrb == 4'hF);
 
     reg         pend_q;                 // cycle 2 of a partial write
-    reg  [9:0]  a_q;
+    reg  [10:0] a_q;
     reg  [31:0] d_q;
     reg  [3:0]  s_q;
     always @(posedge clk or posedge rst) begin
@@ -37,31 +37,50 @@ module RAM_Macro_Axi (
     end
     always @(posedge clk) begin
         if (part) begin
-            a_q <= reg_waddr[11:2];
+            a_q <= reg_waddr[12:2];
             d_q <= reg_wdata;
             s_q <= reg_wstrb;
         end
     end
 
+    // 8 KB on two 4 KB macros, the word address bit 10 picks the bank. Only that bank is enabled
+    wire [31:0] q0, q1;
     wire [31:0] q;
     wire [31:0] merged = {s_q[3] ? d_q[31:24] : q[31:24],
                           s_q[2] ? d_q[23:16] : q[23:16],
                           s_q[1] ? d_q[15:8]  : q[15:8],
                           s_q[0] ? d_q[7:0]   : q[7:0]};
     wire        wr = pend_q | full;
+    wire [10:0] a  = pend_q ? a_q : (reg_wen ? reg_waddr[12:2] : reg_raddr[12:2]);
 
-    sram_2k_macro u_macro (
+    reg         bank_q;                 // bank of the address given in the last cycle: its Q is the valid one
+    always @(posedge clk or posedge rst) begin
+        if (rst) bank_q <= 1'b0;
+        else     bank_q <= a[10];
+    end
+    assign q = bank_q ? q1 : q0;
+
+    sram_2k_macro u_macro0 (
         .CLK(clk),
-        .CEN(rst),                  // off while in reset: the control inputs may still be unknown then
+        .CEN(rst | a[10]),              // off while in reset: the control inputs may still be unknown then
         .WEN(~wr),
-        .A(pend_q ? a_q : (reg_wen ? reg_waddr[11:2] : reg_raddr[11:2])),
+        .A(a[9:0]),
         .D(pend_q ? merged : reg_wdata),
-        .Q(q)
+        .Q(q0)
+    );
+
+    sram_2k_macro u_macro1 (
+        .CLK(clk),
+        .CEN(rst | ~a[10]),
+        .WEN(~wr),
+        .A(a[9:0]),
+        .D(pend_q ? merged : reg_wdata),
+        .Q(q1)
     );
 
     assign reg_rdata = q;
 
-    wire unused = &{1'b0, reg_waddr[31:12], reg_waddr[1:0], reg_raddr[31:12], reg_raddr[1:0]};
+    wire unused = &{1'b0, reg_waddr[31:13], reg_waddr[1:0], reg_raddr[31:13], reg_raddr[1:0]};
 endmodule
 
 `default_nettype wire

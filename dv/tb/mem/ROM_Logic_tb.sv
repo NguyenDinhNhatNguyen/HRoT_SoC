@@ -7,7 +7,7 @@
 //  - the two ports are independent: a change on one never moves the other
 // Run from sim/: vsim -c -do run_rom.do. Ends with "ROM_Logic_tb RESULT: PASS|FAIL".
 module ROM_Logic_tb;
-    reg  [31:0] boot_ref [0:1023];
+    reg  [31:0] boot_ref [0:2047];
     reg  [31:0] app_ref  [0:1023];
     reg  [31:0] aA0 = 0, aB0 = 0, aA1 = 0, aB1 = 0;
     wire [31:0] dA0, dB0, dA1, dB1;
@@ -28,7 +28,8 @@ module ROM_Logic_tb;
     endtask
 
     initial begin
-        for (i = 0; i < 1024; i = i + 1) begin boot_ref[i] = 32'h0; app_ref[i] = 32'h0; end
+        for (i = 0; i < 2048; i = i + 1) boot_ref[i] = 32'h0;
+        for (i = 0; i < 1024; i = i + 1) app_ref[i] = 32'h0;
         $readmemh("../fw/build/firmware_imem.hex", boot_ref);
         $readmemh("../fw/build/app_firmware.hex", app_ref);
 
@@ -44,11 +45,17 @@ module ROM_Logic_tb;
             chk(dA0, boot_ref[i], "boot A with B moving", i);
             chk(dB0, boot_ref[(i + 517) % 1024], "boot B with A moving", i);
         end
+        // upper half of the 8 KB Boot ROM (zero in today's firmware) is its own range, not an alias
+        for (i = 1024; i < 2048; i = i + 1) begin
+            aA0 = i * 4; aB0 = i * 4; #1;
+            chk(dA0, boot_ref[i], "boot port A upper", i);
+            chk(dB0, boot_ref[i], "boot port B upper", i);
+        end
         for (n = 0; n < 20000; n = n + 1) begin
-            aA0 = {$urandom} & 32'hFFC; aB0 = {$urandom} & 32'hFFC;
+            aA0 = {$urandom} & 32'h1FFC; aB0 = {$urandom} & 32'h1FFC;
             aA1 = {$urandom} & 32'hFFC; aB1 = {$urandom} & 32'hFFC; #1;
-            chk(dA0, boot_ref[aA0[11:2]], "random boot A", aA0[11:2]);
-            chk(dB0, boot_ref[aB0[11:2]], "random boot B", aB0[11:2]);
+            chk(dA0, boot_ref[aA0[12:2]], "random boot A", aA0[12:2]);
+            chk(dB0, boot_ref[aB0[12:2]], "random boot B", aB0[12:2]);
             chk(dA1, app_ref[aA1[11:2]],  "random app A",  aA1[11:2]);
             chk(dB1, app_ref[aB1[11:2]],  "random app B",  aB1[11:2]);
         end

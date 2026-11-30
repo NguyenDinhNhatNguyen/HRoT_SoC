@@ -68,6 +68,8 @@ import sys
 
 text = open(sys.argv[1]).read()
 init = {"master_ram": "firmware_dmem.hex", "boot_rom": "firmware_imem.hex", "app_ram": "", "app_rom": "app_firmware.hex"}
+# The 8 KB memories of the Secure world need their size when the netlist lost the parameter
+size = {"master_ram": ("MEM_SIZE", 2048), "boot_rom": ("WORDS", 2048)}
 found = re.findall(r"^\s*((?:Data_Memory|Dual_Port_ROM)\w*)\s*(#\s*\(.*?\)\s*)?(\\?\w+)\s*\(", text, re.M | re.S)
 shim = ["// Written by asic/gls/run.sh: maps the memory module names of the netlist to the RTL models", "`timescale 1ns / 1ps"]
 seen = set()
@@ -81,6 +83,8 @@ for mod, par, inst in found:
         # image name is set from outside
         if not par:
             params.append('    defparam ASIC_Top_tb.dut.soc.%s.INIT_FILE = "%s";' % (inst, init[inst]))
+            if inst in size:
+                params.append('    defparam ASIC_Top_tb.dut.soc.%s.%s = %d;' % ((inst,) + size[inst]))
         continue
     if mod in seen:
         continue
@@ -88,13 +92,14 @@ for mod, par, inst in found:
     if mod.startswith("Data_Memory"):
         shim.append("module %s (input clk, input MemWrite, input MemRead, input [31:0] addr, input [31:0] write_data,"
                     " input [3:0] wstrb, output [31:0] read_data);" % mod)
-        shim.append('    Data_Memory #(.INIT_FILE("%s")) m (.clk(clk), .MemWrite(MemWrite), .MemRead(MemRead), .addr(addr),'
-                    " .write_data(write_data), .wstrb(wstrb), .read_data(read_data));" % init[inst])
+        shim.append('    Data_Memory #(%s.INIT_FILE("%s")) m (.clk(clk), .MemWrite(MemWrite), .MemRead(MemRead), .addr(addr),'
+                    " .write_data(write_data), .wstrb(wstrb), .read_data(read_data));"
+                    % (".%s(%d), " % size[inst] if inst in size else "", init[inst]))
     else:
         shim.append("module %s (input clk, input [31:0] addrA, output [31:0] dataOutA, input [31:0] addrB,"
                     " output [31:0] dataOutB);" % mod)
-        shim.append('    Dual_Port_ROM #(.INIT_FILE("%s")) m (.clk(clk), .addrA(addrA), .dataOutA(dataOutA), .addrB(addrB),'
-                    " .dataOutB(dataOutB));" % init[inst])
+        shim.append('    Dual_Port_ROM #(%s.INIT_FILE("%s")) m (.clk(clk), .addrA(addrA), .dataOutA(dataOutA), .addrB(addrB),'
+                    " .dataOutB(dataOutB));" % (".%s(%d), " % size[inst] if inst in size else "", init[inst]))
     shim.append("endmodule")
 shim.append("module gls_mem_params;")
 shim.extend(params)
@@ -107,7 +112,7 @@ print("memory black boxes in the netlist: %d, SRAM macros: %d, wrappers written:
 # Each RAM is a black box or a macro, never both. The ROMs are both black boxes or both logic
 rams = len(insts & {"master_ram", "app_ram"})
 roms = len(insts & {"boot_rom", "app_rom"})
-if (rams, n_macro) not in ((2, 0), (0, 2)) or roms not in (0, 2) or len(found) != rams + roms:
+if (rams, n_macro) not in ((2, 0), (0, 3)) or roms not in (0, 2) or len(found) != rams + roms:
     sys.exit("unexpected memories: %d RAM black boxes, %d ROM black boxes, %d SRAM macros" % (rams, roms, n_macro))
 PY
 

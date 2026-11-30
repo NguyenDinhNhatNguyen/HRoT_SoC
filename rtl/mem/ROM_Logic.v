@@ -1,7 +1,7 @@
 `timescale 1ns / 1ps
 `default_nettype none
 
-// ROM_Logic: the 4 KB Boot ROM and App ROM as logic for the ASIC build. Drop-in for Dual_Port_ROM
+// ROM_Logic: the 8 KB Boot ROM and the 4 KB App ROM as logic for the ASIC build. Drop-in for Dual_Port_ROM
 // (same ports), selected in SoC_Top by `define ROM_LOGIC. The image comes from ROM_Image_Boot and
 // ROM_Image_App, generated from the firmware hex by fw/tools/gen_rom_v.py (make rom-images).
 //  - IMAGE = 0 is the Boot ROM, IMAGE = 1 is the App ROM
@@ -22,15 +22,15 @@ module ROM_Logic #(
 );
     generate
         if (IMAGE == 0) begin : g_boot
-            ROM_Image_Boot port_a (.a(addrA[11:2]), .d(dataOutA));
-            ROM_Image_Boot port_b (.a(addrB[11:2]), .d(dataOutB));
+            ROM_Image_Boot port_a (.a(addrA[12:2]), .d(dataOutA));
+            ROM_Image_Boot port_b (.a(addrB[12:2]), .d(dataOutB));
         end else begin : g_app
             ROM_Image_App port_a (.a(addrA[11:2]), .d(dataOutA));
             ROM_Image_App port_b (.a(addrB[11:2]), .d(dataOutB));
         end
     endgenerate
 
-    wire unused = &{1'b0, addrA[31:12], addrA[1:0], addrB[31:12], addrB[1:0]};
+    wire unused = &{1'b0, addrA[31:13], addrA[1:0], addrB[31:13], addrB[1:0]};
 endmodule
 
 `default_nettype wire

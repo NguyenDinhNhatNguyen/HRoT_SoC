@@ -57,7 +57,7 @@ set RPT      $OUT/reports/synthesis
 set SRAM     [env_or SRAM 0]
 set ROM      [env_or ROM 0]
 set N_MEM    [expr {($SRAM ? 0 : 2) + ($ROM ? 0 : 2)}]   ;# black boxes left: 2 RAMs unless SRAM=1, 2 ROMs unless ROM=1
-set N_MACRO  [expr {$SRAM ? 2 : 0}]      ;# sram_2k_macro instances expected
+set N_MACRO  [expr {$SRAM ? 3 : 0}]      ;# sram_2k_macro instances expected
 file mkdir $OUT $AUDIT $RPT
 
 # Library: standard cells, slow corner

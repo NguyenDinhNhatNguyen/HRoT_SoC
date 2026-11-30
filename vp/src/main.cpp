@@ -41,14 +41,14 @@ int sc_main(int argc, char* argv[]) {
     VP_Bus              bus("bus", {{"to_syscsr",  vp_map::SYSCSR,   0x1000},
                                     {"to_sha",     vp_map::SHA256,   0x1000},
                                     {"to_approm",  vp_map::APP_ROM,  0x1000},
-                                    {"to_bootrom", vp_map::BOOT_ROM, 0x1000},
+                                    {"to_bootrom", vp_map::BOOT_ROM, 0x2000},
                                     {"to_uart0",   vp_map::UART0,    0x1000},
                                     {"to_timer0",  vp_map::TIMER0,   0x1000},
                                     {"to_wdt",     vp_map::WDT,      0x1000}});
     SYSCSR_VP           syscsr("syscsr");
     SHA256_VP_Wrapper   sha("sha");
     Memory_VP           app_rom("app_rom", 4096, true);
-    Memory_VP           boot_rom("boot_rom", 4096, true);
+    Memory_VP           boot_rom("boot_rom", 8192, true);
     UART0_VP            uart0("uart0");
     TIMER0_VP           timer0("timer0");
     WDT_VP              wdt("wdt");

@@ -18,8 +18,8 @@ import sys
 ROM_WORDS = 1024
 
 
-def read_hex(path):
-    words = [0] * ROM_WORDS
+def read_hex(path, size=ROM_WORDS):
+    words = [0] * size
     addr = 0
     with open(path) as f:
         for line in f:
@@ -27,8 +27,8 @@ def read_hex(path):
                 if tok.startswith("@"):
                     addr = int(tok[1:], 16)
                     continue
-                if addr >= ROM_WORDS:
-                    sys.exit("%s: word %d is outside the 4 KB App ROM" % (path, addr))
+                if addr >= size:
+                    sys.exit("%s: word %d is outside the %d KB ROM" % (path, addr, size // 256))
                 words[addr] = int(tok, 16)
                 addr += 1
     return words

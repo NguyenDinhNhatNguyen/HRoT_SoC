@@ -125,15 +125,15 @@ module SoC_Top #(
     // ---------------- Address decode (1 master, 6 slaves) ----------------
     // Slave order: 0 = RAM, 1 = APB bridge, 2 = SHA-256, 3 = App ROM port B, 4 = Boot ROM port B,
     // 5 = default (DECERR)
-    // The three memories are 4 KB, so they decode 4 KB and everything above answers DECERR instead of
-    // aliasing back onto the memory. SHA-256 and the APB bridge
+    // Boot ROM and Master RAM are 8 KB, the App ROM 4 KB. Each decodes its own size and everything above
+    // answers DECERR instead of aliasing back onto the memory. SHA-256 and the APB bridge
     // keep a 64 KB window, they handle the empty part themselves
-    wire [4:0] hit_w = {M_AXI_AWADDR[31:12] == 20'h00000, M_AXI_AWADDR[31:12] == 20'h60000,
+    wire [4:0] hit_w = {M_AXI_AWADDR[31:13] == 19'h00000, M_AXI_AWADDR[31:12] == 20'h60000,
                         M_AXI_AWADDR[31:16] == 16'h5000,  M_AXI_AWADDR[31:16] == 16'h4000,
-                        M_AXI_AWADDR[31:12] == 20'h10000};
-    wire [4:0] hit_r = {M_AXI_ARADDR[31:12] == 20'h00000, M_AXI_ARADDR[31:12] == 20'h60000,
+                        M_AXI_AWADDR[31:13] == 19'h08000};
+    wire [4:0] hit_r = {M_AXI_ARADDR[31:13] == 19'h00000, M_AXI_ARADDR[31:12] == 20'h60000,
                         M_AXI_ARADDR[31:16] == 16'h5000,  M_AXI_ARADDR[31:16] == 16'h4000,
-                        M_AXI_ARADDR[31:12] == 20'h10000};
+                        M_AXI_ARADDR[31:13] == 19'h08000};
     wire [5:0] sel_w = {~|hit_w, hit_w};
     wire [5:0] sel_r = {~|hit_r, hit_r};
 
@@ -242,7 +242,7 @@ module SoC_Top #(
         .reg_rdata(reg_rdata[0])
     );
 `else
-    Data_Memory #(.INIT_FILE(RAM_HEX)) master_ram (
+    Data_Memory #(.MEM_SIZE(2048), .INIT_FILE(RAM_HEX)) master_ram (
         .clk(clk),
         .MemWrite(reg_wen[0]),
         .MemRead(1'b1),
@@ -258,7 +258,7 @@ module SoC_Top #(
     // `define ROM_LOGIC (ASIC build, P-21): the ROM is logic generated from the firmware hex (BOOT_HEX is not used)
     ROM_Logic #(.IMAGE(0)) boot_rom (
 `else
-    Dual_Port_ROM #(.INIT_FILE(BOOT_HEX)) boot_rom (
+    Dual_Port_ROM #(.WORDS(2048), .INIT_FILE(BOOT_HEX)) boot_rom (
 `endif
         .clk(clk),
         .addrA(boot_addr),
