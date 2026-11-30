@@ -1,7 +1,6 @@
 #include "sb_mock.h"
 #include "secure_boot.h"
 #include "soc_map.h"
-#include "sha256_mock.h"
 #include <string.h>
 
 sb_mock_t g_sb;
@@ -11,32 +10,6 @@ void sb_mock_reset(void)
     memset(&g_sb, 0, sizeof g_sb);
     g_sb.bus_err_word = -1;
     g_sb.baud_div = 26;
-    g_sb.verify_gate = 1;
-}
-
-/* Boot_Verifier CHECK, like the RTL: needs a finished digest in SHA-256 (the CPU hash left it in sha256_mock)
- * and APP_VER >= MIN_VER, then compares the 8 HASH words with the golden slot read as big-endian words */
-static void bv_run(void)
-{
-    uint32_t i;
-    uint32_t w;
-    int ok = g_mock.done && !g_mock.busy && g_sb.bv_app_ver >= g_sb.bv_min_ver;
-
-    g_sb.bv_checked = 1;
-    g_sb.bv_checks++;
-    for (i = 0u; ok && i < 8u; i++) {
-        const uint8_t *gd = &g_sb.golden[4u * i];
-        w = ((uint32_t)gd[0] << 24) | ((uint32_t)gd[1] << 16) | ((uint32_t)gd[2] << 8) | (uint32_t)gd[3];
-        if (w != g_mock.digest[i])
-            ok = 0;
-    }
-    if (g_sb.bv_force_fail)
-        ok = 0;
-    g_sb.bv_ok = ok;
-    g_sb.bv_fail = !ok;
-    if (ok && g_sb.bv_app_ver > g_sb.bv_min_ver)
-        g_sb.bv_min_ver = g_sb.bv_app_ver;
-    g_sb.bv_busy_polls = 2u;
 }
 
 /* App ROM port B read by the CPU: one aligned 32-bit word, little-endian like the RISC-V core sees it.
@@ -87,18 +60,6 @@ uint32_t hal_host_mmio_read32(uintptr_t addr)
     case SOC_APP_ROM_BASE + SB_APP_VER_OFF:
         memcpy(&w, &g_sb.app_rom[SB_APP_VER_OFF], 4);
         return w;
-    case SOC_BV_BASE + BV_STATUS:
-        if (g_sb.bv_checked && (g_sb.bv_never_done || g_sb.bv_busy_polls != 0u)) {
-            if (!g_sb.bv_never_done)
-                g_sb.bv_busy_polls--;
-            return BV_ST_CHECKED | BV_ST_BUSY | (g_sb.bv_key_lock ? BV_ST_KEY_LOCKED : 0u);
-        }
-        return (g_sb.bv_checked ? BV_ST_CHECKED : 0u) | (g_sb.bv_key_lock ? BV_ST_KEY_LOCKED : 0u)
-               | (g_sb.bv_ok ? BV_ST_VERIFIED : 0u) | (g_sb.bv_fail ? BV_ST_FAIL : 0u);
-    case SOC_BV_BASE + BV_APP_VER:
-        return g_sb.bv_app_ver;
-    case SOC_BV_BASE + BV_MIN_VER:
-        return g_sb.bv_min_ver;
     case SOC_SYSCSR_BASE + SYSCSR_BUS_ERR:
         return g_sb.bus_err;
     case SOC_SYSCSR_BASE + SYSCSR_BUS_ERR_ADDR:
@@ -130,19 +91,7 @@ void hal_host_mmio_write32(uintptr_t addr, uint32_t val)
 {
     switch (addr) {
     case SOC_SYSCSR_BASE + SYSCSR_APP_CTRL:
-        g_sb.app_ctrl = (val & 1u) && (g_sb.bv_ok || !g_sb.verify_gate) && !g_sb.app_run_stuck;
-        return;
-    case SOC_BV_BASE + BV_APP_VER:
-        if (!g_sb.bv_checked)
-            g_sb.bv_app_ver = val;
-        return;
-    case SOC_BV_BASE + BV_CTRL:
-        if (val & BV_CTRL_KEY_LOCK)
-            g_sb.bv_key_lock = 1;
-        if ((val & BV_CTRL_CHECK) && !g_sb.bv_checked)
-            bv_run();
-        else if (val & BV_CTRL_CHECK)
-            g_sb.bad_access++;                              /* a second CHECK: the driver must not try */
+        g_sb.app_ctrl = (val & 1u) && !g_sb.app_run_stuck;
         return;
     case SOC_SYSCSR_BASE + SYSCSR_BUS_ERR:
         if (val & BUS_ERR_VALID) {

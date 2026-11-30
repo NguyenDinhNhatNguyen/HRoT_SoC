@@ -3,7 +3,8 @@
  * Covers the paths that are hard to reach on the RTL: bus error while hashing, broken SHA core,
  * Boot Guard that never finishes, SHA-256 that stops while hashing the App ROM,
  * the relay of the App's Mailbox words to UART0 after a release (P-16), since 04/11 the WDT and
- * Boot Guard LOCK on every failure path, and the Boot_Verifier CHECK with the release gate (I-08).
+ * Boot Guard LOCK on every failure path, and APP_RUN read back after the release.
+ * Boot_Verifier is no longer used (P-25, 30/11): sb_mock.c counts any access to it as a bad access.
  * Prints "SB RESULT: PASS|FAIL". */
 #include "secure_boot.h"
 #include "sb_mock.h"
@@ -75,9 +76,6 @@ static void t_good(void)
     CHECK(g_sb.led == SB_RELEASED, "LED=%02x", g_sb.led);
     CHECK(g_sb.wdt_en == 1u && g_sb.wdt_load == SB_WDT_LOAD, "WDT en=%u load=%u", g_sb.wdt_en, g_sb.wdt_load);
     CHECK(g_sb.wdt_kicks >= 1u && g_sb.wdt_bad_key == 0u, "WDT kicks=%u bad keys=%u", g_sb.wdt_kicks, g_sb.wdt_bad_key);
-    CHECK(g_sb.bv_checks == 1u && g_sb.bv_ok && g_sb.bv_app_ver == 1u, "Boot_Verifier checks=%u ok=%d app_ver=%u",
-          g_sb.bv_checks, g_sb.bv_ok, g_sb.bv_app_ver);
-    CHECK(g_sb.bv_key_lock && g_sb.bv_min_ver == 1u, "KEY_LOCK=%d MIN_VER=%u", g_sb.bv_key_lock, g_sb.bv_min_ver);
     CHECK(strstr(g_sb.log, "App version 00000001\r\nApp released\r\n") != NULL, "log: %s", g_sb.log);
     CHECK(strstr(g_sb.log, "App released\r\n") != NULL, "log: %s", g_sb.log);
     hex_of(g_sb.golden, hex);
@@ -114,7 +112,7 @@ static void t_bus_error(void)
     CHECK(strstr(g_sb.log, "Bus error at 600004b0\r\nBus error while hashing, App locked out\r\n") != NULL,
           "log: %s", g_sb.log);
     CHECK(g_sb.led == SB_BUS_ERROR, "LED=%02x", g_sb.led);
-    CHECK(g_sb.bv_checks == 0u, "Boot_Verifier CHECK after a bus error");
+    CHECK(g_sb.bad_access == 0u, "%u accesses outside the models", g_sb.bad_access);
 }
 
 /* S4: an old BUS_ERR from before the boot is cleared first and does not block a good image */
@@ -139,8 +137,7 @@ static void t_selftest(void)
     CHECK(g_sb.rom_reads == 0u, "App ROM hashed after a failed self-test");
     CHECK(strstr(g_sb.log, "SHA-256 self-test failed, App locked out\r\n") != NULL, "log: %s", g_sb.log);
     CHECK(g_sb.led == SB_SELFTEST_FAIL, "LED=%02x", g_sb.led);
-    CHECK(g_sb.bv_key_lock && g_sb.bv_checks == 0u, "KEY_LOCK=%d checks=%u (no CHECK on a failure)", g_sb.bv_key_lock,
-          g_sb.bv_checks);
+    CHECK(g_sb.bad_access == 0u, "%u accesses outside the models", g_sb.bad_access);
 }
 
 /* S6: SHA-256 never finishes -> timeout in the self-test, App locked out */
@@ -183,7 +180,7 @@ static void t_golden_order(void)
 }
 
 /* S9: SHA-256 stops answering after the self-test, while it hashes the App ROM -> bounded wait,
- * App locked out, no Boot_Verifier CHECK */
+ * App locked out */
 static void t_hash_timeout(void)
 {
     printf("[S9] SHA-256 never DONE while hashing the App ROM\n");
@@ -192,7 +189,6 @@ static void t_hash_timeout(void)
     CHECK(secure_boot_run() == SB_HW_ERROR, "result");
     CHECK(g_sb.app_ctrl == 0u && g_sb.lock == 1u, "app_ctrl=%u lock=%u", g_sb.app_ctrl, g_sb.lock);
     CHECK(strstr(g_sb.log, "SHA-256 error while hashing, App locked out\r\n") != NULL, "log: %s", g_sb.log);
-    CHECK(g_sb.bv_checks == 0u && g_sb.bv_key_lock, "checks=%u key_lock=%d", g_sb.bv_checks, g_sb.bv_key_lock);
     CHECK(g_sb.led == SB_HW_ERROR, "LED=%02x", g_sb.led);
 }
 
@@ -247,72 +243,24 @@ static void t_fail_lock_stuck(void)
     CHECK(g_sb.wdt_en == 1u && kicks >= 2u, "WDT en=%u kicks=%u (fail and finish both kick)", g_sb.wdt_en, kicks);
 }
 
-/* S16: software compare matches but Boot_Verifier says FAIL -> hardware wins, App locked out (I-08) */
-static void t_bv_fail(void)
+/* S16: hash matches but APP_RUN does not stick -> reported, App locked out */
+static void t_app_run_stuck(void)
 {
-    printf("[S16] Boot_Verifier FAIL with a matching software compare\n");
-    reset_all();
-    g_sb.bv_force_fail = 1;
-    CHECK(secure_boot_run() == SB_VERIFY_FAIL, "result");
-    CHECK(g_sb.app_ctrl == 0u && g_sb.lock == 1u && g_sb.bv_key_lock, "app_ctrl=%u lock=%u key_lock=%d",
-          g_sb.app_ctrl, g_sb.lock, g_sb.bv_key_lock);
-    CHECK(strstr(g_sb.log, "Boot_Verifier refused the image, App locked out\r\n") != NULL, "log: %s", g_sb.log);
-    CHECK(g_sb.led == SB_VERIFY_FAIL, "LED=%02x", g_sb.led);
-}
-
-/* S17: Boot_Verifier never gives a verdict -> bounded wait, App locked out */
-static void t_bv_timeout(void)
-{
-    printf("[S17] Boot_Verifier never answers\n");
-    reset_all();
-    g_sb.bv_never_done = 1;
-    CHECK(secure_boot_run() == SB_VERIFY_FAIL, "result");
-    CHECK(g_sb.app_ctrl == 0u && g_sb.lock == 1u, "app_ctrl=%u lock=%u", g_sb.app_ctrl, g_sb.lock);
-    CHECK(strstr(g_sb.log, "Boot_Verifier timeout, App locked out\r\n") != NULL, "log: %s", g_sb.log);
-}
-
-/* S18: CHECK already used since the reset -> no second CHECK, App locked out */
-static void t_bv_used(void)
-{
-    printf("[S18] Boot_Verifier CHECK already used\n");
-    reset_all();
-    g_sb.bv_checked = 1;
-    g_sb.bv_fail = 1;
-    CHECK(secure_boot_run() == SB_VERIFY_FAIL, "result");
-    CHECK(g_sb.bv_checks == 0u && g_sb.bad_access == 0u, "checks=%u bad accesses=%u", g_sb.bv_checks, g_sb.bad_access);
-    CHECK(g_sb.app_ctrl == 0u && g_sb.lock == 1u, "app_ctrl=%u lock=%u", g_sb.app_ctrl, g_sb.lock);
-}
-
-/* S19: anti-rollback, APP_VER below MIN_VER -> FAIL even with the right hash */
-static void t_bv_rollback(void)
-{
-    printf("[S19] APP_VER below MIN_VER\n");
-    reset_all();
-    g_sb.bv_min_ver = 5u;
-    CHECK(secure_boot_run() == SB_VERIFY_FAIL, "result");
-    CHECK(g_sb.app_ctrl == 0u && g_sb.lock == 1u && g_sb.bv_min_ver == 5u, "app_ctrl=%u lock=%u MIN_VER=%u",
-          g_sb.app_ctrl, g_sb.lock, g_sb.bv_min_ver);
-}
-
-/* S20: VERIFIED but APP_RUN does not stick (the gate holds it) -> reported, App locked out */
-static void t_gate_held(void)
-{
-    printf("[S20] release gate holds APP_RUN\n");
+    printf("[S16] APP_RUN does not stick\n");
     reset_all();
     g_sb.app_run_stuck = 1;
     CHECK(secure_boot_run() == SB_VERIFY_FAIL, "result");
     CHECK(g_sb.app_ctrl == 0u && g_sb.lock == 1u, "app_ctrl=%u lock=%u", g_sb.app_ctrl, g_sb.lock);
-    CHECK(strstr(g_sb.log, "Release gate held the App, App locked out\r\n") != NULL, "log: %s", g_sb.log);
+    CHECK(strstr(g_sb.log, "APP_RUN did not stick, App locked out\r\n") != NULL, "log: %s", g_sb.log);
 }
 
-/* S21: trap handler body (P-24): logs the trap, locks the App and the key, LED SB_TRAP */
+/* S17: trap handler body (P-24): logs the trap, locks the App, LED SB_TRAP */
 static void t_trap(void)
 {
-    printf("[S21] trap handler\n");
+    printf("[S17] trap handler\n");
     reset_all();
     secure_boot_trap(5u, 0x00000abcu, 0x70000000u);
-    CHECK(g_sb.lock == 1u && g_sb.app_ctrl == 0u && g_sb.bv_key_lock, "lock=%u app_ctrl=%u key_lock=%d", g_sb.lock,
-          g_sb.app_ctrl, g_sb.bv_key_lock);
+    CHECK(g_sb.lock == 1u && g_sb.app_ctrl == 0u, "lock=%u app_ctrl=%u", g_sb.lock, g_sb.app_ctrl);
     CHECK(strstr(g_sb.log, "Trap mcause 00000005 mepc 00000abc mtval 70000000\r\nTrap, App locked out\r\n") != NULL,
           "log: %s", g_sb.log);
     CHECK(g_sb.led == SB_TRAP && g_sb.wdt_kicks >= 1u, "LED=%02x kicks=%u", g_sb.led, g_sb.wdt_kicks);
@@ -332,11 +280,7 @@ int main(void)
     t_relay();
     t_golden_bus_error();
     t_fail_lock_stuck();
-    t_bv_fail();
-    t_bv_timeout();
-    t_bv_used();
-    t_bv_rollback();
-    t_gate_held();
+    t_app_run_stuck();
     t_trap();
     printf("\nSUMMARY SB: PASS = %d | FAIL = %d\n", g_pass, g_fail);
     printf("SB RESULT: %s\n", g_fail ? "FAIL" : "PASS");

@@ -10,7 +10,7 @@
 //  - UART0 log is taken from the APB writes to TXDATA (the firmware waits for room, so nothing is dropped)
 //  - The Master must never trap (mcause stays 0) and the Master AXI bus must see no error response
 //  - Since 04/11 the firmware runs the WDT (1 s): it must be on, kicked, and never have fired
-//  - VERIFY_GATE = 0: the firmware still runs Boot_Verifier: good image -> VERIFIED and KEY_LOCK, tampered -> never
+//  - VERIFY_GATE = 0: the release is the firmware's decision, it no longer uses Boot_Verifier (P-25, 30/11)
 //  - +FAULT      : good image, but the CPU's load of APP_VER (0x6000_0FFC, the second read of that word, after the
 //    hash) gets an access fault: data_err is forced for that response (the real bus answers OKAY there), the
 //    trap handler must lock the App out
@@ -180,8 +180,6 @@ module SoC_Fw_tb;
                  cpu_rom_reads, tamper ? 1024 : 1025, dma_busy_cycles);
         $display("WDT en=%b count=%0d (load %0d), WDT reset requests=%0d", dut.wdt.en, dut.wdt.count, dut.wdt.load,
                  wdt_fired);
-        $display("Boot_Verifier checked=%b verified=%b fail=%b key_lock=%b", dut.boot_verifier.checked,
-                 dut.boot_verifier.ok_q, dut.boot_verifier.fail_q, dut.boot_verifier.key_lock);
         ok = (cyc < MAXC) && seen_start && seen_hash && bus_errs == 0
              && dut.master_core.u_CSR_Unit.mcause === (fault ? 32'd5 : 32'b0)
              && dma_busy_cycles == 0 && cpu_rom_reads == (tamper ? 1024 : 1025)
@@ -189,16 +187,13 @@ module SoC_Fw_tb;
         if (fault)
             ok = ok && led == 8'hAF && seen_trap && seen_locked && !seen_released && dut.app_core_reset_n === 1'b0
                     && dut.syscsr.lock_q === 1'b1 && dut.syscsr.zero_done === 1'b1
-                    && dut.master_core.u_CSR_Unit.mtval === 32'h6000_0FFC && dut.boot_verifier.checked === 1'b0
-                    && dut.boot_verifier.key_lock === 1'b1;
+                    && dut.master_core.u_CSR_Unit.mtval === 32'h6000_0FFC;
         else if (tamper)
             ok = ok && led == 8'hEE && seen_locked && !seen_released && dut.app_core_reset_n === 1'b0
-                    && dut.boot_verifier.ok_q === 1'b0
                     && dut.syscsr.lock_q === 1'b1 && dut.syscsr.zero_done === 1'b1 && zeros == 1024
                     && hash_txt != golden_text(0);
         else
             ok = ok && led == 8'h01 && seen_released && !seen_locked && dut.app_core_reset_n === 1'b1
-                    && dut.boot_verifier.ok_q === 1'b1 && dut.boot_verifier.key_lock === 1'b1
                     && dut.syscsr.lock_q === 1'b0 && `APP_RAM[0] === 42 && hash_txt == golden_text(0);
         $display("SoC_Fw_tb RESULT: %s", ok ? "PASS" : "FAIL");
         $finish;

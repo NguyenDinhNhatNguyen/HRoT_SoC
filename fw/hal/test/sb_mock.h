@@ -1,6 +1,7 @@
 /* Models for the Secure Boot host test: App ROM (read by the CPU hash), Boot ROM golden slot, SYSCSR, UART0,
- * GPIO0, Secure side of the Mailbox (P-16), WDT (04/11), Boot_Verifier and the SYSCSR release gate (I-08).
- * SHA-256 itself is sha256_mock.c. The Secure DMA model was removed with the DMA (30/11) */
+ * GPIO0, Secure side of the Mailbox (P-16) and WDT (04/11). SHA-256 itself is sha256_mock.c.
+ * The Secure DMA model was removed with the DMA (30/11), the Boot_Verifier model when the firmware stopped
+ * using it (P-25, 30/11): any access to either block now counts as a bad access */
 #ifndef SB_MOCK_H
 #define SB_MOCK_H
 #include <stdint.h>
@@ -12,11 +13,7 @@ typedef struct {
     int      bus_err_word;              /* >= 0: reading this App ROM word gives a bus error (SLVERR) */
     int      golden_bus_err;            /* 1: reading the golden slot gives a bus error (SLVERR) */
     int      zero_never_done;           /* 1: Boot Guard zeroization never finishes */
-    int      verify_gate;               /* 1: SYSCSR VERIFY_GATE, APP_RUN only while Boot_Verifier says VERIFIED */
-    int      bv_force_fail;             /* 1: Boot_Verifier says FAIL whatever it compares */
-    int      bv_never_done;             /* 1: Boot_Verifier stays BUSY after CHECK */
-    int      app_run_stuck;             /* 1: SYSCSR never takes APP_RUN (a gate that holds it) */
-    uint32_t bv_min_ver;                /* anti-rollback floor */
+    int      app_run_stuck;             /* 1: SYSCSR never takes APP_RUN */
     /* SYSCSR state */
     uint32_t app_ctrl;
     uint32_t bus_err;
@@ -27,14 +24,6 @@ typedef struct {
     uint32_t mbox_in;
     int      mbox_in_full;
     uint32_t mbox_in_reads;
-    /* Boot_Verifier */
-    uint32_t bv_app_ver;
-    int      bv_checked;
-    int      bv_ok;
-    int      bv_fail;
-    int      bv_key_lock;
-    uint32_t bv_checks;                 /* CHECK writes */
-    uint32_t bv_busy_polls;
     /* WDT */
     uint32_t wdt_en;
     uint32_t wdt_load;

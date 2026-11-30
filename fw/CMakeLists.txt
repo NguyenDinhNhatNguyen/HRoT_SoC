@@ -34,9 +34,10 @@ add_library(hal_sha256 STATIC hal/sha256_hal.c hal/hmac_sha256.c)
 target_include_directories(hal_sha256 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/hal)
 
 # UART and GPIO drivers (P-11): static library, works for the Secure and the App world blocks.
-# WDT and Boot_Verifier (I-08) drivers: Secure world only. Mailbox driver (P-16): both worlds.
+# WDT driver: Secure world only. Mailbox driver (P-16): both worlds.
 # dma.c is no longer built: Secure Boot hashes with the CPU since the Secure DMA was dropped (30/11)
-add_library(hal_drivers STATIC hal/uart.c hal/gpio.c hal/mailbox.c hal/wdt.c hal/boot_verifier.c)
+# boot_verifier.c is no longer built: Secure Boot stopped using Boot_Verifier (P-25, 30/11)
+add_library(hal_drivers STATIC hal/uart.c hal/gpio.c hal/mailbox.c hal/wdt.c)
 target_include_directories(hal_drivers PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/hal)
 
 # Firmware Secure Boot (Master Core)

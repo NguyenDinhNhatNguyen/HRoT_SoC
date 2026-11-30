@@ -6,13 +6,11 @@
  *    so the digest is sha256sum of the .bin). The Secure DMA is no longer used (dropped 30/11, Doc section 2)
  * 3. Read the golden hash from the Boot ROM, then check SYSCSR.BUS_ERR once more (N-36)
  * 4. Compare with the golden hash (constant time)
- * 5. Hardware verdict (I-08): APP_VER from the last App ROM word, Boot_Verifier CHECK on the digest the
- *    hash left in SHA-256 (nothing touches SHA-256 in between). VERIFIED: KEY_LOCK, APP_CTRL.APP_RUN = 1,
- *    and APP_RUN must read back 1 (with VERIFY_GATE the gate would hold it otherwise)
+ * 5. Read and log APP_VER from the last App ROM word, then APP_CTRL.APP_RUN = 1, and APP_RUN must read
+ *    back 1. Boot_Verifier is no longer used (P-25, 30/11): the release is this firmware's decision alone
  * 6. Result on the GPIO0 LEDs, UART drained
- * Every failure (self-test, bus error, SHA-256 error, hash mismatch, Boot_Verifier) ends in Boot Guard LOCK
- * and KEY_LOCK: the App is
- * held until POR and its RAM is cleared (fail-safe, Nguyen's note on P-13, 04/11). If LOCK does not
+ * Every failure (self-test, bus error, SHA-256 error, hash mismatch, APP_RUN not taken) ends in Boot Guard
+ * LOCK: the App is held until POR and its RAM is cleared (fail-safe, Nguyen's note on P-13, 04/11). If LOCK does not
  * finish the result is SB_HW_ERROR. A hang anywhere is caught by the WDT, and LOCK survives its reset.
  * A trap goes to secure_boot_trap() (P-24): logged, then the same LOCK as any failure.
  * After the boot, main() kicks the WDT for ever and, after a release, secure_boot_relay_app() logs
@@ -24,7 +22,6 @@
 #include "uart.h"
 #include "gpio.h"
 #include "wdt.h"
-#include "boot_verifier.h"
 #include "hal_io.h"
 #include "soc_map.h"
 
@@ -48,7 +45,7 @@ static uint32_t load_be32(const uint8_t *p)
 }
 
 /* Read the golden hash from the Boot ROM with word loads (works on the RTL, the VP and the host test).
- * Word i is H_i, big-endian: its top byte is digest byte 4i (I-03, the form Boot_Verifier compares) */
+ * Word i is H_i, big-endian: its top byte is digest byte 4i (I-03) */
 static void read_golden(uint8_t golden[SHA256_DIGEST_SIZE])
 {
     uint32_t i;
@@ -87,7 +84,6 @@ static sb_result_t lock_app(void)
 static sb_result_t fail(sb_result_t r, const char *why)
 {
     wdt_kick();
-    bv_key_lock();
     log_str(why);
     if (lock_app() != SB_LOCKED) {
         log_str(", LOCK did not finish, App kept in reset\n");
@@ -114,7 +110,6 @@ sb_result_t secure_boot_run(void)
     uint8_t digest[SHA256_DIGEST_SIZE];
     uint8_t golden[SHA256_DIGEST_SIZE];
     sha256_status_t st;
-    bv_status_t bv;
     uint32_t app_ver;
     uint32_t i;
 
@@ -145,23 +140,17 @@ sb_result_t secure_boot_run(void)
     if (sha256_compare(digest, golden, SHA256_DIGEST_SIZE) != 0)
         return fail(SB_LOCKED, "Hash mismatch");
 
-    /* Hardware verdict (I-08), on the digest the hash left in SHA-256 */
+    /* APP_VER is logged here, the version check comes with the signed image (P-35) */
     app_ver = HAL_RD32(SOC_APP_ROM_BASE, SB_APP_VER_OFF);
     if (bus_error_seen())
         return fail(SB_BUS_ERROR, "Bus error while reading APP_VER");
     log_str("App version ");
     log_hex(app_ver);
     log_str("\n");
-    bv = bv_check(app_ver);
-    if (bv == BV_ERR_TIMEOUT)
-        return fail(SB_VERIFY_FAIL, "Boot_Verifier timeout");
-    if (bv != BV_OK)
-        return fail(SB_VERIFY_FAIL, "Boot_Verifier refused the image");
-    bv_key_lock();
 
     HAL_WR32(SOC_SYSCSR_BASE, SYSCSR_APP_CTRL, 1u);
     if ((HAL_RD32(SOC_SYSCSR_BASE, SYSCSR_APP_CTRL) & 1u) == 0u)
-        return fail(SB_VERIFY_FAIL, "Release gate held the App");
+        return fail(SB_VERIFY_FAIL, "APP_RUN did not stick");
     log_str("App released\n");
     return finish(SB_RELEASED);
 }

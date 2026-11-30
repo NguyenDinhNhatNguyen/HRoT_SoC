@@ -5,7 +5,7 @@
 //  - default run : Secure Boot releases the App, the App says "App running" on UART1, sends APP_MSG_HELLO
 //    and then one APP_MSG_STEP per LED step through the Mailbox, the Master logs them on UART0, GPIO1 runs
 //  - +TAMPER     : one App ROM bit flipped after the load, the Master locks the App out and the App never runs
-//  - VERIFY_GATE = 0: the firmware releases the App, it still locks the Boot_Verifier key after its CHECK
+//  - VERIFY_GATE = 0: the release is the firmware's decision, it no longer uses Boot_Verifier (P-25, 30/11)
 //  - TIMER1 is moved forward by the testbench while the App runs, so a 0.25 s LED step takes about
 //    100,000 cycles instead of 12.5 million (the firmware only looks at the elapsed time)
 // Run from sim/ (sim/run_fw.do with TB = SoC_App_tb, after make fw). Ends with "SoC_App_tb RESULT: PASS|FAIL".
@@ -170,7 +170,6 @@ module SoC_App_tb;
         ok = (cyc < MAXC) && bus_errs == 0 && dut.master_core.u_CSR_Unit.mcause === 32'b0;
         if (tamper) begin
             ok = ok && led0 == 8'hEE && seen_locked && !seen_released && dut.app_core_reset_n === 1'b0
-                    && dut.boot_verifier.ok_q === 1'b0
                     && dut.syscsr.lock_q === 1'b1 && n_uart1 == 0 && n_says == 0 && led1 === 8'h00;
         end else begin
             // HELLO first, then the step words 1, 2, 3 ... in order
@@ -178,7 +177,6 @@ module SoC_App_tb;
             for (i = 1; i < n_says; i = i + 1)
                 says_ok = says_ok && says[i] === (MSG_STEP | i);
             ok = ok && led0 == 8'h01 && seen_released && !seen_locked && dut.app_core_reset_n === 1'b1
-                    && dut.boot_verifier.ok_q === 1'b1 && dut.boot_verifier.key_lock === 1'b1
                     && seen_running && says_ok && led1_steps >= STEPS && led1_bad == 0
                     && dut.app_core.u_CSR_Unit.mcause === 32'b0;
         end
