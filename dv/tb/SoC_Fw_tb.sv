@@ -9,7 +9,7 @@
 //  - UART0 log is taken from the APB writes to TXDATA (the firmware waits for room, so nothing is dropped)
 //  - The Master must never trap (mcause stays 0) and the Master AXI bus must see no error response
 //  - Since 04/11 the firmware runs the WDT (1 s): it must be on, kicked, and never have fired
-//  - VERIFY_GATE = 0: the release is the firmware's decision, it no longer uses Boot_Verifier (P-25, 30/11)
+//  - The release is the Secure firmware's decision (P-25, 30/11)
 //  - +FAULT      : good image, but the CPU's load of APP_VER (0x6000_0FFC, the second read of that word, after the
 //    hash) gets an access fault: data_err is forced for that response (the real bus answers OKAY there), the
 //    trap handler must lock the App out
@@ -33,8 +33,7 @@ module SoC_Fw_tb;
     wire       uart0_tx;
     wire       uart1_tx;
 
-    // VERIFY_GATE = 0: Boot_Verifier is being removed, the release is the firmware's decision
-    SoC_Top #(.VERIFY_GATE(0), .BOOT_HEX("../fw/build/firmware_imem.hex"), .RAM_HEX("../fw/build/firmware_dmem.hex"),
+    SoC_Top #(.BOOT_HEX("../fw/build/firmware_imem.hex"), .RAM_HEX("../fw/build/firmware_dmem.hex"),
               .APP_HEX("app.hex")) dut(
         .clk(clk), .reset_system(rst), .app_running(),
         .uart0_tx(uart0_tx), .uart0_rx(1'b1), .gpio0_o(led), .gpio0_i(8'h00), .boot_strap(4'h0),

@@ -3,7 +3,7 @@
 // 4 KB read-only ROM, used as the Boot ROM and as the App ROM
 // - Port A: instruction fetch (Master Core for the Boot ROM, App Core for the App ROM)
 // - Port B: read-only AXI slave on the Master bus (loads, and hashing the App image).
-//   SoC_Top also lends it to Boot_Verifier while a CHECK runs. A third read port would stop
+//   A third read port would stop
 //   Quartus from mapping the ROM to M4K and the whole core behind it was optimised away
 module Dual_Port_ROM #(
     parameter INIT_FILE = "../fw/build/app_firmware.hex"

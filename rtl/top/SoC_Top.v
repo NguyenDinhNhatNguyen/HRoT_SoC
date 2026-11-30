@@ -9,7 +9,7 @@
 //      0x4000_0000 : AXI-to-APB bridge, one 4 KB window per peripheral:
 //                    0x4000_0000 SYSCSR (APP_CTRL at offset 0: write 1 to release the App Core)
 //                    0x4000_1000 UART0, 0x4000_2000 GPIO0, 0x4000_3000 TIMER0, 0x4000_4000 WDT,
-//                    0x4000_5000 PLIC-lite, 0x4000_6000 Mailbox (Secure side), 0x4000_7000 unused (SLVERR)
+//                    0x4000_5000 PLIC-lite, 0x4000_6000 Mailbox (Secure side), 0x4000_7000 and above unused (SLVERR)
 //      0x5000_0000 : SHA-256
 //      0x6000_0000 : App ROM port B (read-only) for hashing the App image, writes -> SLVERR
 //      elsewhere   : default slave answers DECERR, so the bus never hangs
@@ -20,12 +20,9 @@
 //  - Bridges between the worlds: App ROM port B (Master reads App), Mailbox (one word each way),
 //    and Boot Guard in SYSCSR (Master locks the App out and clears its RAM)
 module SoC_Top #(
-    parameter VERIFY_GATE = 0,   // 1 = the App Core runs only after Boot_Verifier says VERIFIED (I-08). Default 0 since 01/12: Boot_Verifier is being removed, the Secure firmware alone releases the App
     parameter BOOT_HEX = "../fw/build/firmware_imem.hex",   // secure_boot .text (fw/CMakeLists.txt)
     parameter RAM_HEX  = "../fw/build/firmware_dmem.hex",   // .rodata/.data, word 0 = 0x1000_0000
-    parameter APP_HEX  = "../fw/build/app_firmware.hex",
-    parameter [11:0] BV_GOLDEN_ADDR = 12'hFE0,   // Boot ROM slot of the expected hash (I-03)
-    parameter [11:0] BV_TAG_ADDR    = 12'hFC0    // Boot ROM slot of the expected HMAC tag
+    parameter APP_HEX  = "../fw/build/app_firmware.hex"
 )(
     input  wire       clk,
     input  wire       reset_system,  // power-on / push-button reset
@@ -171,16 +168,12 @@ module SoC_Top #(
     wire [31:0] reg_rdata [0:5];
 
     // APB bus (bridge on slave 1 -> APB_Decoder -> peripherals)
-    localparam NUM_APB = 9;
+    localparam NUM_APB = 7;
     wire [31:0] PADDR, PWDATA, PRDATA;
     wire [3:0]  PSTRB;
     wire        PSEL, PENABLE, PWRITE, PREADY, PSLVERR;
     wire [NUM_APB-1:0]    psel_s, pready_s, pslverr_s;
     wire [32*NUM_APB-1:0] prdata_s;
-
-    // SHA-256 digest seen by Boot_Verifier
-    wire [255:0] sha_digest;
-    wire         sha_done, sha_busy;
 
     genvar k;
     generate
@@ -194,7 +187,7 @@ module SoC_Top #(
                     .S_AXI_BVALID(s_bvalid[k]),               .S_AXI_BREADY(M_AXI_BREADY),
                     .S_AXI_ARVALID(M_AXI_ARVALID & sel_r[k]), .S_AXI_ARREADY(s_arready[k]), .S_AXI_ARADDR(M_AXI_ARADDR),
                     .S_AXI_RVALID(s_rvalid[k]),               .S_AXI_RREADY(M_AXI_RREADY),  .S_AXI_RDATA(s_rdata[k]),
-                    .digest_out(sha_digest), .done_out(sha_done), .busy_out(sha_busy)
+                    .digest_out(), .done_out(), .busy_out()
                 );
                 assign s_bresp[k] = 2'b00;
                 assign s_rresp[k] = 2'b00;
@@ -260,10 +253,6 @@ module SoC_Top #(
     );
 `endif
 
-    wire [11:0] bv_rom_addr;
-    wire        bv_busy;
-    wire [31:0] bv_rom_data = reg_rdata[4];
-
     // Slave 4: Boot ROM. Port A feeds the Master Core's fetch, port B serves loads over AXI (read-only)
 `ifdef ROM_LOGIC
     // `define ROM_LOGIC (ASIC build, P-21): the ROM is logic generated from the firmware hex (BOOT_HEX is not used)
@@ -274,7 +263,7 @@ module SoC_Top #(
         .clk(clk),
         .addrA(boot_addr),
         .dataOutA(boot_data),
-        .addrB(bv_busy ? {20'b0, bv_rom_addr} : reg_raddr[4]),   // Boot_Verifier borrows port B during CHECK
+        .addrB(reg_raddr[4]),
         .dataOutB(reg_rdata[4])
     );
 
@@ -282,7 +271,7 @@ module SoC_Top #(
     assign reg_rdata[5] = 32'b0;
 
     // ---------------- APB peripheral bus (Secure world) ----------------
-    // APB slaves: 0 = SYSCSR, 1 = UART0, 2 = GPIO0, 3 = TIMER0, 4 = WDT, 5 = PLIC-lite, 6 = Mailbox, 7 = unused, 8 = Boot_Verifier
+    // APB slaves: 0 = SYSCSR, 1 = UART0, 2 = GPIO0, 3 = TIMER0, 4 = WDT, 5 = PLIC-lite, 6 = Mailbox. Above: SLVERR
     APB_Decoder #(.NUM_SLV(NUM_APB)) apb_dec (
         .PADDR(PADDR), .PSEL(PSEL), .PSEL_S(psel_s),
         .PRDATA_S(prdata_s), .PREADY_S(pready_s), .PSLVERR_S(pslverr_s),
@@ -294,19 +283,10 @@ module SoC_Top #(
     wire zero_en;
     wire [9:0] zero_addr;
 
-    wire bv_verified;
-    Boot_Verifier #(.GOLDEN_ADDR(BV_GOLDEN_ADDR), .TAG_ADDR(BV_TAG_ADDR)) boot_verifier (
-        .clk(clk), .por_rst(reset_system), .sys_rst(sys_rst),
-        .sha_digest(sha_digest), .sha_done(sha_done), .sha_busy(sha_busy),
-        .rom_addr(bv_rom_addr), .rom_data(bv_rom_data), .busy(bv_busy), .verified(bv_verified),
-        .PADDR(PADDR[11:0]), .PSEL(psel_s[8]), .PENABLE(PENABLE), .PWRITE(PWRITE),
-        .PWDATA(PWDATA), .PSTRB(PSTRB), .PRDATA(prdata_s[287:256]), .PREADY(pready_s[8]), .PSLVERR(pslverr_s[8])
-    );
-
-    SYSCSR #(.VERIFY_GATE(VERIFY_GATE)) syscsr (
+    SYSCSR syscsr (
         .clk(clk), .por_rst(reset_system), .wdt_rst_req(wdt_rst),
         .sys_rst(sys_rst), .app_rst(app_rst), .app_zero_en(zero_en), .app_zero_addr(zero_addr),
-        .boot_strap(boot_strap), .verified(bv_verified),
+        .boot_strap(boot_strap),
         .bus_err(bus_err), .bus_err_write(bus_err_write), .bus_err_resp(bus_err_resp), .bus_err_addr(bus_err_addr),
         .PADDR(PADDR[11:0]), .PSEL(psel_s[0]), .PENABLE(PENABLE), .PWRITE(PWRITE),
         .PWDATA(PWDATA), .PSTRB(PSTRB), .PRDATA(prdata_s[31:0]), .PREADY(pready_s[0]), .PSLVERR(pslverr_s[0])
@@ -344,11 +324,6 @@ module SoC_Top #(
         .PADDR(PADDR[11:0]), .PSEL(psel_s[5]), .PENABLE(PENABLE), .PWRITE(PWRITE),
         .PWDATA(PWDATA), .PSTRB(PSTRB), .PRDATA(prdata_s[191:160]), .PREADY(pready_s[5]), .PSLVERR(pslverr_s[5])
     );
-
-    // APB slot 7 is unused (the Secure DMA was removed 01/12): it answers SLVERR
-    assign prdata_s[255:224] = 32'b0;
-    assign pready_s[7]       = 1'b1;
-    assign pslverr_s[7]      = 1'b1;
 
     wire app_core_reset_n = ~app_rst;
     assign app_running    = app_core_reset_n;

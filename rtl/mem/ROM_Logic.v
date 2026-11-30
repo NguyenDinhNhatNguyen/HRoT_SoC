@@ -5,7 +5,7 @@
 // (same ports), selected in SoC_Top by `define ROM_LOGIC. The image comes from ROM_Image_Boot and
 // ROM_Image_App, generated from the firmware hex by fw/tools/gen_rom_v.py (make rom-images).
 //  - IMAGE = 0 is the Boot ROM, IMAGE = 1 is the App ROM
-//  - Each port is its own copy of the lookup, so port A (fetch) and port B (AXI, Boot_Verifier) read
+//  - Each port is its own copy of the lookup, so port A (fetch) and port B (AXI) read
 //    different words in the same cycle
 //  - The read is combinational. Dual_Port_ROM answers from the falling edge, but every user samples
 //    the data on a rising edge, so the data is the same there. The fetch path gets longer (PC to the

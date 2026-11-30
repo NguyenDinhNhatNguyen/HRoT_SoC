@@ -6,7 +6,7 @@ The Master test firmware exercises the whole Secure world, then does a real secu
 hash the 4 KB App ROM once with the CPU, compare against the golden
 hashes stored in the Boot ROM, and release the App only if they match. Otherwise it locks the
 App out with Boot Guard. Two golden hashes sit in the Boot ROM (read back through ROM port B):
-  GOLD_BE  sha256 of the words as the CPU loads them (big-endian bytes of each word), also what Boot_Verifier compares
+  GOLD_BE  sha256 of the words as the CPU loads them (big-endian bytes of each word)
   GOLD_LE  sha256 of the little-endian memory image, i.e. sha256sum of the .bin
 """
 import sys, os, struct, hashlib
@@ -166,23 +166,14 @@ check_hash(GOLD_BE, 'tamper')
 # Good image: Boot Guard must still be open
 emit(LUI(24, 0x40000), LW(21, 24, 0x20))
 br('b', 1, 21, 0, 'fail')
-# Release gate (SoC_Top VERIFY_GATE = 1): APP_RUN is refused until Boot_Verifier (0x4000_8000) says VERIFIED
+# Release the App Core, APP_CTRL must read back 1
 emit(LUI(6, 0x40000), ADDI(7, 0, 1), SW(7, 6, 0), LW(21, 6, 0))
-br('b', 1, 21, 0, 'fail')                                        # APP_CTRL must still read 0
-emit(LUI(10, 0x40008), ADDI(11, 0, 1), SW(11, 10, 0x0C), SW(11, 10, 0))   # APP_VER = 1, then CHECK
-poll_bit(10, 4, 8)                                               # STATUS.CHECKED
-emit(LW(21, 10, 4), ADDI(22, 0, 9))
-br('b', 1, 21, 22, 'fail')                                       # VERIFIED | CHECKED and no FAIL
-emit(SW(7, 6, 0))                                                # now the App Core is released
+br('b', 1, 21, 7, 'fail')
 labels['pass'] = here()
 emit(JAL(0, 0))
 
 # Tampered image: lock the App out for good and clear its RAM, then try to release it anyway (must not work)
 labels['tamper'] = here()
-emit(LUI(10, 0x40008), ADDI(11, 0, 1), SW(11, 10, 0x0C), SW(11, 10, 0))   # Boot_Verifier must refuse this image
-poll_bit(10, 4, 8)
-emit(LW(21, 10, 4), ADDI(22, 0, 0xA))
-br('b', 1, 21, 22, 'fail')                                       # CHECKED | FAIL, never VERIFIED
 emit(LUI(24, 0x40000), ADDI(22, 0, 1), SW(22, 24, 0x20))
 poll_bit(24, 0x20, 4)                                            # GUARD.ZERO_DONE
 emit(LUI(6, 0x40000), ADDI(7, 0, 1), SW(7, 6, 0))

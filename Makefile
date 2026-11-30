@@ -8,7 +8,6 @@
 #   make sim-ip      APB peripheral testbench (sim/run_ip.do)
 #   make sim-ram     SRAM macro wrappers of the ASIC build against a reference array (sim/run_ram.do, P-21)
 #   make rom-images  ROM as logic: generate build/rom/rom_images.v from fw/build/*.hex (P-21), then make sim-rom checks it
-#   make sim-bv      Boot_Verifier and the SYSCSR release gate (sim/run_bv.do)
 #   make vp          SystemC virtual platform (sim/run_vp.sh)
 #   make fw          build the Master firmware (CMake + riscv64-unknown-elf)
 #   make de2         synthesis + P&R for the DE2 (Quartus II 13.0sp1)
@@ -79,9 +78,6 @@ rom-images:
 
 sim-rom:
 	cd sim && $(QUESTA) -c -do run_rom.do
-
-sim-bv:
-	cd sim && $(QUESTA) -c -do run_bv.do
 
 vp:
 	cd sim && bash run_vp.sh

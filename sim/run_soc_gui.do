@@ -23,8 +23,6 @@ add wave /soc_tb/dut/sys_rst
 add wave /soc_tb/dut/syscsr/app_run
 add wave /soc_tb/dut/app_core_reset_n
 add wave -divider {Hardware verdict}
-add wave /soc_tb/dut/bv_verified
-add wave -radix unsigned /soc_tb/dut/boot_verifier/st
 add wave -divider {Boot Guard}
 add wave /soc_tb/dut/syscsr/lock_q
 add wave /soc_tb/dut/syscsr/zero_done

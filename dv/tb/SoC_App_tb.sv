@@ -5,7 +5,7 @@
 //  - default run : Secure Boot releases the App, the App says "App running" on UART1, sends APP_MSG_HELLO
 //    and then one APP_MSG_STEP per LED step through the Mailbox, the Master logs them on UART0, GPIO1 runs
 //  - +TAMPER     : one App ROM bit flipped after the load, the Master locks the App out and the App never runs
-//  - VERIFY_GATE = 0: the release is the firmware's decision, it no longer uses Boot_Verifier (P-25, 30/11)
+//  - The release is the Secure firmware's decision (P-25, 30/11)
 //  - TIMER1 is moved forward by the testbench while the App runs, so a 0.25 s LED step takes about
 //    100,000 cycles instead of 12.5 million (the firmware only looks at the elapsed time)
 // Run from sim/ (sim/run_fw.do with TB = SoC_App_tb, after make fw). Ends with "SoC_App_tb RESULT: PASS|FAIL".
@@ -25,8 +25,7 @@ module SoC_App_tb;
     wire       uart0_tx;
     wire       uart1_tx;
 
-    // VERIFY_GATE = 0: Boot_Verifier is being removed, the release is the firmware's decision
-    SoC_Top #(.VERIFY_GATE(0), .BOOT_HEX("../fw/build/firmware_imem.hex"), .RAM_HEX("../fw/build/firmware_dmem.hex"),
+    SoC_Top #(.BOOT_HEX("../fw/build/firmware_imem.hex"), .RAM_HEX("../fw/build/firmware_dmem.hex"),
               .APP_HEX("../fw/build/app_firmware.hex")) dut(
         .clk(clk), .reset_system(rst), .app_running(),
         .uart0_tx(uart0_tx), .uart0_rx(1'b1), .gpio0_o(led0), .gpio0_i(8'h00), .boot_strap(4'h0),

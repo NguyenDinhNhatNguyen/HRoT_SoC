@@ -23,7 +23,7 @@ module SHA256_Wrapper (
     output            S_AXI_RVALID,
     input             S_AXI_RREADY,
     output     [31:0] S_AXI_RDATA,
-    // Hardware view of the digest for Boot_Verifier
+    // Hardware view of the digest (not connected in SoC_Top)
     output    [255:0] digest_out,
     output            done_out,
     output            busy_out

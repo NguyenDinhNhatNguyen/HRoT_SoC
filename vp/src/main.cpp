@@ -11,7 +11,6 @@
 #include "VP_Bus.h"
 #include "VP_Peripherals.h"
 #include "SHA256_VP_Wrapper.h"
-#include "BootVerifier_VP.h"
 #include "CPU_Dummy_Initiator.h"
 
 static CPU_Dummy_Initiator* g_cpu = nullptr;
@@ -45,8 +44,7 @@ int sc_main(int argc, char* argv[]) {
                                     {"to_bootrom", vp_map::BOOT_ROM, 0x1000},
                                     {"to_uart0",   vp_map::UART0,    0x1000},
                                     {"to_timer0",  vp_map::TIMER0,   0x1000},
-                                    {"to_wdt",     vp_map::WDT,      0x1000},
-                                    {"to_bv",      0x40008000,       0x1000}});   // Boot_Verifier (N-37, I-08)
+                                    {"to_wdt",     vp_map::WDT,      0x1000}});
     SYSCSR_VP           syscsr("syscsr");
     SHA256_VP_Wrapper   sha("sha");
     Memory_VP           app_rom("app_rom", 4096, true);
@@ -54,7 +52,6 @@ int sc_main(int argc, char* argv[]) {
     UART0_VP            uart0("uart0");
     TIMER0_VP           timer0("timer0");
     WDT_VP              wdt("wdt");
-    BootVerifier_VP     bv("bv");
     g_cpu = &cpu;
 
     cpu.initiator_socket.bind(bus.target_socket);
@@ -65,9 +62,6 @@ int sc_main(int argc, char* argv[]) {
     bus.port(4).bind(uart0.target_socket);
     bus.port(5).bind(timer0.target_socket);
     bus.port(6).bind(wdt.target_socket);
-    bus.port(7).bind(bv.target_socket);
-    bv.sha = &sha;
-    bv.boot_rom = &boot_rom;
 
     app_rom.load_hex(argv[1]);
     // "Sign" the whole 4 KB ROM as I-04 says (unused words stay zero), before any tampering.
