@@ -42,7 +42,9 @@ module AXI4_Lite_Slave_Template #(
     output     [31:0] reg_wdata,
     output     [3:0]  reg_wstrb,    // write byte lanes
     output     [31:0] reg_raddr,
-    input      [31:0] reg_rdata     // combinational read of reg_raddr
+    input      [31:0] reg_rdata,    // combinational read of reg_raddr
+    input             werr,         // this write gets SLVERR (sampled with reg_wen)
+    input             rerr          // this read gets SLVERR (sampled with reg_rdata)
 );
 
 localparam IDLE = 2'b00, ACTIVE = 2'b01, RESP = 2'b10;
@@ -76,7 +78,7 @@ localparam IDLE = 2'b00, ACTIVE = 2'b01, RESP = 2'b10;
                     S_AXI_AWREADY <= 0;
                     S_AXI_WREADY <= 0;
                     S_AXI_BVALID <= 1;
-                    S_AXI_BRESP <= WRESP;
+                    S_AXI_BRESP <= werr ? 2'b10 : WRESP;
                     w_state <= RESP;
                 end
                 RESP: begin
@@ -110,7 +112,7 @@ localparam IDLE = 2'b00, ACTIVE = 2'b01, RESP = 2'b10;
                 ACTIVE: begin
                     S_AXI_ARREADY <= 0;
                     S_AXI_RVALID <= 1;
-                    S_AXI_RRESP <= RRESP;
+                    S_AXI_RRESP <= rerr ? 2'b10 : RRESP;
                     S_AXI_RDATA <= reg_rdata;
                     r_state <= RESP;
                 end

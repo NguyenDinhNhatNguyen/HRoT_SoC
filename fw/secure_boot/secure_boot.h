@@ -31,7 +31,7 @@ extern "C" {
 typedef enum {
     SB_RELEASED      = 0x01,   /* hash matches: App Core released */
     SB_LOCKED        = 0xEE,   /* hash mismatch */
-    SB_BUS_ERROR     = 0xBE,   /* SYSCSR.BUS_ERR while hashing or reading the golden hash */
+    SB_BUS_ERROR     = 0xBE,   /* SYSCSR.BUS_ERR on the App ROM, the golden hash or the IMEM */
     SB_SELFTEST_FAIL = 0x5F,   /* SHA-256 failed its NIST self-test */
     SB_TRAP          = 0xAF,   /* a trap (access fault, illegal instruction...) reached the trap handler (P-24) */
     SB_VERIFY_FAIL   = 0xBF,   /* hash matched but APP_CTRL.APP_RUN did not read back 1 (Boot_Verifier is

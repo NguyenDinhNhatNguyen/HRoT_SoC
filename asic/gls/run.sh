@@ -112,14 +112,20 @@ print("memory black boxes in the netlist: %d, SRAM macros: %d, wrappers written:
 # Each RAM is a black box or a macro, never both. The ROMs are both black boxes or both logic
 rams = len(insts & {"master_ram", "app_ram"})
 roms = len(insts & {"boot_rom", "app_rom"})
-if (rams, n_macro) not in ((2, 0), (0, 3)) or roms not in (0, 2) or len(found) != rams + roms:
+# The IMEM is a black box next to the RAM black boxes, or the fourth macro
+imem_bb = len(re.findall(r"^\s*IMEM\w*\s+(?:#\s*\(.*?\)\s*)?imem\s*\(", text, re.M | re.S))
+if (rams, n_macro, imem_bb) not in ((2, 0, 1), (0, 4, 0)) or roms not in (0, 2) or len(found) != rams + roms:
     sys.exit("unexpected memories: %d RAM black boxes, %d ROM black boxes, %d SRAM macros" % (rams, roms, n_macro))
 PY
+
+# With the IMEM as a black box its RTL model is compiled, with the macro it is part of the netlist
+imem=""
+grep -qE '^[[:space:]]*IMEM[A-Za-z0-9_]*[[:space:]]+imem[[:space:]]*\(' "$netlist" && imem="$root/rtl/mem/IMEM.v"
 
 (cd "$out" && rm -rf xcelium.d xrun.log &&
     "$xrun" -64bit -sv -define GLS -timescale 1ns/1ps -nospecify -notimingchecks \
         "$root/dv/tb/ASIC_Top_tb.sv" "$netlist_abs" mem_shim.v \
-        "$root/rtl/mem/Data_Memory.v" "$root/rtl/mem/Dual_Port_ROM.v" $macro "$lib" \
+        "$root/rtl/mem/Data_Memory.v" "$root/rtl/mem/Dual_Port_ROM.v" $imem $macro "$lib" \
         -top ASIC_Top_tb -top gls_mem_params -l xrun.log > /dev/null 2>&1)
 
 {

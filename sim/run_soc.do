@@ -11,7 +11,7 @@ if {[file exists work]} {vdel -all -lib work}
 vlib work
 
 vlog -sv ../rtl/core/*.v
-vlog -sv ../rtl/bus/*.v ../rtl/periph/*.v ../rtl/mem/*.v ../rtl/crypto/*.v
+vlog -sv {*}$DEFS ../rtl/bus/*.v ../rtl/periph/*.v ../rtl/mem/*.v ../rtl/crypto/*.v
 vlog -sv ../dv/models/sram_macro_model.v
 vlog -sv {*}$DEFS ../rtl/top/RISCV_Core.v ../rtl/top/SoC_Top.v
 vlog -sv {*}$DEFS +incdir+. ../dv/tb/soc/SoC_Top_tb.sv

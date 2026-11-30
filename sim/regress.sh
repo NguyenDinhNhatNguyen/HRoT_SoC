@@ -17,7 +17,7 @@ SEED_B=$((SEED + 6))
 SEED_C=$((SEED + 2))
 
 check() {   # check <name> <log> <pass marker>
-    if grep -q "$3" "$2" && ! grep -qE "\*\* (Error|Fatal)" "$2"; then
+    if grep -q "$3" "$2" && ! grep -qE "\*\* (Error|Fatal)|MACRO ERROR" "$2"; then
         printf "  %-30s PASS\n" "$1"
     else
         printf "  %-30s FAIL  (see %s)\n" "$1" "$2"; fail=1
@@ -73,9 +73,11 @@ check "SRAM macro wrappers"         $LOG/ram.log       "RAM_Macro_tb RESULT: PAS
 # The core runs its ISA program with the App RAM on the macro wrapper (the wrapper stalls the core)
 (cd sim && "$QUESTA" -c -do "set TB RAM_Core_ISA_tb; do run_ram.do" < /dev/null)    > $LOG/ram_isa.log 2>&1
 check "Core ISA on macro RAM"       $LOG/ram_isa.log   "RAM_Core_ISA_tb RESULT: PASS"
-# Shared instruction memory of the two-world design (N-41), not wired into SoC_Top yet (N-42)
+# Shared instruction memory of the two-world design (N-41), as RTL RAM and on the SRAM macro (N-46)
 (cd sim && "$QUESTA" -c -do run_imem.do < /dev/null)                                > $LOG/imem.log 2>&1
 check "IMEM block"                  $LOG/imem.log      "IMEM_tb RESULT: PASS"
+(cd sim && "$QUESTA" -c -do "set DEFS +define+SRAM_MACRO; do run_imem.do" < /dev/null)  > $LOG/imem_macro.log 2>&1
+check "IMEM on SRAM macro"          $LOG/imem_macro.log "IMEM_tb RESULT: PASS"
 python3 dv/sw/mkhex.py sim > /dev/null
 (cd sim && "$QUESTA" -c -do run_soc.do < /dev/null)                                 > $LOG/soc.log 2>&1
 check "SoC: secure boot, good image" $LOG/soc.log      "RESULT: PASS"

@@ -1,4 +1,4 @@
-// Black boxes for the four 4 KB memories of SoC_Top, for the home Yosys flow (run_yosys.sh) and for
+// Black boxes for the memories of SoC_Top, for the home Yosys flow (run_yosys.sh) and for
 // the MEM_BB=stub trial of the Genus flow (asic/genus/synth.tcl).
 // The real RTL (rtl/mem/) would map to about 131,000 flip-flops, which says nothing about the ASIC:
 // Genus uses SRAM macros there. Ports and parameters follow rtl/mem/Dual_Port_ROM.v and Data_Memory.v.
@@ -29,5 +29,26 @@ module Data_Memory #(
     input      [31:0] write_data,
     input      [3:0]  wstrb,
     output     [31:0] read_data
+);
+endmodule
+
+(* blackbox *)
+module IMEM (
+    input             clk,
+    input             rst,
+    input             released,
+    input      [31:0] fetch_addr,
+    output     [31:0] fetch_data,
+    output            fetch_stall,
+    input             zero_en,
+    input      [9:0]  zero_addr,
+    input             reg_wen,
+    input      [31:0] reg_waddr,
+    input      [31:0] reg_wdata,
+    input      [3:0]  reg_wstrb,
+    input      [31:0] reg_raddr,
+    output     [31:0] reg_rdata,
+    output            werr,
+    output            rerr
 );
 endmodule

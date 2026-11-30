@@ -36,6 +36,10 @@ typedef struct {
     uint32_t led;
     /* counters */
     uint32_t rom_reads;                 /* App ROM words read by the CPU */
+    uint8_t  imem[4096];                /* IMEM image written by the firmware */
+    uint32_t imem_writes;
+    int      imem_bus_err_word;         /* IMEM word whose write answers SLVERR, -1 = none */
+    int      swap_rom_after_copy;       /* 1 = the App ROM changes after the last word was read */
     uint32_t bad_access;
 } sb_mock_t;
 

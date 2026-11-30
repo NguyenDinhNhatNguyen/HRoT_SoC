@@ -9,6 +9,7 @@ void sb_mock_reset(void)
 {
     memset(&g_sb, 0, sizeof g_sb);
     g_sb.bus_err_word = -1;
+    g_sb.imem_bus_err_word = -1;
     g_sb.baud_div = 26;
 }
 
@@ -29,6 +30,8 @@ uint32_t hal_host_memread32(uintptr_t addr)
         g_sb.bus_err_addr = (uint32_t)addr;
     }
     memcpy(&w, &g_sb.app_rom[off], 4);
+    if (g_sb.swap_rom_after_copy && off == sizeof g_sb.app_rom - 4u)
+        memset(g_sb.app_rom, 0x5A, sizeof g_sb.app_rom);
     return w;
 }
 
@@ -36,6 +39,8 @@ uint32_t hal_host_mmio_read32(uintptr_t addr)
 {
     uint32_t w;
 
+    if (addr >= SOC_APP_ROM_BASE && addr < SOC_APP_ROM_BASE + sizeof g_sb.app_rom)
+        return hal_host_memread32(addr);
     if (addr >= SB_GOLDEN_ADDR && addr < SB_GOLDEN_ADDR + 32u) {
         if (g_sb.golden_bus_err && !(g_sb.bus_err & BUS_ERR_VALID)) {
             g_sb.bus_err = BUS_ERR_VALID | (2u << 2);       /* SLVERR on a read */
@@ -57,9 +62,6 @@ uint32_t hal_host_mmio_read32(uintptr_t addr)
         return g_sb.mbox_in;
     case SOC_SYSCSR_BASE + SYSCSR_APP_CTRL:
         return g_sb.app_ctrl;
-    case SOC_APP_ROM_BASE + SB_APP_VER_OFF:
-        memcpy(&w, &g_sb.app_rom[SB_APP_VER_OFF], 4);
-        return w;
     case SOC_SYSCSR_BASE + SYSCSR_BUS_ERR:
         return g_sb.bus_err;
     case SOC_SYSCSR_BASE + SYSCSR_BUS_ERR_ADDR:
@@ -89,6 +91,18 @@ uint32_t hal_host_mmio_read32(uintptr_t addr)
 
 void hal_host_mmio_write32(uintptr_t addr, uint32_t val)
 {
+    if (addr >= SOC_IMEM_BASE && addr < SOC_IMEM_BASE + sizeof g_sb.imem) {
+        uint32_t off = (uint32_t)(addr - SOC_IMEM_BASE);
+
+        g_sb.imem_writes++;
+        if ((int)(off / 4u) == g_sb.imem_bus_err_word && !(g_sb.bus_err & BUS_ERR_VALID)) {
+            g_sb.bus_err = BUS_ERR_VALID | (1u << 4) | (2u << 2);
+            g_sb.bus_err_addr = (uint32_t)addr;
+            return;
+        }
+        memcpy(&g_sb.imem[off], &val, 4);
+        return;
+    }
     switch (addr) {
     case SOC_SYSCSR_BASE + SYSCSR_APP_CTRL:
         g_sb.app_ctrl = (val & 1u) && !g_sb.app_run_stuck;

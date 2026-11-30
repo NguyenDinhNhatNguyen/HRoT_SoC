@@ -58,7 +58,7 @@ if [ "$SRAM" = 1 ] || [ "$ROM" = 1 ]; then
     [ "$ROM" = 1 ] && echo '`define ROM_LOGIC' >> "$LEC_DIR/mem_define.v"
     files="$LEC_DIR/mem_define.v $files"
 fi
-[ "$SRAM" = 1 ] && files="$files $(ls rtl/mem/RAM_Macro_*.v | sort | tr '\n' ' ')"
+[ "$SRAM" = 1 ] && files="$files $(ls rtl/mem/RAM_Macro_*.v | sort | tr '\n' ' ') rtl/mem/IMEM.v"
 [ "$ROM" = 1 ] && files="$files rtl/mem/ROM_Logic.v build/rom/rom_images.v"
 for f in $files; do [ -f "$f" ] || die "RTL file $f not found"; done
 

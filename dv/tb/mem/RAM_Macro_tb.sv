@@ -96,7 +96,7 @@ module RAM_Macro_tb;
         .S_AXI_ARVALID(arvalid), .S_AXI_ARREADY(arready), .S_AXI_ARADDR(araddr),
         .S_AXI_RVALID(rvalid),   .S_AXI_RREADY(rready),   .S_AXI_RDATA(rdata), .S_AXI_RRESP(rresp),
         .reg_wen(reg_wen), .reg_waddr(reg_waddr), .reg_wdata(reg_wdata), .reg_wstrb(reg_wstrb),
-        .reg_raddr(reg_raddr), .reg_rdata(reg_rdata));
+        .reg_raddr(reg_raddr), .reg_rdata(reg_rdata), .werr(1'b0), .rerr(1'b0));
 
     RAM_Macro_Axi u_ram (.clk(clk), .rst(rst), .reg_wen(reg_wen), .reg_waddr(reg_waddr),
                          .reg_wdata(reg_wdata), .reg_wstrb(reg_wstrb), .reg_raddr(reg_raddr),

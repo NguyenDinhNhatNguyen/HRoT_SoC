@@ -23,7 +23,7 @@ if {[file exists work]} {vdel -all -lib work}
 vlib work
 
 vlog -sv ../rtl/core/*.v
-vlog -sv ../rtl/bus/*.v ../rtl/periph/*.v ../rtl/mem/*.v ../rtl/crypto/*.v
+vlog -sv {*}$DEFS ../rtl/bus/*.v ../rtl/periph/*.v ../rtl/mem/*.v ../rtl/crypto/*.v
 vlog -sv ../dv/models/sram_macro_model.v         ;# home model of the SRAM macro, used only with SRAM_MACRO
 if {[string match *ROM_LOGIC* $DEFS]} {          ;# ROM as logic from the firmware hex (P-21): generate and compile the images
     file mkdir ../build/rom

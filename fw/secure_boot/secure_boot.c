@@ -2,12 +2,12 @@
  * secure_boot.c -- Secure Boot of the Master Core (see secure_boot.h)
  *
  * 1. UART0 log on, WDT on (1 s), SHA-256 self-test (NIST vectors, CPU through the HAL)
- * 2. Clear SYSCSR.BUS_ERR, hash the whole 4 KB App ROM through port B with the CPU (HAL word reads,
- *    so the digest is sha256sum of the .bin). The Secure DMA is no longer used (dropped 30/11, Doc section 2)
+ * 2. Clear SYSCSR.BUS_ERR, copy the whole 4 KB App ROM into Secure RAM (one word read each), then hash
+ *    that copy, so the digest is sha256sum of the .bin. The ROM is not read again
  * 3. Read the golden hash from the Boot ROM, then check SYSCSR.BUS_ERR once more (N-36)
  * 4. Compare with the golden hash (constant time)
- * 5. Read and log APP_VER from the last App ROM word, then APP_CTRL.APP_RUN = 1, and APP_RUN must read
- *    back 1. Boot_Verifier is no longer used (P-25, 30/11): the release is this firmware's decision alone
+ * 5. Log APP_VER from the last word of the copy, write the verified copy to the IMEM, then
+ *    APP_CTRL.APP_RUN = 1, and APP_RUN must read back 1. The release is this firmware's decision alone
  * 6. Result on the GPIO0 LEDs, UART drained
  * Every failure (self-test, bus error, SHA-256 error, hash mismatch, APP_RUN not taken) ends in Boot Guard
  * LOCK: the App is held until POR and its RAM is cleared (fail-safe, Nguyen's note on P-13, 04/11). If LOCK does not
@@ -28,6 +28,9 @@
 #ifndef SB_GUARD_POLL_LIMIT
 #define SB_GUARD_POLL_LIMIT  100000u    /* zeroization clears 1024 words, one per cycle */
 #endif
+
+/* The App image in Secure RAM: what gets verified is what the App Core runs */
+static uint32_t sb_image[SB_APP_ROM_SIZE / 4u];
 
 static void log_str(const char *s)
 {
@@ -110,7 +113,6 @@ sb_result_t secure_boot_run(void)
     uint8_t digest[SHA256_DIGEST_SIZE];
     uint8_t golden[SHA256_DIGEST_SIZE];
     sha256_status_t st;
-    uint32_t app_ver;
     uint32_t i;
 
     uart_init(SOC_UART0_BASE, UART_BAUD_DIV_DEFAULT);
@@ -121,11 +123,13 @@ sb_result_t secure_boot_run(void)
         return fail(SB_SELFTEST_FAIL, "SHA-256 self-test failed");
 
     HAL_WR32(SOC_SYSCSR_BASE, SYSCSR_BUS_ERR, BUS_ERR_VALID);       /* start from a clean BUS_ERR */
-    st = sha256_digest_mem(SOC_APP_ROM_BASE, SB_APP_ROM_SIZE, digest);
+    for (i = 0u; i < SB_APP_ROM_SIZE / 4u; i++)
+        sb_image[i] = HAL_RD32(SOC_APP_ROM_BASE, 4u * i);
+    if (bus_error_seen())
+        return fail(SB_BUS_ERROR, "Bus error while reading the App ROM");
+    st = sha256_digest(sb_image, SB_APP_ROM_SIZE, digest);      /* little-endian core: bytes as in the .bin */
     wdt_kick();
 
-    if (bus_error_seen())
-        return fail(SB_BUS_ERROR, "Bus error while hashing");
     if (st != SHA256_OK)
         return fail(SB_HW_ERROR, "SHA-256 error while hashing");
 
@@ -141,12 +145,15 @@ sb_result_t secure_boot_run(void)
         return fail(SB_LOCKED, "Hash mismatch");
 
     /* APP_VER is logged here, the version check comes with the signed image (P-35) */
-    app_ver = HAL_RD32(SOC_APP_ROM_BASE, SB_APP_VER_OFF);
-    if (bus_error_seen())
-        return fail(SB_BUS_ERROR, "Bus error while reading APP_VER");
     log_str("App version ");
-    log_hex(app_ver);
+    log_hex(sb_image[SB_APP_VER_OFF / 4u]);
     log_str("\n");
+
+    for (i = 0u; i < SB_APP_ROM_SIZE / 4u; i++)
+        HAL_WR32(SOC_IMEM_BASE, 4u * i, sb_image[i]);
+    wdt_kick();
+    if (bus_error_seen())
+        return fail(SB_BUS_ERROR, "Bus error while writing the IMEM");
 
     HAL_WR32(SOC_SYSCSR_BASE, SYSCSR_APP_CTRL, 1u);
     if ((HAL_RD32(SOC_SYSCSR_BASE, SYSCSR_APP_CTRL) & 1u) == 0u)

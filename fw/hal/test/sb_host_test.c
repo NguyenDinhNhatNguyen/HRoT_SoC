@@ -50,8 +50,8 @@ static void reset_all(void)
     make_image();
 }
 
-/* The CPU hashed the whole App ROM once (Secure DMA dropped 30/11): every word read once, 64 data blocks
- * plus the padding block after the 4 self-test blocks */
+/* The CPU read every App ROM word once and hashed its copy: 64 data blocks plus the padding block after
+ * the 4 self-test blocks */
 static void check_cpu_hash(void)
 {
     CHECK(g_sb.rom_reads == 1024u, "CPU read %u App ROM words, expected 1024", g_sb.rom_reads);
@@ -82,6 +82,8 @@ static void t_good(void)
     snprintf(line, sizeof line, "App ROM hash %s\r\n", hex);
     CHECK(strstr(g_sb.log, line) != NULL, "hash line missing, log: %s", g_sb.log);
     check_cpu_hash();
+    CHECK(g_sb.imem_writes == 1024u && memcmp(g_sb.imem, g_sb.app_rom, sizeof g_sb.imem) == 0,
+          "IMEM writes=%u, or IMEM differs from the image", g_sb.imem_writes);
     CHECK(g_sb.baud_div == 26u, "BAUD_DIV=%u", g_sb.baud_div);
     CHECK(g_sb.bad_access == 0u, "%u accesses outside the models", g_sb.bad_access);
 }
@@ -97,6 +99,7 @@ static void t_tamper(void)
     CHECK(g_sb.led == SB_LOCKED, "LED=%02x", g_sb.led);
     CHECK(strstr(g_sb.log, "Hash mismatch, App locked out\r\n") != NULL, "log: %s", g_sb.log);
     CHECK(g_sb.guard_polls >= 4u, "did not wait for ZERO_DONE");
+    CHECK(g_sb.imem_writes == 0u, "a rejected image reached the IMEM (%u writes)", g_sb.imem_writes);
     check_cpu_hash();
 }
 
@@ -109,7 +112,7 @@ static void t_bus_error(void)
     CHECK(secure_boot_run() == SB_BUS_ERROR, "result");
     CHECK(g_sb.app_ctrl == 0u && g_sb.lock == 1u, "app_ctrl=%u lock=%u", g_sb.app_ctrl, g_sb.lock);
     CHECK(g_sb.bus_err == 0u, "BUS_ERR not cleared: %x", g_sb.bus_err);
-    CHECK(strstr(g_sb.log, "Bus error at 600004b0\r\nBus error while hashing, App locked out\r\n") != NULL,
+    CHECK(strstr(g_sb.log, "Bus error at 600004b0\r\nBus error while reading the App ROM, App locked out\r\n") != NULL,
           "log: %s", g_sb.log);
     CHECK(g_sb.led == SB_BUS_ERROR, "LED=%02x", g_sb.led);
     CHECK(g_sb.bad_access == 0u, "%u accesses outside the models", g_sb.bad_access);
@@ -254,6 +257,31 @@ static void t_app_run_stuck(void)
     CHECK(strstr(g_sb.log, "APP_RUN did not stick, App locked out\r\n") != NULL, "log: %s", g_sb.log);
 }
 
+/* S18: the App ROM changes after the copy -> the IMEM still gets the verified bytes */
+static void t_rom_swap(void)
+{
+    uint8_t verified[4096];
+
+    printf("[S18] App ROM changes after the copy\n");
+    reset_all();
+    memcpy(verified, g_sb.app_rom, sizeof verified);
+    g_sb.swap_rom_after_copy = 1;
+    CHECK(secure_boot_run() == SB_RELEASED, "result");
+    CHECK(memcmp(g_sb.imem, verified, sizeof verified) == 0, "IMEM does not hold the verified image");
+    CHECK(g_sb.rom_reads == 1024u, "App ROM read %u times", g_sb.rom_reads);
+}
+
+/* S19: SLVERR while the IMEM is written -> App locked out */
+static void t_imem_bus_error(void)
+{
+    printf("[S19] bus error while writing the IMEM\n");
+    reset_all();
+    g_sb.imem_bus_err_word = 7;
+    CHECK(secure_boot_run() == SB_BUS_ERROR, "result");
+    CHECK(g_sb.app_ctrl == 0u && g_sb.lock == 1u, "app_ctrl=%u lock=%u", g_sb.app_ctrl, g_sb.lock);
+    CHECK(strstr(g_sb.log, "Bus error while writing the IMEM, App locked out\r\n") != NULL, "log: %s", g_sb.log);
+}
+
 /* S17: trap handler body (P-24): logs the trap, locks the App, LED SB_TRAP */
 static void t_trap(void)
 {
@@ -282,6 +310,8 @@ int main(void)
     t_fail_lock_stuck();
     t_app_run_stuck();
     t_trap();
+    t_rom_swap();
+    t_imem_bus_error();
     printf("\nSUMMARY SB: PASS = %d | FAIL = %d\n", g_pass, g_fail);
     printf("SB RESULT: %s\n", g_fail ? "FAIL" : "PASS");
     return g_fail != 0;

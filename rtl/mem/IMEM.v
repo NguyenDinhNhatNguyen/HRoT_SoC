@@ -9,6 +9,7 @@
 // A new fetch address raises fetch_stall for one cycle (instr_stall, I-09). A fetch outside the 4 KB answers
 // 32'h0, an illegal instruction, so it never wraps around to a stored word.
 // rst only clears the fetch-valid flag, the words stay. Verilog-2001 only (Genus).
+// `define SRAM_MACRO (ASIC build) puts the words in one sram_2k_macro, off while rst unless zeroizing.
 module IMEM (
     input  wire        clk,
     input  wire        rst,
@@ -43,11 +44,22 @@ module IMEM (
                            reg_wen  ? reg_waddr[11:2] : reg_raddr[11:2];
     wire [31:0] d        = zero_en ? 32'b0 : reg_wdata;
 
-    reg [31:0] ram [0:1023];
-    reg [31:0] q;
     // Low power: the RAM rests unless something is written or a read is needed. On the fetch side only the
     // first cycle of a new address reads, q then holds. The ASIC wrapper drives the macro CEN with ~en.
     wire en = wr | (released ? fetch_stall : 1'b1);
+`ifdef SRAM_MACRO
+    wire [31:0] q;
+    sram_2k_macro u_macro (
+        .CLK(clk),
+        .CEN((rst & ~zero_en) | ~en),   // Boot Guard keeps zeroizing through a system reset
+        .WEN(~wr),
+        .A(a),
+        .D(d),
+        .Q(q)
+    );
+`else
+    reg [31:0] ram [0:1023];
+    reg [31:0] q;
     always @(posedge clk) begin
         if (en) begin
             if (wr)
@@ -55,6 +67,7 @@ module IMEM (
             q <= ram[a];
         end
     end
+`endif
 
     // The word in q belongs to the address fa_q once the fetch side has had the port for one cycle
     reg        valid_q;

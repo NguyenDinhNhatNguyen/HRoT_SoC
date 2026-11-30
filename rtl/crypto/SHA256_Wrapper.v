@@ -42,7 +42,7 @@ module SHA256_Wrapper (
         .S_AXI_RVALID(S_AXI_RVALID),   .S_AXI_RREADY(S_AXI_RREADY),   .S_AXI_RDATA(S_AXI_RDATA),
         .S_AXI_RRESP(),
         .reg_wen(reg_wen), .reg_waddr(reg_waddr), .reg_wdata(reg_wdata), .reg_wstrb(),
-        .reg_raddr(reg_raddr), .reg_rdata(reg_rdata)
+        .reg_raddr(reg_raddr), .reg_rdata(reg_rdata), .werr(1'b0), .rerr(1'b0)
     );
 
     reg  [511:0] block_in;

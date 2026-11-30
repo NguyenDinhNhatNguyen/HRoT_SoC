@@ -1,6 +1,7 @@
 `timescale 1ns/1ps
 // SoC_Fw_tb: the real Secure Boot firmware (fw/secure_boot, P-13) on the whole SoC.
-//  - The firmware hashes the App ROM with the CPU: it reads each App ROM word once, then APP_VER once more
+//  - The firmware reads each App ROM word once into Secure RAM, hashes that copy and writes the same copy
+//    to the IMEM. The testbench changes the App ROM right after the last read: the IMEM must not change
 //  - Boot ROM = fw/build/firmware_imem.hex (make fw), RAM = firmware_dmem.hex, App ROM = sim/app.hex
 //    (dv/sw/mkhex.py), golden hash = sim/fw_golden.hex (fw/tools/golden.py app.hex) written into the
 //    Boot ROM slot at SB_GOLDEN_ADDR (0xFE0) right after the ROM loads its image
@@ -10,14 +11,16 @@
 //  - The Master must never trap (mcause stays 0) and the Master AXI bus must see no error response
 //  - Since 04/11 the firmware runs the WDT (1 s): it must be on, kicked, and never have fired
 //  - The release is the Secure firmware's decision (P-25, 30/11)
-//  - +FAULT      : good image, but the CPU's load of APP_VER (0x6000_0FFC, the second read of that word, after the
-//    hash) gets an access fault: data_err is forced for that response (the real bus answers OKAY there), the
-//    trap handler must lock the App out
+//  - +FAULT      : good image, but the CPU's load of the last App ROM word (0x6000_0FFC, APP_VER) gets an access
+//    fault: data_err is forced for that response (the real bus answers OKAY there), the trap handler must
+//    lock the App out
 // Run from sim/ (sim/run_fw.do). Ends with "SoC_Fw_tb RESULT: PASS|FAIL".
 `ifdef SRAM_MACRO
 `define APP_RAM dut.app_ram.u_macro.mem   // the App RAM is the SRAM macro model (P-21)
+`define IMEM    dut.imem.u_macro.mem
 `else
 `define APP_RAM dut.app_ram.ram
+`define IMEM    dut.imem.ram
 `endif
 module SoC_Fw_tb;
 
@@ -39,15 +42,10 @@ module SoC_Fw_tb;
         .uart0_tx(uart0_tx), .uart0_rx(1'b1), .gpio0_o(led), .gpio0_i(8'h00), .boot_strap(4'h0),
         .uart1_tx(uart1_tx), .uart1_rx(1'b1), .gpio1_o(gpio1_o), .gpio1_i(8'h00));
 
-    // +FAULT: access fault on the APP_VER load. The hash reads 0x6000_0FFC first, so only the second read faults
+    // +FAULT: access fault on the load of the last App ROM word
     // (the force takes a plain wire: iverilog evaluates an expression on the right of a force only once)
     integer fault = 0;
-    reg     ver_word_read = 0;
-    wire    ver_resp = dut.master_resp_valid && dut.master_data_re && dut.master_data_addr == 32'h6000_0FFC;
-    wire    fault_err = ver_resp && ver_word_read;
-    always @(posedge clk)
-        if (ver_resp)
-            ver_word_read <= 1'b1;
+    wire    fault_err = dut.master_resp_valid && dut.master_data_re && dut.master_data_addr == 32'h6000_0FFC;
     initial begin
         if ($test$plusargs("FAULT")) begin
             fault = 1;
@@ -105,12 +103,21 @@ module SoC_Fw_tb;
         end
     end
 
-    // App ROM reads that the Master Core makes itself (responses routed to the CPU): 1024 for the hash, then
-    // APP_VER once more unless the hash already failed
-    integer cpu_rom_reads = 0;
+    // App ROM reads that the Master Core makes itself (responses routed to the CPU): each word exactly once.
+    // After the last one the testbench changes the App ROM: the IMEM must still get the words that were read
+    integer    cpu_rom_reads = 0;
+    reg [31:0] image [0:1023];
+    integer    w_i;
     always @(posedge clk) begin
-        if (dut.master_resp_valid && dut.master_data_re && dut.master_data_addr[31:16] == 16'h6000)
+        if (dut.master_resp_valid && dut.master_data_re && dut.master_data_addr[31:16] == 16'h6000) begin
             cpu_rom_reads = cpu_rom_reads + 1;
+            if (cpu_rom_reads == 1024) begin
+                for (w_i = 0; w_i < 1024; w_i = w_i + 1)
+                    image[w_i] = dut.app_rom.rom[w_i];
+                #1;
+                dut.app_rom.rom[1] = ~dut.app_rom.rom[1];
+            end
+        end
     end
 
     // WDT reset requests (the firmware must keep it from firing)
@@ -151,7 +158,7 @@ module SoC_Fw_tb;
 
     integer cyc = 0;
     integer i;
-    integer zeros;
+    integer zeros, izeros, isame;
     reg     ok;
     initial begin
         repeat (3) @(posedge clk);
@@ -162,33 +169,42 @@ module SoC_Fw_tb;
         end
         repeat (2000) @(posedge clk);        // UART drains, the App gets to run
         zeros = 0;
-        for (i = 0; i < 1024; i = i + 1)
+        izeros = 0;
+        isame = 0;
+        for (i = 0; i < 1024; i = i + 1) begin
             if (`APP_RAM[i] === 32'b0)
                 zeros = zeros + 1;
+            if (`IMEM[i] === 32'b0)
+                izeros = izeros + 1;
+            if (`IMEM[i] === image[i])
+                isame = isame + 1;
+        end
+        $display("IMEM words equal to the verified image=%0d, zeroed=%0d", isame, izeros);
         $display("%s run: firmware finished after %0d cycles, LED=%h", fault ? "Fault" : tamper ? "Tampered" : "Good", cyc, led);
         $display("UART0 %0d chars, hash printed: %0s", nchar, seen_hash ? hash_txt : "(none)");
         $display("golden                 : %0s", golden_text(0));
         $display("app_core_reset_n=%b lock=%b zero_done=%b app_ram[0]=%0d zeroed words=%0d mcause=%h bus errors=%0d",
                  dut.app_core_reset_n, dut.syscsr.lock_q, dut.syscsr.zero_done, `APP_RAM[0], zeros,
                  dut.master_core.u_CSR_Unit.mcause, bus_errs);
-        $display("App ROM reads by the CPU=%0d (expected %0d)", cpu_rom_reads, tamper ? 1024 : 1025);
+        $display("App ROM reads by the CPU=%0d (expected 1024)", cpu_rom_reads);
         $display("WDT en=%b count=%0d (load %0d), WDT reset requests=%0d", dut.wdt.en, dut.wdt.count, dut.wdt.load,
                  wdt_fired);
-        ok = (cyc < MAXC) && seen_start && seen_hash && bus_errs == 0
+        ok = (cyc < MAXC) && seen_start && (fault || seen_hash) && bus_errs == 0
              && dut.master_core.u_CSR_Unit.mcause === (fault ? 32'd5 : 32'b0)
-             && cpu_rom_reads == (tamper ? 1024 : 1025)
+             && cpu_rom_reads == 1024
              && dut.wdt.en === 1'b1 && dut.wdt.load == 32'd50_000_000 && wdt_fired == 0;
         if (fault)
             ok = ok && led == 8'hAF && seen_trap && seen_locked && !seen_released && dut.app_core_reset_n === 1'b0
-                    && dut.syscsr.lock_q === 1'b1 && dut.syscsr.zero_done === 1'b1
+                    && dut.syscsr.lock_q === 1'b1 && dut.syscsr.zero_done === 1'b1 && izeros == 1024
                     && dut.master_core.u_CSR_Unit.mtval === 32'h6000_0FFC;
         else if (tamper)
             ok = ok && led == 8'hEE && seen_locked && !seen_released && dut.app_core_reset_n === 1'b0
                     && dut.syscsr.lock_q === 1'b1 && dut.syscsr.zero_done === 1'b1 && zeros == 1024
-                    && hash_txt != golden_text(0);
+                    && izeros == 1024 && hash_txt != golden_text(0);
         else
             ok = ok && led == 8'h01 && seen_released && !seen_locked && dut.app_core_reset_n === 1'b1
-                    && dut.syscsr.lock_q === 1'b0 && `APP_RAM[0] === 42 && hash_txt == golden_text(0);
+                    && dut.syscsr.lock_q === 1'b0 && `APP_RAM[0] === 42 && hash_txt == golden_text(0)
+                    && isame == 1024;
         $display("SoC_Fw_tb RESULT: %s", ok ? "PASS" : "FAIL");
         $finish;
     end

@@ -149,6 +149,20 @@ emit(LUI(29, 0x40007), LW(30, 29, 0))                           # empty APB slot
 emit(ADDI(22, 0, 8))
 br('b', 1, 19, 22, 'fail')
 
+# ---- IMEM 0x2000_0000: the App Core fetches from it. The Master fills it while the App is held ----
+emit(LUI(2, 0x60000), LUI(9, 0x20000), ADDI(8, 0, 1024))
+labels['cp'] = here()
+emit(LW(6, 2, 0), SW(6, 9, 0), ADDI(2, 2, 4), ADDI(9, 9, 4), ADDI(8, 8, -1))
+br('b', 1, 8, 0, 'cp')
+# Full words only: a byte write gets SLVERR and leaves the word alone. 0x2000_1000 is DECERR, not word 0
+emit(LUI(9, 0x20000), S(0, 9, 4, f3=0), LW(8, 9, 4), *LI(5, APP[1]))
+br('b', 1, 8, 5, 'fail')
+emit(LUI(14, 0x20001), ADDI(13, 0, 0), LW(13, 14, 0))
+br('b', 1, 13, 0, 'fail')
+emit(ADDI(22, 0, 10))
+br('b', 1, 19, 22, 'fail')
+emit(ADDI(22, 0, 1), SW(22, 20, 0x18))
+
 # ---- Secure boot: hash the whole 4 KB App ROM and compare it with the golden hash in the Boot ROM ----
 # 1) The CPU copies 64 blocks of 16 words from the App ROM into the SHA-256 block registers
 emit(LUI(1, 0x50000), LUI(2, 0x60000), ADDI(3, 0, 64), ADDI(7, 0, 3))   # x7 = CTRL: START | INIT, then START only
@@ -175,6 +189,10 @@ br('b', 1, 21, 0, 'fail')
 # Release the App Core, APP_CTRL must read back 1
 emit(LUI(6, 0x40000), ADDI(7, 0, 1), SW(7, 6, 0), LW(21, 6, 0))
 br('b', 1, 21, 7, 'fail')
+# The App runs now: the Secure side can neither read nor write the IMEM (SLVERR, reads return 0)
+emit(LUI(9, 0x20000), ADDI(8, 0, 0), LW(8, 9, 0), SW(0, 9, 0), ADDI(22, 0, 12))
+br('b', 1, 19, 22, 'fail')
+br('b', 1, 8, 0, 'fail')
 labels['pass'] = here()
 emit(JAL(0, 0))
 

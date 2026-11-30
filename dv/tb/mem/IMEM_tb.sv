@@ -8,6 +8,11 @@
 //   - the memory reads on the rising edge, a new fetch address stalls for one cycle
 //   - a fetch outside the 4 KB answers an all-zero word, it does not wrap around
 //   - Boot Guard zeroization clears every word
+`ifdef SRAM_MACRO
+`define IMEM_MEM dut.u_macro.mem            // the IMEM is the SRAM macro model (N-46)
+`else
+`define IMEM_MEM dut.ram
+`endif
 module IMEM_tb;
     localparam [31:0] BASE  = 32'h7000_0000;
     localparam        WORDS = 1024;
@@ -92,11 +97,11 @@ module IMEM_tb;
             fetch(i, ref_mem[i], "fetch");               // ends on the last word (APP_VER)
         fetch(0, ref_mem[0], "fetch of the first word");
         // low power: a held address does not read the RAM again (backdoor change must stay invisible)
-        dut.ram[0] = ~ref_mem[0];
+        `IMEM_MEM[0] = ~ref_mem[0];
         repeat (3) @(posedge clk);
         #1 chk(fetch_stall, 1'b0, "held address does not stall");
         chk(fetch_data, ref_mem[0], "held address does not read the RAM again");
-        dut.ram[0] = ref_mem[0];
+        `IMEM_MEM[0] = ref_mem[0];
         // outside the 4 KB: an all-zero word (illegal instruction), never an alias of word 0
         fetch(WORDS, 32'h0, "fetch one word past the end");
         fetch(0, ref_mem[0], "fetch back inside");

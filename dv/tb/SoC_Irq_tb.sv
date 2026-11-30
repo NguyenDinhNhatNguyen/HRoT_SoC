@@ -1,6 +1,7 @@
 `timescale 1ns/1ps
 // SoC_Irq_tb: interrupts of both cores on the whole SoC (P-14), with the interrupt lines wired in SoC_Top (I-01).
-//  - Boot ROM = dv/tests/asm/soc_irq_master.hex, App ROM = dv/tests/asm/soc_irq_app.hex, no RAM preload
+//  - Boot ROM = dv/tests/asm/soc_irq_master.hex, no RAM preload. The App program (soc_irq_app.hex) is loaded
+//    straight into the IMEM: this test is about interrupts, its Master program does not copy the image
 //  - Master: TIMER0 -> irq_timer, GPIO0 pin 0 -> PLIC-lite -> irq_ext, MEI before MTI, Mailbox from the App
 //  - App   : TIMER1 -> irq_timer, Mailbox from the Secure world -> irq_ext
 //  - The testbench pulses gpio0_i[0] when the Master shows 0xA1 and again on 0xA2
@@ -25,6 +26,8 @@ module SoC_Irq_tb;
         .clk(clk), .reset_system(rst), .app_running(),
         .uart0_tx(uart0_tx), .uart0_rx(1'b1), .gpio0_o(led0), .gpio0_i(gpio0_i), .boot_strap(4'h0),
         .uart1_tx(uart1_tx), .uart1_rx(1'b1), .gpio1_o(led1), .gpio1_i(8'h00));
+
+    initial $readmemh("../dv/tests/asm/soc_irq_app.hex", dut.imem.ram);
 
     task pulse_pin0;
         begin

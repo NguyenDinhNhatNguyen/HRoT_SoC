@@ -57,7 +57,7 @@ set RPT      $OUT/reports/synthesis
 set SRAM     [env_or SRAM 0]
 set ROM      [env_or ROM 0]
 set N_MEM    [expr {($SRAM ? 0 : 2) + ($ROM ? 0 : 2)}]   ;# black boxes left: 2 RAMs unless SRAM=1, 2 ROMs unless ROM=1
-set N_MACRO  [expr {$SRAM ? 3 : 0}]      ;# sram_2k_macro instances expected
+set N_MACRO  [expr {$SRAM ? 4 : 0}]      ;# sram_2k_macro instances expected
 file mkdir $OUT $AUDIT $RPT
 
 # Library: standard cells, slow corner
@@ -96,7 +96,7 @@ set DEFS {}
 if {$SRAM} { lappend DEFS -define SRAM_MACRO }
 if {$ROM}  { lappend DEFS -define ROM_LOGIC }
 if {$SRAM} {
-    set RTL [concat $RTL [lsort [glob -directory $REPO/rtl/mem RAM_Macro_*.v]]]
+    set RTL [concat $RTL [lsort [glob -directory $REPO/rtl/mem RAM_Macro_*.v]] [list $REPO/rtl/mem/IMEM.v]]
 }
 if {$ROM} {
     # The image is generated from the firmware hex: make rom-images (needs fw/build/*.hex)
@@ -128,7 +128,7 @@ if {[catch {set_db [get_db designs] .ideal_seq_async_pins false} msg]} {
 
 if {$MEM_BB eq "stub"} {
     # No optimization may cross or remove the empty memory modules
-    foreach m [get_db modules -if {.name == *Data_Memory* || .name == *Dual_Port_ROM*}] {
+    foreach m [get_db modules -if {.name == *Data_Memory* || .name == *Dual_Port_ROM* || .name == IMEM}] {
         try_cmd {set_db $m .preserve true}
     }
 }

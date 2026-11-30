@@ -11,14 +11,15 @@
 //                    0x4000_1000 UART0, 0x4000_2000 GPIO0, 0x4000_3000 TIMER0, 0x4000_4000 WDT,
 //                    0x4000_5000 PLIC-lite, 0x4000_6000 Mailbox (Secure side), 0x4000_7000 and above unused (SLVERR)
 //      0x5000_0000 : SHA-256
-//      0x6000_0000 : App ROM port B (read-only) for hashing the App image, writes -> SLVERR
+//      0x6000_0000 : App ROM port B (read-only), the firmware image the Master reads, writes -> SLVERR
+//      0x2000_0000 : IMEM, filled by the Master while the App Core is held. After the release: SLVERR
 //      elsewhere   : default slave answers DECERR, so the bus never hangs
 //    The CPU is the only master of this bus.
-//  - App: App Core + ROM port A + its own RAM and its own APB peripherals. No path onto the Master bus
+//  - App: App Core fetching from the IMEM + its own RAM and APB peripherals. No path onto the Master bus
 //      0x4000_0000 UART1, 0x4000_1000 GPIO1, 0x4000_2000 TIMER1, 0x4000_3000 Mailbox (App side)
 //      any other address is the App RAM (aliased, as before)
-//  - Bridges between the worlds: App ROM port B (Master reads App), Mailbox (one word each way),
-//    and Boot Guard in SYSCSR (Master locks the App out and clears its RAM)
+//  - Bridges between the worlds: IMEM (Master writes while the App is held), Mailbox (one word each way),
+//    and Boot Guard in SYSCSR (Master locks the App out and clears its RAM and IMEM)
 module SoC_Top #(
     parameter BOOT_HEX = "../fw/build/firmware_imem.hex",   // secure_boot .text (fw/CMakeLists.txt)
     parameter RAM_HEX  = "../fw/build/firmware_dmem.hex",   // .rodata/.data, word 0 = 0x1000_0000
@@ -122,25 +123,27 @@ module SoC_Top #(
         .M_AXI_RRESP(M_AXI_RRESP)
     );
 
-    // ---------------- Address decode (1 master, 6 slaves) ----------------
+    // ---------------- Address decode (1 master, 7 slaves) ----------------
     // Slave order: 0 = RAM, 1 = APB bridge, 2 = SHA-256, 3 = App ROM port B, 4 = Boot ROM port B,
-    // 5 = default (DECERR)
-    // Boot ROM and Master RAM are 8 KB, the App ROM 4 KB. Each decodes its own size and everything above
+    // 5 = IMEM, 6 = default (DECERR)
+    // Boot ROM and Master RAM are 8 KB, the App ROM and the IMEM 4 KB. Each decodes its own size and everything above
     // answers DECERR instead of aliasing back onto the memory. SHA-256 and the APB bridge
     // keep a 64 KB window, they handle the empty part themselves
-    wire [4:0] hit_w = {M_AXI_AWADDR[31:13] == 19'h00000, M_AXI_AWADDR[31:12] == 20'h60000,
+    wire [5:0] hit_w = {M_AXI_AWADDR[31:12] == 20'h20000,
+                        M_AXI_AWADDR[31:13] == 19'h00000, M_AXI_AWADDR[31:12] == 20'h60000,
                         M_AXI_AWADDR[31:16] == 16'h5000,  M_AXI_AWADDR[31:16] == 16'h4000,
                         M_AXI_AWADDR[31:13] == 19'h08000};
-    wire [4:0] hit_r = {M_AXI_ARADDR[31:13] == 19'h00000, M_AXI_ARADDR[31:12] == 20'h60000,
+    wire [5:0] hit_r = {M_AXI_ARADDR[31:12] == 20'h20000,
+                        M_AXI_ARADDR[31:13] == 19'h00000, M_AXI_ARADDR[31:12] == 20'h60000,
                         M_AXI_ARADDR[31:16] == 16'h5000,  M_AXI_ARADDR[31:16] == 16'h4000,
                         M_AXI_ARADDR[31:13] == 19'h08000};
-    wire [5:0] sel_w = {~|hit_w, hit_w};
-    wire [5:0] sel_r = {~|hit_r, hit_r};
+    wire [6:0] sel_w = {~|hit_w, hit_w};
+    wire [6:0] sel_r = {~|hit_r, hit_r};
 
-    wire [5:0]  s_awready, s_wready, s_bvalid, s_arready, s_rvalid;
-    wire [31:0] s_rdata [0:5];
-    wire [1:0]  s_bresp [0:5];
-    wire [1:0]  s_rresp [0:5];
+    wire [6:0]  s_awready, s_wready, s_bvalid, s_arready, s_rvalid;
+    wire [31:0] s_rdata [0:6];
+    wire [1:0]  s_bresp [0:6];
+    wire [1:0]  s_rresp [0:6];
 
     // Only the selected slave drives READY/VALID, so OR-ing them is enough
     assign M_AXI_AWREADY = |s_awready;
@@ -152,20 +155,22 @@ module SoC_Top #(
                            sel_r[1] ? s_rdata[1] :
                            sel_r[2] ? s_rdata[2] :
                            sel_r[3] ? s_rdata[3] :
-                           sel_r[4] ? s_rdata[4] : s_rdata[5];
+                           sel_r[4] ? s_rdata[4] :
+                           sel_r[5] ? s_rdata[5] : s_rdata[6];
     // AWADDR/ARADDR stay stable until the response, so muxing on sel is safe
     assign M_AXI_BRESP   = sel_w[0] ? s_bresp[0] : sel_w[1] ? s_bresp[1] : sel_w[2] ? s_bresp[2] :
-                           sel_w[3] ? s_bresp[3] : sel_w[4] ? s_bresp[4] : s_bresp[5];
+                           sel_w[3] ? s_bresp[3] : sel_w[4] ? s_bresp[4] : sel_w[5] ? s_bresp[5] : s_bresp[6];
     assign M_AXI_RRESP   = sel_r[0] ? s_rresp[0] : sel_r[1] ? s_rresp[1] : sel_r[2] ? s_rresp[2] :
-                           sel_r[3] ? s_rresp[3] : sel_r[4] ? s_rresp[4] : s_rresp[5];
+                           sel_r[3] ? s_rresp[3] : sel_r[4] ? s_rresp[4] : sel_r[5] ? s_rresp[5] : s_rresp[6];
 
-    // Register ports of the simple slaves (RAM, App ROM, Boot ROM, default). Indexes 1 (APB) and 2 (SHA) unused
-    wire [5:0]  reg_wen;
-    wire [31:0] reg_waddr [0:5];
-    wire [31:0] reg_wdata [0:5];
-    wire [3:0]  reg_wstrb [0:5];
-    wire [31:0] reg_raddr [0:5];
-    wire [31:0] reg_rdata [0:5];
+    // Register ports of the simple slaves (RAM, App ROM, Boot ROM, IMEM, default). Indexes 1 (APB) and 2 (SHA) unused
+    wire [6:0]  reg_wen;
+    wire [31:0] reg_waddr [0:6];
+    wire [31:0] reg_wdata [0:6];
+    wire [3:0]  reg_wstrb [0:6];
+    wire [31:0] reg_raddr [0:6];
+    wire [31:0] reg_rdata [0:6];
+    wire        imem_werr, imem_rerr;     // the IMEM refuses accesses by itself, the others never do
 
     // APB bus (bridge on slave 1 -> APB_Decoder -> peripherals)
     localparam NUM_APB = 7;
@@ -177,7 +182,7 @@ module SoC_Top #(
 
     genvar k;
     generate
-        for (k = 0; k < 6; k = k + 1) begin : g_slave
+        for (k = 0; k < 7; k = k + 1) begin : g_slave
             if (k == 2) begin : g_sha
                 // ---- Slave 2: SHA-256 ----
                 SHA256_Wrapper sha256 (
@@ -206,11 +211,11 @@ module SoC_Top #(
                     .PWDATA(PWDATA), .PSTRB(PSTRB), .PRDATA(PRDATA), .PREADY(PREADY), .PSLVERR(PSLVERR)
                 );
             end else begin : g_reg
-                // ---- Slaves 0, 3, 4, 5: AXI-to-register adapters ----
+                // ---- Slaves 0, 3, 4, 5, 6: AXI-to-register adapters ----
                 // The ROMs answer writes with SLVERR, the default slave answers everything with DECERR
                 AXI4_Lite_Slave_Template #(
-                    .WRESP(k == 5 ? 2'b11 : (k == 3 || k == 4) ? 2'b10 : 2'b00),
-                    .RRESP(k == 5 ? 2'b11 : 2'b00)
+                    .WRESP(k == 6 ? 2'b11 : (k == 3 || k == 4) ? 2'b10 : 2'b00),
+                    .RRESP(k == 6 ? 2'b11 : 2'b00)
                 ) axi_slave (
                     .clk(clk), .reset(sys_rst),
                     .S_AXI_AWVALID(M_AXI_AWVALID & sel_w[k]), .S_AXI_AWREADY(s_awready[k]), .S_AXI_AWADDR(M_AXI_AWADDR),
@@ -221,7 +226,8 @@ module SoC_Top #(
                     .S_AXI_RVALID(s_rvalid[k]),               .S_AXI_RREADY(M_AXI_RREADY),  .S_AXI_RDATA(s_rdata[k]),
                     .S_AXI_RRESP(s_rresp[k]),
                     .reg_wen(reg_wen[k]), .reg_waddr(reg_waddr[k]), .reg_wdata(reg_wdata[k]), .reg_wstrb(reg_wstrb[k]),
-                    .reg_raddr(reg_raddr[k]), .reg_rdata(reg_rdata[k])
+                    .reg_raddr(reg_raddr[k]), .reg_rdata(reg_rdata[k]),
+                    .werr(k == 5 ? imem_werr : 1'b0), .rerr(k == 5 ? imem_rerr : 1'b0)
                 );
             end
         end
@@ -267,8 +273,8 @@ module SoC_Top #(
         .dataOutB(reg_rdata[4])
     );
 
-    // Slave 5: default slave, reads 0
-    assign reg_rdata[5] = 32'b0;
+    // Slave 6: default slave, reads 0
+    assign reg_rdata[6] = 32'b0;
 
     // ---------------- APB peripheral bus (Secure world) ----------------
     // APB slaves: 0 = SYSCSR, 1 = UART0, 2 = GPIO0, 3 = TIMER0, 4 = WDT, 5 = PLIC-lite, 6 = Mailbox. Above: SLVERR
@@ -335,6 +341,7 @@ module SoC_Top #(
     wire [3:0]  app_data_wstrb;
 
     wire        app_ram_stall;       // RAM wait for the App Core (SRAM_MACRO only, otherwise tied 0 below)
+    wire        app_fetch_stall;     // the IMEM reads on the rising edge: one wait for each new address (I-09)
 
     // Interrupts for the App Core (I-01, core ports since P-09): TIMER1 -> irq_timer, UART1 | GPIO1 | Mailbox -> irq_ext
     wire timer1_irq, uart1_irq, gpio1_irq, mbox_irq_a;
@@ -350,7 +357,7 @@ module SoC_Top #(
         .data_err(1'b0),                // the App APB bus ignores PSLVERR for now (P-24)
         .instr_addr(app_instr_addr),
         .instr_rdata(app_instr),
-        .instr_stall(1'b0),             // R8: same for the App ROM
+        .instr_stall(app_fetch_stall),
         .data_addr(app_data_addr),
         .data_wdata(app_data_wdata),
         .data_wstrb(app_data_wstrb),
@@ -436,15 +443,37 @@ module SoC_Top #(
         .a_PWDATA(app_data_wdata), .a_PSTRB(app_pstrb), .a_PRDATA(app_prdata_s[127:96]), .a_PREADY(app_pready_s[3]), .a_PSLVERR(app_pslverr_s[3])
     );
 
-    // Slave 3: App ROM. Port A feeds App Core fetch, port B is read-only over the Master AXI bus
+    // Slave 5: IMEM, the App Core's instruction memory. The Secure side reads and writes it only while the
+    // App Core is held in reset. Boot Guard zeroization clears it together with the App RAM
+    IMEM imem (
+        .clk(clk),
+        .rst(reset_system | sys_rst),   // reset_system is known before the first clock, sys_rst is not
+        .released(app_core_reset_n),
+        .fetch_addr(app_instr_addr),
+        .fetch_data(app_instr),
+        .fetch_stall(app_fetch_stall),
+        .zero_en(zero_en & ~reset_system),   // known before the first clock, like rst
+        .zero_addr(zero_addr),
+        .reg_wen(reg_wen[5]),
+        .reg_waddr(reg_waddr[5]),
+        .reg_wdata(reg_wdata[5]),
+        .reg_wstrb(reg_wstrb[5]),
+        .reg_raddr(reg_raddr[5]),
+        .reg_rdata(reg_rdata[5]),
+        .werr(imem_werr),
+        .rerr(imem_rerr)
+    );
+
+    // Slave 3: App ROM, read-only over the Master AXI bus (port B). It stands in for the flash until the
+    // SPI path exists (N-44). Port A is unused
 `ifdef ROM_LOGIC
     ROM_Logic #(.IMAGE(1)) app_rom (
 `else
     Dual_Port_ROM #(.INIT_FILE(APP_HEX)) app_rom (
 `endif
         .clk(clk),
-        .addrA(app_instr_addr),
-        .dataOutA(app_instr),
+        .addrA(32'b0),
+        .dataOutA(),
         .addrB(reg_raddr[3]),
         .dataOutB(reg_rdata[3])
     );

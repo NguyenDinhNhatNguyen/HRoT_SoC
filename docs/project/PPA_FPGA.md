@@ -36,6 +36,20 @@ Sau khi gỡ Boot_Verifier, Secure DMA và nâng Secure ROM, RAM lên 8 KB (comm
 
 Artix-7 lần này dùng chip khác với bảng trên (35T) nên không so trực tiếp. Hai bản DE10 đã gán chân (`fpga/intel/de10/de10_pins.tcl`) và dùng top `DE10_Top.v`. Quartus 13.0sp1 không xuất file `.sof` cho hai chip này, muốn nạp board cần Quartus mới hơn. Chưa thử trên board.
 
+## Build sau khi nối IMEM (M1, 01/12/2026)
+
+Lõi Main lấy lệnh từ IMEM. Cùng thiết bị và cách đo như mục trên.
+
+| Kit | Logic | Thanh ghi | Bộ nhớ | Tốc độ | Hold |
+| --- | --- | --- | --- | --- | --- |
+| DE2 | 10.224 LE (31%) | 4.705 | 233.472 bit | Fmax 55,44 MHz, slack setup +1,596 ns | +0,391 ns |
+| Artix-7 100T | 5.931 LUT | 4.475 FF | 4,5 tile BRAM | WNS +2,791 ns | +0,026 ns |
+| KV260 | 5.846 LUT | 4.439 FF | 4,5 tile BRAM | WNS +5,278 ns | +0,016 ns |
+| DE10-Standard | 4.371 ALM | 4.899 | 233.664 bit | Fmax 62,23 MHz, slack setup +2,509 ns | +0,203 ns |
+| DE10-Nano | 4.410 ALM | 4.913 | 233.664 bit | Fmax 56,22 MHz, slack setup +2,213 ns | +0,303 ns |
+
+IMEM đọc ở cạnh lên nên mỗi địa chỉ lệnh mới tốn 1 chu kỳ chờ. Trong `SoC_App_tb` (ảnh đúng), lõi Main chờ lệnh 202.909 trên 365.782 chu kỳ sau khi được nhả (55%).
+
 ## Công suất ước tính
 
 Đây là ước tính với toggle rate mặc định, không phải số đo, độ tin cậy do chính công cụ báo là thấp. Chỉ dùng để so sánh các thiết kế với nhau, không dùng làm công suất thực của chip.
@@ -59,7 +73,7 @@ Tổng công suất của KV260 do bộ xử lý PS (Zynq UltraScale+) quyết �
 | KV260 | `make kv260` | `fpga/xilinx/kv260/build/utilization.rpt`, `timing_summary.rpt`, `power.rpt` |
 | DE10 | trong `fpga/intel/de10`: `quartus_sh -t build.tcl <standard hoặc nano> <boot.hex> <zero.hex> <app.hex>` sau `make hex` | `fpga/intel/de10/build/<bản>/output_files/hrot_de10.fit.summary`, `hrot_de10.sta.rpt`, `hrot_de10.pow.summary` |
 
-Kiểm nhanh sau mỗi lần đo DE2: bộ nhớ phải còn 200.704 bit (135.168 bit trước khi nâng lên 8 KB) và `RISCV_Core:master_core` phải có trong `hrot_de2.map.rpt`. Lần đo 07/11 đạt cả hai.
+Kiểm nhanh sau mỗi lần đo DE2: bộ nhớ phải còn 233.472 bit (từ M1, gồm 8 KB Secure và IMEM) và `RISCV_Core:master_core` phải có trong `hrot_de2.map.rpt`. Lần đo 07/11 đạt cả hai.
 
 Virtex-7 chưa đo: máy hiện tại không có chip Virtex-7 trong Vivado. Khi có license, chạy `build.tcl` của Artix-7 với `-tclargs <mã chip>`.
 

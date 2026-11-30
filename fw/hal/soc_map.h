@@ -19,6 +19,7 @@
 #define SOC_BV_BASE          (SOC_APB_BASE + 0x8000u)  /* Boot_Verifier (N-37, I-08) */
 #define SOC_SHA256_BASE      0x50000000u
 #define SOC_APP_ROM_BASE     0x60000000u
+#define SOC_IMEM_BASE        0x20000000u        /* App Core instruction memory, 4 KB, writable while it is held */
 #define SOC_MEM_SIZE         0x1000u          /* boot ROM, RAM and App ROM are 4 KB each */
 /* Loads from 0x0000_xxxx read the Boot ROM (read-only), so .rodata and the golden hash can live in ROM (I-03) */
 

@@ -14,6 +14,7 @@ Bus này chỉ có một master là lõi Master.
 | `0x4000_0000` 64 KB | Cầu AXI→APB | bus ngoại vi, mỗi slave 4 KB (bảng dưới) |
 | `0x5000_0000` 64 KB | SHA-256 | thanh ghi ở `0x00`–`0x6C`, xem `SHA256_Register_Map.md`. Offset `0x100`–`0xFFFF`: đọc 0, ghi bỏ qua (không alias) |
 | `0x6000_0000` 4 KB | ROM App, cổng B | chỉ đọc, ghi → `SLVERR`. Từ `0x6000_1000` trở lên → `DECERR` |
+| `0x2000_0000` 4 KB | IMEM | bộ nhớ lệnh của lõi App. Lõi Master ghi cả từ và đọc được khi lõi App còn reset. Đã nhả: `SLVERR`, đọc ra 0. Ghi byte hoặc nửa từ: `SLVERR`. Từ `0x2000_1000` trở lên → `DECERR` |
 | còn lại | default slave | `DECERR`, không treo bus |
 
 ## Bus ngoại vi APB (`0x4000_0000`)
@@ -99,7 +100,7 @@ Không có ưu tiên riêng, ngưỡng hay chốt claim: nguồn còn pending t�
 
 ## Mailbox (Secure `0x4000_6000`, App `0x4000_3000` trên bus App)
 
-Cầu dữ liệu duy nhất giữa hai thế giới ngoài cổng B của ROM App: mỗi chiều một từ 32-bit kèm cờ FULL. Hai phía có cùng bố cục thanh ghi.
+Cầu dữ liệu giữa hai thế giới lúc đang chạy (IMEM chỉ nạp khi lõi App còn reset): mỗi chiều một từ 32-bit kèm cờ FULL. Hai phía có cùng bố cục thanh ghi.
 
 | Offset | Tên | Truy cập | Mô tả |
 | --- | --- | --- | --- |
@@ -146,7 +147,7 @@ Các bảng ở trên mô tả RTL hiện tại. Mục này là đặc tả cho 
 
 Firewall cho lõi Secure ghi thanh ghi khối SPI, đọc ROM (SPI), ghi IMEM và RAM Normal, chỉ khi lõi Main còn bị giữ reset. Lõi Main không có đường vào bus Secure. Địa chỉ của Firewall và SPI nhìn từ phía Secure: TBD.
 
-### IMEM (`rtl/mem/IMEM.v`, đã viết và kiểm riêng, chưa nối)
+### IMEM (`rtl/mem/IMEM.v`, đã nối vào `SoC_Top` từ M1)
 
 | Trạng thái lõi Main | Secure ghi cả từ | Secure ghi byte, nửa từ | Secure đọc | Lõi Main |
 | --- | --- | --- | --- | --- |
@@ -180,6 +181,8 @@ Bỏ GPIO0 và TIMER0 ở phía Secure.
 ### Trình tự khởi động
 
 Lõi Secure đọc gói firmware từ ROM (SPI) vào Secure RAM, kiểm HMAC-SHA256 với KEY và kiểm số phiên bản, chép lệnh vào IMEM và dữ liệu vào RAM Normal, rồi nhả lõi Main. Kiểm sai thì giữ lõi Main trong reset. Định dạng gói ở `fw/hal/fw_image.h`.
+
+Hiện tại (M1): ROM App đóng vai flash. Firmware chép cả 4 KB vào Secure RAM, băm bản chép, so golden hash, ghi đúng bản đó vào IMEM rồi nhả lõi App. HMAC, SPI và đoạn dữ liệu chưa làm.
 
 ### Mã hóa dữ liệu qua mailbox
 
