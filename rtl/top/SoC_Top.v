@@ -9,12 +9,11 @@
 //      0x4000_0000 : AXI-to-APB bridge, one 4 KB window per peripheral:
 //                    0x4000_0000 SYSCSR (APP_CTRL at offset 0: write 1 to release the App Core)
 //                    0x4000_1000 UART0, 0x4000_2000 GPIO0, 0x4000_3000 TIMER0, 0x4000_4000 WDT,
-//                    0x4000_5000 PLIC-lite, 0x4000_6000 Mailbox (Secure side), 0x4000_7000 Secure DMA
+//                    0x4000_5000 PLIC-lite, 0x4000_6000 Mailbox (Secure side), 0x4000_7000 unused (SLVERR)
 //      0x5000_0000 : SHA-256
 //      0x6000_0000 : App ROM port B (read-only) for hashing the App image, writes -> SLVERR
 //      elsewhere   : default slave answers DECERR, so the bus never hangs
-//    The bus has one AXI master that the CPU and the Secure DMA share (round robin).
-//    The DMA sits behind DMA_Firewall, so it can only reach the App ROM and the SHA-256 block.
+//    The CPU is the only master of this bus.
 //  - App: App Core + ROM port A + its own RAM and its own APB peripherals. No path onto the Master bus
 //      0x4000_0000 UART1, 0x4000_1000 GPIO1, 0x4000_2000 TIMER1, 0x4000_3000 Mailbox (App side)
 //      any other address is the App RAM (aliased, as before)
@@ -80,7 +79,7 @@ module SoC_Top #(
         .PC_debug(), .Instr_debug(), .RegWrite_WB_debug(), .Rd_WB_debug(), .Result_WB_debug()
     );
 
-    // ---------------- Shared AXI4-Lite master: CPU and Secure DMA ----------------
+    // ---------------- AXI4-Lite master of the Secure bus, driven by the Master Core ----------------
     wire        M_AXI_AWVALID, M_AXI_AWREADY, M_AXI_WVALID, M_AXI_WREADY;
     wire        M_AXI_BVALID, M_AXI_BREADY, M_AXI_ARVALID, M_AXI_ARREADY;
     wire        M_AXI_RVALID, M_AXI_RREADY;
@@ -91,54 +90,24 @@ module SoC_Top #(
     wire [1:0]  bus_err_resp;
     wire [31:0] bus_err_addr;
 
-    // The DMA's request, filtered by the firewall before it can reach the bus
-    wire        dma_req, dma_req_write, dma_req_ok, dma_fw_viol;
-    wire [31:0] dma_req_addr, dma_req_wdata;
-    DMA_Firewall dma_fw (
-        .req_valid(dma_req), .req_write(dma_req_write), .req_addr(dma_req_addr),
-        .allow(dma_req_ok), .violation(dma_fw_viol)
-    );
-
-    // Arbitration happens where the master accepts a request (idle and no response pending).
-    // The master latches the request at that moment, so only the owner of the transfer is remembered.
-    // Round robin: if both want the bus, the one that did not use it last goes first
-    wire        cpu_req = master_data_we | master_data_re;
+    wire        axi_req_valid = master_data_we | master_data_re;
     wire        axi_req_ready, axi_resp_valid;
     wire [31:0] axi_resp_rdata;
-    reg         own_dma_q;
-    wire        bus_idle = axi_req_ready & ~axi_resp_valid;
-    wire        pick_dma = dma_req_ok & (~cpu_req | ~own_dma_q);
-    wire        sel_dma  = bus_idle ? pick_dma : own_dma_q;
 
-    wire        axi_req_valid = sel_dma ? dma_req_ok : cpu_req;
-    wire        axi_req_write = sel_dma ? dma_req_write : master_data_we;
-    wire [31:0] axi_req_addr  = sel_dma ? dma_req_addr : master_data_addr;
-    wire [31:0] axi_req_wdata = sel_dma ? dma_req_wdata : master_data_wdata;
-    wire [3:0]  axi_req_wstrb = sel_dma ? 4'hF : master_data_wstrb;
-
-    always @(posedge clk) begin
-        if (sys_rst)
-            own_dma_q <= 1'b0;
-        else if (axi_req_valid & bus_idle)
-            own_dma_q <= sel_dma;
-    end
-
-    assign master_resp_valid = axi_resp_valid & ~own_dma_q;
+    assign master_resp_valid = axi_resp_valid;
     assign master_data_rdata = axi_resp_rdata;
-    wire dma_resp_valid = axi_resp_valid & own_dma_q;
 
-    // Access fault (P-24, I-01): data_err is high in the same cycle as resp_valid when a CPU access got SLVERR or DECERR.
-    // DMA errors are reported to the DMA and SYSCSR.BUS_ERR, not trapped
+    // Access fault (P-24, I-01): data_err is high in the same cycle as resp_valid when the access got SLVERR or DECERR
     assign master_data_err = bus_err & master_resp_valid;
 
     AXI4_Lite_Master axi_master (
         .clk(clk),
         .reset(sys_rst),
         .req_valid(axi_req_valid),
-        .req_write(axi_req_write),
-        .req_addr(axi_req_addr),
-        .req_wdata(axi_req_wdata),
-        .req_wstrb(axi_req_wstrb),
+        .req_write(master_data_we),
+        .req_addr(master_data_addr),
+        .req_wdata(master_data_wdata),
+        .req_wstrb(master_data_wstrb),
         .req_ready(axi_req_ready),
         .resp_valid(axi_resp_valid),
         .resp_rdata(axi_resp_rdata),
@@ -160,7 +129,7 @@ module SoC_Top #(
     // Slave order: 0 = RAM, 1 = APB bridge, 2 = SHA-256, 3 = App ROM port B, 4 = Boot ROM port B,
     // 5 = default (DECERR)
     // The three memories are 4 KB, so they decode 4 KB and everything above answers DECERR instead of
-    // aliasing back onto the memory (same window the DMA firewall allows). SHA-256 and the APB bridge
+    // aliasing back onto the memory. SHA-256 and the APB bridge
     // keep a 64 KB window, they handle the empty part themselves
     wire [4:0] hit_w = {M_AXI_AWADDR[31:12] == 20'h00000, M_AXI_AWADDR[31:12] == 20'h60000,
                         M_AXI_AWADDR[31:16] == 16'h5000,  M_AXI_AWADDR[31:16] == 16'h4000,
@@ -313,7 +282,7 @@ module SoC_Top #(
     assign reg_rdata[5] = 32'b0;
 
     // ---------------- APB peripheral bus (Secure world) ----------------
-    // APB slaves: 0 = SYSCSR, 1 = UART0, 2 = GPIO0, 3 = TIMER0, 4 = WDT, 5 = PLIC-lite, 6 = Mailbox, 7 = Secure DMA, 8 = Boot_Verifier
+    // APB slaves: 0 = SYSCSR, 1 = UART0, 2 = GPIO0, 3 = TIMER0, 4 = WDT, 5 = PLIC-lite, 6 = Mailbox, 7 = unused, 8 = Boot_Verifier
     APB_Decoder #(.NUM_SLV(NUM_APB)) apb_dec (
         .PADDR(PADDR), .PSEL(PSEL), .PSEL_S(psel_s),
         .PRDATA_S(prdata_s), .PREADY_S(pready_s), .PSLVERR_S(pslverr_s),
@@ -343,7 +312,7 @@ module SoC_Top #(
         .PWDATA(PWDATA), .PSTRB(PSTRB), .PRDATA(prdata_s[31:0]), .PREADY(pready_s[0]), .PSLVERR(pslverr_s[0])
     );
 
-    wire uart0_irq, gpio0_irq, dma_irq, mbox_irq_s;
+    wire uart0_irq, gpio0_irq, mbox_irq_s;
 
     UART uart0 (
         .clk(clk), .reset(sys_rst), .uart_tx(uart0_tx), .uart_rx(uart0_rx), .irq(uart0_irq),
@@ -369,21 +338,17 @@ module SoC_Top #(
         .PWDATA(PWDATA), .PSTRB(PSTRB), .PRDATA(prdata_s[159:128]), .PREADY(pready_s[4]), .PSLVERR(pslverr_s[4])
     );
 
-    // PLIC-lite sources: 0 UART0, 1 GPIO0, 2 Secure DMA done, 3 Mailbox (a word from the App is waiting)
+    // PLIC-lite sources: 0 UART0, 1 GPIO0, 2 unused, 3 Mailbox (a word from the App is waiting)
     PLIC plic (
-        .clk(clk), .reset(sys_rst), .src({4'b0, mbox_irq_s, dma_irq, gpio0_irq, uart0_irq}), .irq(plic_irq),
+        .clk(clk), .reset(sys_rst), .src({4'b0, mbox_irq_s, 1'b0, gpio0_irq, uart0_irq}), .irq(plic_irq),
         .PADDR(PADDR[11:0]), .PSEL(psel_s[5]), .PENABLE(PENABLE), .PWRITE(PWRITE),
         .PWDATA(PWDATA), .PSTRB(PSTRB), .PRDATA(prdata_s[191:160]), .PREADY(pready_s[5]), .PSLVERR(pslverr_s[5])
     );
 
-    Secure_DMA dma (
-        .clk(clk), .reset(sys_rst), .irq(dma_irq),
-        .PADDR(PADDR[11:0]), .PSEL(psel_s[7]), .PENABLE(PENABLE), .PWRITE(PWRITE),
-        .PWDATA(PWDATA), .PSTRB(PSTRB), .PRDATA(prdata_s[255:224]), .PREADY(pready_s[7]), .PSLVERR(pslverr_s[7]),
-        .req_valid(dma_req), .req_write(dma_req_write), .req_addr(dma_req_addr), .req_wdata(dma_req_wdata),
-        .resp_valid(dma_resp_valid), .resp_rdata(axi_resp_rdata), .resp_err(bus_err & dma_resp_valid),
-        .fw_viol(dma_fw_viol)
-    );
+    // APB slot 7 is unused (the Secure DMA was removed 01/12): it answers SLVERR
+    assign prdata_s[255:224] = 32'b0;
+    assign pready_s[7]       = 1'b1;
+    assign pslverr_s[7]      = 1'b1;
 
     wire app_core_reset_n = ~app_rst;
     assign app_running    = app_core_reset_n;

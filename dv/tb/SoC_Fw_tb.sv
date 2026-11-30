@@ -1,7 +1,6 @@
 `timescale 1ns/1ps
 // SoC_Fw_tb: the real Secure Boot firmware (fw/secure_boot, P-13) on the whole SoC.
-//  - Since 30/11 the firmware hashes the App ROM with the CPU (Secure DMA dropped): the CPU reads each App ROM
-//    word once, then APP_VER once more, and the Secure DMA (still in the RTL until N-45) must stay idle
+//  - The firmware hashes the App ROM with the CPU: it reads each App ROM word once, then APP_VER once more
 //  - Boot ROM = fw/build/firmware_imem.hex (make fw), RAM = firmware_dmem.hex, App ROM = sim/app.hex
 //    (dv/sw/mkhex.py), golden hash = sim/fw_golden.hex (fw/tools/golden.py app.hex) written into the
 //    Boot ROM slot at SB_GOLDEN_ADDR (0xFE0) right after the ROM loads its image
@@ -108,12 +107,9 @@ module SoC_Fw_tb;
     end
 
     // App ROM reads that the Master Core makes itself (responses routed to the CPU): 1024 for the hash, then
-    // APP_VER once more unless the hash already failed. The Secure DMA must never start
-    integer dma_busy_cycles = 0;
+    // APP_VER once more unless the hash already failed
     integer cpu_rom_reads = 0;
     always @(posedge clk) begin
-        if (dut.dma.busy)
-            dma_busy_cycles = dma_busy_cycles + 1;
         if (dut.master_resp_valid && dut.master_data_re && dut.master_data_addr[31:16] == 16'h6000)
             cpu_rom_reads = cpu_rom_reads + 1;
     end
@@ -176,13 +172,12 @@ module SoC_Fw_tb;
         $display("app_core_reset_n=%b lock=%b zero_done=%b app_ram[0]=%0d zeroed words=%0d mcause=%h bus errors=%0d",
                  dut.app_core_reset_n, dut.syscsr.lock_q, dut.syscsr.zero_done, `APP_RAM[0], zeros,
                  dut.master_core.u_CSR_Unit.mcause, bus_errs);
-        $display("App ROM reads by the CPU=%0d (expected %0d), Secure DMA busy cycles=%0d (expected 0)",
-                 cpu_rom_reads, tamper ? 1024 : 1025, dma_busy_cycles);
+        $display("App ROM reads by the CPU=%0d (expected %0d)", cpu_rom_reads, tamper ? 1024 : 1025);
         $display("WDT en=%b count=%0d (load %0d), WDT reset requests=%0d", dut.wdt.en, dut.wdt.count, dut.wdt.load,
                  wdt_fired);
         ok = (cyc < MAXC) && seen_start && seen_hash && bus_errs == 0
              && dut.master_core.u_CSR_Unit.mcause === (fault ? 32'd5 : 32'b0)
-             && dma_busy_cycles == 0 && cpu_rom_reads == (tamper ? 1024 : 1025)
+             && cpu_rom_reads == (tamper ? 1024 : 1025)
              && dut.wdt.en === 1'b1 && dut.wdt.load == 32'd50_000_000 && wdt_fired == 0;
         if (fault)
             ok = ok && led == 8'hAF && seen_trap && seen_locked && !seen_released && dut.app_core_reset_n === 1'b0

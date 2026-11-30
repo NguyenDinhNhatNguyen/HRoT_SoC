@@ -1,5 +1,5 @@
 // HRoT_SoC virtual platform (Secure world): a stand-in CPU running the real HAL, plus the bus,
-// Boot ROM, SYSCSR, UART0, TIMER0, WDT, Secure DMA, SHA-256 and the App ROM.
+// Boot ROM, SYSCSR, UART0, TIMER0, WDT, SHA-256 and the App ROM.
 //   vp_sim <app.hex> [--tamper] [--fw]
 //   --tamper flips one ROM bit after the image is "signed", so secure boot must refuse it
 //   and keep the App in reset.
@@ -11,7 +11,6 @@
 #include "VP_Bus.h"
 #include "VP_Peripherals.h"
 #include "SHA256_VP_Wrapper.h"
-#include "DMA_VP.h"
 #include "BootVerifier_VP.h"
 #include "CPU_Dummy_Initiator.h"
 
@@ -47,7 +46,6 @@ int sc_main(int argc, char* argv[]) {
                                     {"to_uart0",   vp_map::UART0,    0x1000},
                                     {"to_timer0",  vp_map::TIMER0,   0x1000},
                                     {"to_wdt",     vp_map::WDT,      0x1000},
-                                    {"to_dma",     vp_map::DMA,      0x1000},
                                     {"to_bv",      0x40008000,       0x1000}});   // Boot_Verifier (N-37, I-08)
     SYSCSR_VP           syscsr("syscsr");
     SHA256_VP_Wrapper   sha("sha");
@@ -56,7 +54,6 @@ int sc_main(int argc, char* argv[]) {
     UART0_VP            uart0("uart0");
     TIMER0_VP           timer0("timer0");
     WDT_VP              wdt("wdt");
-    DMA_VP              dma("dma");
     BootVerifier_VP     bv("bv");
     g_cpu = &cpu;
 
@@ -68,10 +65,7 @@ int sc_main(int argc, char* argv[]) {
     bus.port(4).bind(uart0.target_socket);
     bus.port(5).bind(timer0.target_socket);
     bus.port(6).bind(wdt.target_socket);
-    bus.port(7).bind(dma.target_socket);
-    bus.port(8).bind(bv.target_socket);
-    dma.rom = &app_rom;
-    dma.sha = &sha;
+    bus.port(7).bind(bv.target_socket);
     bv.sha = &sha;
     bv.boot_rom = &boot_rom;
 
@@ -104,9 +98,8 @@ int sc_main(int argc, char* argv[]) {
     }
     bool said_so = uart0.tx_log.find(tamper ? "App locked out" : "App released") != std::string::npos;
     bool pass = (cpu.boot_ok == expect_ok) && (syscsr.app_running() == expect_ok) && cpu.bus_errors == 1
-                && said_so && wdt.kicks == 1 && syscsr.lock == tamper && cpu.dma_match == expect_ok && cpu.fw_ok;
-    std::printf("VP RESULT: %s (boot_ok=%d, app_running=%d, bus errors=%d, expected 1 from the ROM write, UART log %s, DMA %s)\n",
-                pass ? "PASS" : "FAIL", cpu.boot_ok, syscsr.app_running(), cpu.bus_errors, said_so ? "ok" : "missing",
-                cpu.dma_match == expect_ok && cpu.fw_ok ? "ok" : "wrong");
+                && said_so && wdt.kicks == 1 && syscsr.lock == tamper;
+    std::printf("VP RESULT: %s (boot_ok=%d, app_running=%d, bus errors=%d, expected 1 from the ROM write, UART log %s)\n",
+                pass ? "PASS" : "FAIL", cpu.boot_ok, syscsr.app_running(), cpu.bus_errors, said_so ? "ok" : "missing");
     return pass ? 0 : 1;
 }

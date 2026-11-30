@@ -3,11 +3,11 @@
 Usage: python3 dv/sw/mkhex.py <out_dir> [--baud-div N]
 
 The Master test firmware exercises the whole Secure world, then does a real secure boot:
-hash the 4 KB App ROM once with the CPU and twice with the Secure DMA, compare against golden
+hash the 4 KB App ROM once with the CPU, compare against the golden
 hashes stored in the Boot ROM, and release the App only if they match. Otherwise it locks the
 App out with Boot Guard. Two golden hashes sit in the Boot ROM (read back through ROM port B):
-  GOLD_BE  sha256 of the words as the CPU loads them (message bytes = big-endian bytes of each word)
-  GOLD_LE  sha256 of the little-endian memory image, i.e. sha256sum of the .bin (the DMA with SWAP = 1)
+  GOLD_BE  sha256 of the words as the CPU loads them (big-endian bytes of each word), also what Boot_Verifier compares
+  GOLD_LE  sha256 of the little-endian memory image, i.e. sha256sum of the .bin
 """
 import sys, os, struct, hashlib
 out = sys.argv[1]
@@ -138,8 +138,9 @@ emit(LW(27, 23, 8), ANDI(27, 27, 4))
 br('b', 0, 27, 0, 'rxwait')
 emit(LW(28, 23, 4), ANDI(28, 28, 0xFF), SW(28, 25, 0))          # LED = the byte received
 emit(LUI(29, 0x40009), LW(30, 29, 0))                           # window past the last APB slave -> SLVERR, no hang
-# Seven bus errors so far: ROM write, 0x7000_0000 read and write, three reads past a 4 KB memory, this APB read
-emit(ADDI(22, 0, 7))
+emit(LUI(29, 0x40007), LW(30, 29, 0))                           # empty APB slot 7 -> SLVERR as well
+# Eight bus errors so far: ROM write, 0x7000_0000 read and write, three reads past a 4 KB memory, these two APB reads
+emit(ADDI(22, 0, 8))
 br('b', 1, 19, 22, 'fail')
 
 # ---- Secure boot: hash the whole 4 KB App ROM and compare it with the golden hash in the Boot ROM ----
@@ -161,35 +162,6 @@ for i in range(1, 15):
 emit(LUI(4, 0x8), SW(4, 1, 60), SW(7, 1, 0x40))
 poll_bit(1, 0x44, 1)
 check_hash(GOLD_BE, 'tamper')
-
-# 2) The same hash with the Secure DMA (no byte swap), then with SWAP against the little-endian golden
-emit(LUI(20, 0x40007), LUI(23, 0x40005))                         # x20 = DMA, x23 = PLIC-lite
-
-def dma_hash(ctrl, gold_off):
-    emit(LUI(21, 0x60000), SW(21, 20, 0), ADDI(21, 0, 64), SW(21, 20, 4), ADDI(21, 0, ctrl), SW(21, 20, 8))
-    poll_bit(20, 0xC, 2)                                         # STATUS.DONE
-    emit(LW(21, 20, 0xC), ANDI(21, 21, 0xC))                     # no firewall or bus error
-    br('b', 1, 21, 0, 'fail')
-    emit(LUI(1, 0x50000))
-    check_hash(gold_off, 'fail')
-
-dma_hash(0x5, GOLD_BE)                                           # START | PAD
-dma_hash(0xF, GOLD_LE)                                           # START | SWAP | PAD | IRQ_EN
-# DMA done shows up in PLIC-lite source 2: pending, claimable once enabled, gone after DONE is cleared
-emit(LW(22, 23, 0), ANDI(22, 22, 4))
-br('b', 0, 22, 0, 'fail')
-emit(ADDI(22, 0, 4), SW(22, 23, 4), LW(22, 23, 8), ADDI(24, 0, 3))
-br('b', 1, 22, 24, 'fail')
-emit(ADDI(21, 0, 2), SW(21, 20, 0xC), LW(22, 23, 0), ANDI(22, 22, 4))
-br('b', 1, 22, 0, 'fail')
-
-# 3) Firewall: point the DMA at the Master RAM. It must be blocked before it reaches the bus
-emit(LUI(21, 0x10000), SW(21, 20, 0), ADDI(21, 0, 1), SW(21, 20, 4), SW(21, 20, 8))
-poll_bit(20, 0xC, 2)
-emit(LW(21, 20, 0xC), ADDI(22, 0, 6))                            # DONE | ERR_FW and nothing else
-br('b', 1, 21, 22, 'fail')
-emit(ADDI(21, 0, 0xE), SW(21, 20, 0xC), LW(21, 20, 0xC))
-br('b', 1, 21, 0, 'fail')
 
 # Good image: Boot Guard must still be open
 emit(LUI(24, 0x40000), LW(21, 24, 0x20))

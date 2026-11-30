@@ -25,7 +25,6 @@ namespace vp_map {
     const uint64_t UART0    = 0x40001000;
     const uint64_t TIMER0   = 0x40003000;
     const uint64_t WDT      = 0x40004000;
-    const uint64_t DMA      = 0x40007000;
     const uint64_t SHA256   = 0x50000000;
     const uint64_t APP_ROM  = 0x60000000;
     const uint64_t GOLDEN   = 0x600;       // offset of the golden hash in the Boot ROM (same as dv/sw/mkhex.py)
@@ -37,8 +36,6 @@ SC_MODULE(CPU_Dummy_Initiator) {
     uint32_t app_len = 0;          // App image size to hash, in bytes
     uint8_t  golden[32]{};         // golden hash, read back from the Boot ROM over the bus
     bool     boot_ok = false;
-    bool     dma_match = false;    // the Secure DMA's digest equals the golden hash
-    bool     fw_ok = false;        // the DMA firewall refused a source outside the App ROM
     int      bus_errors = 0;
     bool     fw_mode = false;      // run fw/secure_boot/secure_boot.c instead of the scenario below
     int      fw_result = -1;       // secure_boot_run() result (sb_result_t)
@@ -112,28 +109,6 @@ SC_MODULE(CPU_Dummy_Initiator) {
 
         wr(vp_map::WDT + 0x0C, 0x5A5A0002);        // kick: the hash is done
 
-        // Secure DMA: the same hash without the CPU moving a word (SWAP gives the little-endian image hash)
-        wr(vp_map::DMA + 0x00, vp_map::APP_ROM);
-        wr(vp_map::DMA + 0x04, 64);
-        wr(vp_map::DMA + 0x08, 0x7);               // START | SWAP | PAD
-        while (!(rd(vp_map::DMA + 0x0C) & 2)) {
-        }
-        uint8_t dma_digest[32];
-        for (int i = 0; i < 8; i++) {
-            uint32_t w = rd(vp_map::SHA256 + 0x50 + 4 * i);
-            for (int b = 0; b < 4; b++)
-                dma_digest[4 * i + b] = static_cast<uint8_t>(w >> (24 - 8 * b));
-        }
-        dma_match = sha256_compare(dma_digest, golden, 32) == 0;
-        wr(vp_map::DMA + 0x0C, 0x2);               // clear DONE
-        // Firewall: a source outside the App ROM must be refused
-        wr(vp_map::DMA + 0x00, vp_map::BOOT_ROM);
-        wr(vp_map::DMA + 0x04, 1);
-        wr(vp_map::DMA + 0x08, 0x1);
-        fw_ok = (rd(vp_map::DMA + 0x0C) & 6) == 6;
-        wr(vp_map::DMA + 0x0C, 0xE);
-        std::printf("  Secure DMA digest %s the golden hash, firewall %s\n", dma_match ? "matches" : "differs from",
-                    fw_ok ? "blocked the bad source" : "FAILED to block");
         std::printf("  hashing took %llu timer ticks, WDT COUNT = %u\n", static_cast<unsigned long long>(mtime() - t0),
                     rd(vp_map::WDT + 0x08));
 
