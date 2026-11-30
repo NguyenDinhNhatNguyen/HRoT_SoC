@@ -1,4 +1,4 @@
-# Firmware unit tests on the host (WSL2/Linux): SHA-256 HAL, UART/GPIO/Mailbox drivers (P-11, P-16),
+# Firmware unit tests on the host (WSL2/Linux): SHA-256 HAL, HMAC-SHA256 (P-35), UART/GPIO/Mailbox drivers (P-11, P-16),
 # Secure Boot (P-13, P-15, P-16), ROM image and golden step (rom_image_test.py, P-16).
 # No RISC-V toolchain needed except for the rv32 target.
 HAL   := ..
@@ -14,18 +14,24 @@ DRV_SRC := drv_host_test.c drv_mock.c $(HAL)/uart.c $(HAL)/gpio.c $(HAL)/mailbox
 drv_host_test: $(DRV_SRC) drv_mock.h $(HAL)/uart.h $(HAL)/gpio.h $(HAL)/mailbox.h $(HAL)/hal_io.h $(HAL)/soc_map.h
 	$(CC) $(CFLAGS) $(DRV_SRC) -o $@
 
-SB_SRC := sb_host_test.c sb_mock.c sha256_mock.c sha256_ref.c $(HAL)/sha256_hal.c $(HAL)/uart.c $(HAL)/gpio.c $(HAL)/dma.c $(HAL)/mailbox.c $(HAL)/wdt.c $(HAL)/boot_verifier.c \
+HMAC_SRC := hmac_host_test.c sha256_mock.c sha256_ref.c $(HAL)/sha256_hal.c $(HAL)/hmac_sha256.c
+
+hmac_host_test: $(HMAC_SRC) sha256_mock.h $(HAL)/sha256_hal.h $(HAL)/hmac_sha256.h
+	$(CC) $(CFLAGS) $(HMAC_SRC) -o $@
+
+SB_SRC := sb_host_test.c sb_mock.c sha256_mock.c sha256_ref.c $(HAL)/sha256_hal.c $(HAL)/uart.c $(HAL)/gpio.c $(HAL)/mailbox.c $(HAL)/wdt.c $(HAL)/boot_verifier.c \
           ../../secure_boot/secure_boot.c
 
-sb_host_test: $(SB_SRC) sb_mock.h sha256_mock.h $(HAL)/uart.h $(HAL)/gpio.h $(HAL)/dma.h $(HAL)/hal_io.h $(HAL)/soc_map.h \
+sb_host_test: $(SB_SRC) sb_mock.h sha256_mock.h $(HAL)/uart.h $(HAL)/gpio.h $(HAL)/hal_io.h $(HAL)/soc_map.h \
               ../../secure_boot/secure_boot.h
 	$(CC) $(CFLAGS) -I../../secure_boot -DSHA256_MOCK_NO_MEMREAD $(SB_SRC) -o $@
 
 # The driver, Secure Boot and ROM image tests run first: if one fails, make stops before hal_host_test prints
 # the "==== PASSED" line that sim/regress.sh looks for
-test: drv_host_test sb_host_test hal_host_test
+test: drv_host_test sb_host_test hmac_host_test hal_host_test
 	./drv_host_test
 	./sb_host_test
+	./hmac_host_test
 	python3 rom_image_test.py
 	./hal_host_test
 
@@ -38,15 +44,16 @@ crosscheck: hal_host_test
 	  rm -f /tmp/hal_xc.bin; exit $$fail
 
 # Check the HAL and the drivers build for RV32I and pull in no libc/libgcc
-RV32_OBJ := /tmp/sha256_hal_rv32.o /tmp/uart_rv32.o /tmp/gpio_rv32.o /tmp/dma_rv32.o /tmp/mailbox_rv32.o /tmp/wdt_rv32.o /tmp/boot_verifier_rv32.o
+RV32_OBJ := /tmp/sha256_hal_rv32.o /tmp/uart_rv32.o /tmp/gpio_rv32.o /tmp/mailbox_rv32.o /tmp/wdt_rv32.o /tmp/boot_verifier_rv32.o /tmp/hmac_sha256_rv32.o
 rv32:
-	@for m in sha256_hal uart gpio dma mailbox wdt boot_verifier; do \
+	@for m in sha256_hal uart gpio mailbox wdt boot_verifier hmac_sha256; do \
 	  riscv64-unknown-elf-gcc -march=rv32i -mabi=ilp32 -O2 -ffreestanding -nostdlib \
 	    -fno-tree-loop-distribute-patterns -Wall -Wextra -Werror -c $(HAL)/$$m.c -o /tmp/$${m}_rv32.o || exit 1; \
 	done
-	@riscv64-unknown-elf-nm -u $(RV32_OBJ) | grep -v ':$$' | grep . && { echo "FAIL: undefined symbols"; exit 1; } || echo "OK: no undefined symbols"
+	@riscv64-unknown-elf-ld -m elf32lriscv -r -o /tmp/hal_all_rv32.o $(RV32_OBJ)
+	@riscv64-unknown-elf-nm -u /tmp/hal_all_rv32.o | grep . && { echo "FAIL: undefined symbols"; exit 1; } || echo "OK: no undefined symbols"
 	@riscv64-unknown-elf-size $(RV32_OBJ)
 
 clean:
-	rm -f hal_host_test drv_host_test sb_host_test $(RV32_OBJ)
+	rm -f hal_host_test drv_host_test sb_host_test hmac_host_test $(RV32_OBJ) /tmp/hal_all_rv32.o
 .PHONY: test crosscheck rv32 clean

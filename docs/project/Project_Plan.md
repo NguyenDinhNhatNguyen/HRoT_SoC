@@ -85,7 +85,7 @@ Chi tiết thanh ghi: `docs/spec/SoC_Memory_Map.md` (Nguyên giữ).
 **Còn thiếu hoặc trễ**
 - Ngắt trong lõi (Zicsr, irq): PLIC/TIMER cần để dùng ngắt (vẫn chạy được bằng polling). Lõi đã có cổng `irq_timer`/`irq_ext` (P-09, 26/10), còn nối `timer0_irq`, `plic_irq` trong `SoC_Top`.
 - Phần RTL Nguyên giao đã có đủ. Đóng băng RTL xong 13/11 (N-26), dây ngắt nối vào lõi 27/10 (P-14).
-- Firmware secure boot thật: đã hoàn thành 27/10 (P-13), chạy trên VP và RTL. Băm bằng Secure DMA từ 29/10 (P-15). Firmware App demo và bước tự sinh golden lúc build xong 29/10 (I-04, P-16).
+- Firmware secure boot thật: đã hoàn thành 27/10 (P-13), chạy trên VP và RTL. Băm bằng Secure DMA từ 29/10 (P-15), từ 30/11 quay lại băm bằng CPU vì bỏ Secure DMA. Firmware App demo và bước tự sinh golden lúc build xong 29/10 (I-04, P-16).
 - Đổ board (chân DE2 đã đối chiếu xong 25/10, N-18: 52/52 chân khớp DE2 User Manual v1.3).
 
 ## 7. Lịch Tuần 8 → 16

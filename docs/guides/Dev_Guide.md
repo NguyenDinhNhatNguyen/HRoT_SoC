@@ -11,7 +11,7 @@
 | `dv/tb/` · `dv/tb/soc/` | TB đơn vị, TB lõi (`RISCV_Core_tb`, `RISCV_Core_prog_tb`, `RISCV_Core_hazard_tb`), chỉ TB trực tiếp · `APB_Periph_tb`, `SoC_Top_tb` | Phát (lõi) · Nguyên (IP, SoC) |
 | `dv/agents`, `dv/env`, `dv/tests`, `dv/hrot_dv_pkg.sv` | Môi trường UVM AXI4-Lite, SHA-256 và APB. Từ 26/10 (P-10) slave mô hình nằm ở `dv/agents`, các top UVM (`tb_top.sv`, `tb_sha256_top.sv`, `tb_apb_top.sv`) nằm ở `dv/env`. Từ 30/10 (P-17) có agent APB, scoreboard APB và scoreboard SHA-256 dùng golden C qua DPI | Phát |
 | `dv/tests/asm/` · `dv/sw/mkhex.py` | Chương trình tự kiểm tra cho lõi (`core_isa_test`, `core_trap_test`) · firmware thử viết tay cho `SoC_Top_tb` | Phát · Nguyên |
-| `fw/` | HAL SHA-256, driver UART/GPIO (`uart.h`, `gpio.h`, P-11), driver Secure DMA (`dma.h`, P-15), driver Mailbox (`mailbox.h`, P-16), driver WDT (`wdt.h`), driver Boot_Verifier (`boot_verifier.h`, I-08), crt0, linker script, Secure Boot (`fw/secure_boot`, P-13), firmware App demo (`fw/app`, P-16), `fw/tools/golden.py`, `fw/tools/rom_image.py` | Phát |
+| `fw/` | HAL SHA-256, driver UART/GPIO (`uart.h`, `gpio.h`, P-11), driver Secure DMA (`dma.h`, P-15, firmware không dùng từ 30/11, chờ gỡ cùng RTL), driver Mailbox (`mailbox.h`, P-16), driver WDT (`wdt.h`), driver Boot_Verifier (`boot_verifier.h`, I-08), crt0, linker script, Secure Boot (`fw/secure_boot`, P-13), firmware App demo (`fw/app`, P-16), `fw/tools/golden.py`, `fw/tools/rom_image.py` | Phát |
 | `vp/` | Virtual Platform SystemC/TLM-2.0 (chạy HAL thật) | Nguyên |
 | `fpga/` (`intel/de2`, `xilinx/artix7`, `xilinx/kv260`, `reports`) · `asic/`, `pd/` | Tổng hợp FPGA và báo cáo · luồng ASIC (`asic/`: SDC, `ASIC_Top`, luồng thử Yosys, luồng Genus cho server trường, xem `asic/README.md`) | Nguyên · Phát |
 

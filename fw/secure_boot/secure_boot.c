@@ -2,15 +2,15 @@
  * secure_boot.c -- Secure Boot of the Master Core (see secure_boot.h)
  *
  * 1. UART0 log on, WDT on (1 s), SHA-256 self-test (NIST vectors, CPU through the HAL)
- * 2. Clear SYSCSR.BUS_ERR, hash the whole 4 KB App ROM through port B with the Secure DMA
- *    (SWAP and PAD, so the digest is sha256sum of the .bin, P-15). The DMA owns SHA-256 until DONE (R17)
+ * 2. Clear SYSCSR.BUS_ERR, hash the whole 4 KB App ROM through port B with the CPU (HAL word reads,
+ *    so the digest is sha256sum of the .bin). The Secure DMA is no longer used (dropped 30/11, Doc section 2)
  * 3. Read the golden hash from the Boot ROM, then check SYSCSR.BUS_ERR once more (N-36)
  * 4. Compare with the golden hash (constant time)
  * 5. Hardware verdict (I-08): APP_VER from the last App ROM word, Boot_Verifier CHECK on the digest the
- *    DMA left in SHA-256 (nothing touches SHA-256 in between). VERIFIED: KEY_LOCK, APP_CTRL.APP_RUN = 1,
+ *    hash left in SHA-256 (nothing touches SHA-256 in between). VERIFIED: KEY_LOCK, APP_CTRL.APP_RUN = 1,
  *    and APP_RUN must read back 1 (with VERIFY_GATE the gate would hold it otherwise)
  * 6. Result on the GPIO0 LEDs, UART drained
- * Every failure (self-test, bus error, DMA error, hash mismatch, Boot_Verifier) ends in Boot Guard LOCK
+ * Every failure (self-test, bus error, SHA-256 error, hash mismatch, Boot_Verifier) ends in Boot Guard LOCK
  * and KEY_LOCK: the App is
  * held until POR and its RAM is cleared (fail-safe, Nguyen's note on P-13, 04/11). If LOCK does not
  * finish the result is SB_HW_ERROR. A hang anywhere is caught by the WDT, and LOCK survives its reset.
@@ -20,7 +20,6 @@
  */
 #include "secure_boot.h"
 #include "sha256_hal.h"
-#include "dma.h"
 #include "mailbox.h"
 #include "uart.h"
 #include "gpio.h"
@@ -114,7 +113,7 @@ sb_result_t secure_boot_run(void)
 {
     uint8_t digest[SHA256_DIGEST_SIZE];
     uint8_t golden[SHA256_DIGEST_SIZE];
-    dma_status_t st;
+    sha256_status_t st;
     bv_status_t bv;
     uint32_t app_ver;
     uint32_t i;
@@ -127,19 +126,13 @@ sb_result_t secure_boot_run(void)
         return fail(SB_SELFTEST_FAIL, "SHA-256 self-test failed");
 
     HAL_WR32(SOC_SYSCSR_BASE, SYSCSR_BUS_ERR, BUS_ERR_VALID);       /* start from a clean BUS_ERR */
-    st = dma_sha256(SOC_APP_ROM_BASE, SB_APP_ROM_SIZE / 64u, 1, digest);
+    st = sha256_digest_mem(SOC_APP_ROM_BASE, SB_APP_ROM_SIZE, digest);
     wdt_kick();
 
     if (bus_error_seen())
         return fail(SB_BUS_ERROR, "Bus error while hashing");
-    if (st == DMA_ERR_BUS)
-        return fail(SB_BUS_ERROR, "DMA bus error");
-    if (st == DMA_ERR_FW)
-        return fail(SB_HW_ERROR, "DMA blocked by the firewall");
-    if (st == DMA_ERR_TIMEOUT)
-        return fail(SB_HW_ERROR, "DMA timeout");
-    if (st != DMA_OK)
-        return fail(SB_HW_ERROR, "DMA error");
+    if (st != SHA256_OK)
+        return fail(SB_HW_ERROR, "SHA-256 error while hashing");
 
     log_str("App ROM hash ");
     for (i = 0u; i < SHA256_DIGEST_SIZE; i += 4u)
@@ -152,7 +145,7 @@ sb_result_t secure_boot_run(void)
     if (sha256_compare(digest, golden, SHA256_DIGEST_SIZE) != 0)
         return fail(SB_LOCKED, "Hash mismatch");
 
-    /* Hardware verdict (I-08), on the digest the DMA left in SHA-256 */
+    /* Hardware verdict (I-08), on the digest the hash left in SHA-256 */
     app_ver = HAL_RD32(SOC_APP_ROM_BASE, SB_APP_VER_OFF);
     if (bus_error_seen())
         return fail(SB_BUS_ERROR, "Bus error while reading APP_VER");

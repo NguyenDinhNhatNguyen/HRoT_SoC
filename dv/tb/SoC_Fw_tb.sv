@@ -1,7 +1,7 @@
 `timescale 1ns/1ps
 // SoC_Fw_tb: the real Secure Boot firmware (fw/secure_boot, P-13) on the whole SoC.
-//  - Since P-15 the firmware hashes the App ROM with the Secure DMA: it must run once, with no
-//    firewall or bus error, and the CPU must not read the App ROM itself
+//  - Since 30/11 the firmware hashes the App ROM with the CPU (Secure DMA dropped): the CPU reads each App ROM
+//    word once, then APP_VER once more, and the Secure DMA (still in the RTL until N-45) must stay idle
 //  - Boot ROM = fw/build/firmware_imem.hex (make fw), RAM = firmware_dmem.hex, App ROM = sim/app.hex
 //    (dv/sw/mkhex.py), golden hash = sim/fw_golden.hex (fw/tools/golden.py app.hex) written into the
 //    Boot ROM slot at SB_GOLDEN_ADDR (0xFE0) right after the ROM loads its image
@@ -11,8 +11,9 @@
 //  - The Master must never trap (mcause stays 0) and the Master AXI bus must see no error response
 //  - Since 04/11 the firmware runs the WDT (1 s): it must be on, kicked, and never have fired
 //  - VERIFY_GATE = 1: good image -> Boot_Verifier VERIFIED and KEY_LOCK, tampered -> never VERIFIED (I-08)
-//  - +FAULT      : good image, but the CPU's load of APP_VER (0x6000_0FFC) gets an access fault: data_err is
-//    forced for that response (the real bus answers OKAY there), the trap handler must lock the App out
+//  - +FAULT      : good image, but the CPU's load of APP_VER (0x6000_0FFC, the second read of that word, after the
+//    hash) gets an access fault: data_err is forced for that response (the real bus answers OKAY there), the
+//    trap handler must lock the App out
 // Run from sim/ (sim/run_fw.do). Ends with "SoC_Fw_tb RESULT: PASS|FAIL".
 `ifdef SRAM_MACRO
 `define APP_RAM dut.app_ram.u_macro.mem   // the App RAM is the SRAM macro model (P-21)
@@ -40,10 +41,15 @@ module SoC_Fw_tb;
         .uart0_tx(uart0_tx), .uart0_rx(1'b1), .gpio0_o(led), .gpio0_i(8'h00), .boot_strap(4'h0),
         .uart1_tx(uart1_tx), .uart1_rx(1'b1), .gpio1_o(gpio1_o), .gpio1_i(8'h00));
 
-    // +FAULT: access fault on the APP_VER load
+    // +FAULT: access fault on the APP_VER load. The hash reads 0x6000_0FFC first, so only the second read faults
     // (the force takes a plain wire: iverilog evaluates an expression on the right of a force only once)
     integer fault = 0;
-    wire    fault_err = dut.master_resp_valid && dut.master_data_re && dut.master_data_addr == 32'h6000_0FFC;
+    reg     ver_word_read = 0;
+    wire    ver_resp = dut.master_resp_valid && dut.master_data_re && dut.master_data_addr == 32'h6000_0FFC;
+    wire    fault_err = ver_resp && ver_word_read;
+    always @(posedge clk)
+        if (ver_resp)
+            ver_word_read <= 1'b1;
     initial begin
         if ($test$plusargs("FAULT")) begin
             fault = 1;
@@ -101,24 +107,15 @@ module SoC_Fw_tb;
         end
     end
 
-    // Secure DMA runs, and App ROM reads that the Master Core makes itself (responses routed to the CPU).
-    // The only word the CPU may read is APP_VER at 0x6000_0FFC (I-08), the DMA hashes the rest
-    integer dma_runs = 0;
-    integer dma_cycles = 0;
-    integer dma_errs = 0;
+    // App ROM reads that the Master Core makes itself (responses routed to the CPU): 1024 for the hash, then
+    // APP_VER once more unless the hash already failed. The Secure DMA must never start
+    integer dma_busy_cycles = 0;
     integer cpu_rom_reads = 0;
-    reg     dma_was_busy = 0;
     always @(posedge clk) begin
-        if (dut.dma.busy && !dma_was_busy)
-            dma_runs = dma_runs + 1;
         if (dut.dma.busy)
-            dma_cycles = dma_cycles + 1;
-        if (dut.dma.err_fw || dut.dma.err_bus)
-            dma_errs = dma_errs + 1;
-        if (dut.master_resp_valid && dut.master_data_re && dut.master_data_addr[31:16] == 16'h6000
-            && dut.master_data_addr != 32'h6000_0FFC)
+            dma_busy_cycles = dma_busy_cycles + 1;
+        if (dut.master_resp_valid && dut.master_data_re && dut.master_data_addr[31:16] == 16'h6000)
             cpu_rom_reads = cpu_rom_reads + 1;
-        dma_was_busy = dut.dma.busy;
     end
 
     // WDT reset requests (the firmware must keep it from firing)
@@ -179,15 +176,15 @@ module SoC_Fw_tb;
         $display("app_core_reset_n=%b lock=%b zero_done=%b app_ram[0]=%0d zeroed words=%0d mcause=%h bus errors=%0d",
                  dut.app_core_reset_n, dut.syscsr.lock_q, dut.syscsr.zero_done, `APP_RAM[0], zeros,
                  dut.master_core.u_CSR_Unit.mcause, bus_errs);
-        $display("Secure DMA runs=%0d busy=%0d cycles errors=%0d, App ROM reads by the CPU=%0d",
-                 dma_runs, dma_cycles, dma_errs, cpu_rom_reads);
+        $display("App ROM reads by the CPU=%0d (expected %0d), Secure DMA busy cycles=%0d (expected 0)",
+                 cpu_rom_reads, tamper ? 1024 : 1025, dma_busy_cycles);
         $display("WDT en=%b count=%0d (load %0d), WDT reset requests=%0d", dut.wdt.en, dut.wdt.count, dut.wdt.load,
                  wdt_fired);
         $display("Boot_Verifier checked=%b verified=%b fail=%b key_lock=%b", dut.boot_verifier.checked,
                  dut.boot_verifier.ok_q, dut.boot_verifier.fail_q, dut.boot_verifier.key_lock);
         ok = (cyc < MAXC) && seen_start && seen_hash && bus_errs == 0
              && dut.master_core.u_CSR_Unit.mcause === (fault ? 32'd5 : 32'b0)
-             && dma_runs == 1 && dma_errs == 0 && cpu_rom_reads == 0
+             && dma_busy_cycles == 0 && cpu_rom_reads == (tamper ? 1024 : 1025)
              && dut.wdt.en === 1'b1 && dut.wdt.load == 32'd50_000_000 && wdt_fired == 0;
         if (fault)
             ok = ok && led == 8'hAF && seen_trap && seen_locked && !seen_released && dut.app_core_reset_n === 1'b0

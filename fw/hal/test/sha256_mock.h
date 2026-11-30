@@ -6,6 +6,7 @@ typedef struct {
     /* Fault / delay configuration */
     uint32_t busy_polls;      /* STATUS reads that return BUSY before DONE (models the 66-cycle run) */
     int      never_done;      /* 1: never DONE (timeout test)                                        */
+    uint32_t never_done_from; /* > 0: never DONE from this START on (1 = first), earlier ones finish */
     int      stuck_busy;      /* 1: BUSY stuck at 1 (ERR_BUSY test)                                  */
     int      corrupt_hash;    /* 1: flip 1 bit of HASH[0] (selftest must catch it)                   */
     /* Internal state */

@@ -54,7 +54,7 @@ uint32_t hal_host_read32(uint32_t off)
         if (g_mock.stuck_busy)
             return SHA256_STATUS_BUSY;
         if (g_mock.busy) {
-            if (g_mock.never_done)
+            if (g_mock.never_done || (g_mock.never_done_from != 0u && g_mock.n_start >= g_mock.never_done_from))
                 return SHA256_STATUS_BUSY;
             if (g_mock.pending > 0) {
                 g_mock.pending--;

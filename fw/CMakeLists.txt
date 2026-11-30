@@ -29,13 +29,14 @@ add_link_options(-march=rv32i -mabi=ilp32 -Os -flto -nostdlib -nostartfiles -Wl,
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set(ROM_IMAGE ${CMAKE_CURRENT_SOURCE_DIR}/tools/rom_image.py)
 
-# SHA-256 HAL: static library shared by the Master Core firmware
-add_library(hal_sha256 STATIC hal/sha256_hal.c)
+# SHA-256 HAL and HMAC-SHA256 (P-35): static library shared by the Master Core firmware
+add_library(hal_sha256 STATIC hal/sha256_hal.c hal/hmac_sha256.c)
 target_include_directories(hal_sha256 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/hal)
 
 # UART and GPIO drivers (P-11): static library, works for the Secure and the App world blocks.
-# Secure DMA (P-15), WDT and Boot_Verifier (I-08) drivers: Secure world only. Mailbox driver (P-16): both worlds
-add_library(hal_drivers STATIC hal/uart.c hal/gpio.c hal/dma.c hal/mailbox.c hal/wdt.c hal/boot_verifier.c)
+# WDT and Boot_Verifier (I-08) drivers: Secure world only. Mailbox driver (P-16): both worlds.
+# dma.c is no longer built: Secure Boot hashes with the CPU since the Secure DMA was dropped (30/11)
+add_library(hal_drivers STATIC hal/uart.c hal/gpio.c hal/mailbox.c hal/wdt.c hal/boot_verifier.c)
 target_include_directories(hal_drivers PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/hal)
 
 # Firmware Secure Boot (Master Core)
