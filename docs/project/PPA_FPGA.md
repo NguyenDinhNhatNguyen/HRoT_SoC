@@ -106,6 +106,19 @@ Lệnh đo, chạy sau `make hex`, ba đường dẫn hex là đường dẫn tu
 
 Báo cáo gốc: `fpga/reports/<kit>_*.rpt`.
 
+## DE2-115, DE0-Nano và DE1 (01/12/2026)
+
+Chỉ đo PPA: Luồng của DE2 (top `DE2_Top`, Quartus II 13.0sp1) đổi mã chip, không gán chân, không có file nạp, chưa thử trên board, mã chip chưa đối chiếu với board. RTL của commit `e533a1c`, firmware thử của `mkhex.py`, clock 50 MHz.
+
+| Kit | Thiết bị | Logic | Thanh ghi | Bộ nhớ | Tốc độ | Hold | Công suất tổng (ước tính) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| DE2-115 | `EP4CE115F29C7` | 10.128 LE (9%) | 4.985 | 233.472 bit (6%) | Fmax 52,93 MHz, slack setup +1,106 ns | +0,140 ns | 235,25 mW |
+| DE0-Nano | `EP4CE22F17C6` | 10.161 LE (46%) | 4.985 | 233.472 bit (38%) | Fmax 55,68 MHz, slack setup +2,039 ns | +0,175 ns | 197,27 mW |
+
+DE2-115 và DE0-Nano dùng `fpga/intel/de10/Data_Memory.v` thay cho `rtl/mem/Data_Memory.v`, vì Quartus 13.0sp1 dựng bản chung bằng flip-flop trên Cyclone IV E (134.349 LE, vượt chip DE2-115). Công suất là ước tính của PowerPlay, độ tin cậy "Low".
+
+DE1 (`EP2C20F484C7`) không vừa: Quartus không đặt được hết khối RAM (cần 229.376 trên 239.616 bit, 96%).
+
 ## Công suất ước tính
 
 Đây là ước tính với toggle rate mặc định, không phải số đo, độ tin cậy do chính công cụ báo là thấp. Chỉ dùng để so sánh các thiết kế với nhau, không dùng làm công suất thực của chip.
