@@ -7,8 +7,10 @@
  * interrupts (mie, mstatus.MIE, mip, MEI before MTI) and an interrupt in the middle of a loop
  * full of loads and stores (no store may run twice), and access faults through data_err (P-24): load
  * (mcause 5) and store (mcause 7) to the testbench's fault window at 0xF000_0000, mtval = address.
- * FENCE, FENCE.I and WFI run as NOPs, reserved encodings trap, ID CSRs, mcause/mtval writes, a pending
- * but disabled external interrupt (P-19, gaps found by coverage).
+ * FENCE and FENCE.I run as NOPs, reserved encodings trap, ID CSRs, mcause/mtval writes, a pending
+ * but disabled external interrupt (P-19, gaps found by coverage). WFI (P-37): no sleep when an enabled
+ * interrupt is already pending, sleep until the testbench raises irq_timer, no wake-up from a line that
+ * mie does not enable, and with mstatus.MIE = 1 the interrupt is taken with mepc after the WFI.
  *
  * ACC (0x3F4): the testbench counts every finished access to this word and shows the count at
  * ACC_CNT (0x3F0), so a load or store that runs twice, or runs when it should be cancelled, is caught.
@@ -16,6 +18,8 @@
  * Result convention as in core_isa_test.S: TOHOST (0x3FC) = 1 -> PASS, (n << 1)|1 -> FAIL at CHECK n.
  * IRQ (0x3F8): the testbench drives irq_timer from bit0 and irq_ext from bit1 of this word, so a
  * line stays high until the trap handler clears its bit (level interrupts, I-01).
+ * SLEEP_CNT (0x3EC): the testbench counts the cycles the core sleeps on a WFI (wfi_sleep), and after
+ * 40 sleeping cycles in a row it sets bit0 of IRQ to wake the core.
  *
  * Registers: x29 counts traps, x26..x28 belong to the trap handler, x30/x31 to CHECK.
  *
@@ -29,6 +33,7 @@
 #define IRQ    0x3F8
 #define ACC    0x3F4
 #define ACC_CNT 0x3F0
+#define SLEEP_CNT 0x3EC
 #define LAST   0x200        /* handler writes mcause, mepc, mstatus, mtval here */
 #define LOG    0x220        /* handler appends mcause at LOG + 4 * trap number */
 #define CNT    0x180        /* counter of the memory loop */
@@ -245,17 +250,69 @@ fault_st:
     lw    x6, LAST+12(x0)
     CHECK x6, 0
 
-    /* ---- 8. FENCE, FENCE.I and WFI run as NOPs (P-19): no trap, no register change, a store before them
+    /* ---- 8. FENCE and FENCE.I run as NOPs (P-19): no trap, no register change, a store before them
        is seen by a load after them ---- */
     li    x13, 0x77
     sw    x13, 0x014(x0)
     fence
     fence.i
-    wfi
     lw    x14, 0x014(x0)
     CHECK x14, 0x77
     CHECK x13, 0x77
     CHECK x29, 17
+
+    /* ---- 8b. WFI (P-37), mie.MTIE on ---- */
+    li    x5, 0x80
+    csrw  mie, x5
+    /* An enabled interrupt already pending: no sleep, and with mstatus.MIE = 0 WFI runs as a NOP */
+    li    x5, 1
+    sw    x5, IRQ(x0)
+    nop
+    nop
+    wfi
+    lw    x6, SLEEP_CNT(x0)
+    CHECK x6, 0
+    CHECK x29, 17
+    sw    x0, IRQ(x0)
+    /* Nothing pending: the core sleeps until the testbench raises irq_timer, then runs on without a trap */
+    li    x13, 0x55
+    wfi
+    addi  x13, x13, 1
+    lw    x6, SLEEP_CNT(x0)
+    CHECK x6, 40
+    lw    x6, IRQ(x0)
+    CHECK x6, 1
+    CHECK x13, 0x56
+    CHECK x29, 17
+    sw    x0, IRQ(x0)
+    /* irq_ext pending but not enabled in mie: still asleep until the timer line */
+    li    x5, 2
+    sw    x5, IRQ(x0)
+    nop
+    nop
+    wfi
+    lw    x6, SLEEP_CNT(x0)
+    CHECK x6, 80
+    lw    x6, IRQ(x0)
+    CHECK x6, 3
+    CHECK x29, 17
+    sw    x0, IRQ(x0)
+    /* mstatus.MIE = 1: after the wake-up the timer interrupt is taken on the instruction after WFI */
+    csrsi mstatus, 8
+    wfi
+wfi_next:
+    nop
+    csrci mstatus, 8
+    CHECK x29, 18
+    lw    x6, LAST(x0)
+    CHECK x6, 0x80000007
+    lw    x6, LAST+4(x0)
+    CHECK_ADDR x6, wfi_next
+    lw    x6, SLEEP_CNT(x0)
+    CHECK x6, 120
+    lw    x6, IRQ(x0)
+    CHECK x6, 0
+    csrw  mie, x0
 
     /* ---- 9. Gaps found by the coverage of P-19 ---- */
     /* 9a. Reserved encodings must trap as illegal (mcause 2) with no side effect: a branch must not
@@ -282,7 +339,7 @@ fault_st:
     CHECK x15, 2
     CHECK x16, 0x16
     CHECK x17, 0x17
-    CHECK x29, 30
+    CHECK x29, 31
     lw    x6, LAST(x0)
     CHECK x6, 2
     /* 9b. The other ID CSRs read 0, mcause and mtval are writable, misa and mip ignore writes */
@@ -308,7 +365,7 @@ fault_st:
     csrw  mip, x7
     csrr  x6, mip
     CHECK x6, 0
-    CHECK x29, 30
+    CHECK x29, 31
     /* 9c. irq_ext high while mie.MEIE = 0 and mstatus.MIE = 1: pending in mip, but no trap */
     csrw  mie, x0
     csrsi mstatus, 8
@@ -319,7 +376,7 @@ fault_st:
     nop
     csrr  x7, mip
     CHECK x7, 0x800
-    CHECK x29, 30
+    CHECK x29, 31
     sw    x0, IRQ(x0)
     csrci mstatus, 8
 

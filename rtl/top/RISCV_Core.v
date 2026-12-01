@@ -20,6 +20,8 @@
 // - Fetch wait (R8): instr_stall high = instr_rdata is not valid this cycle. The core treats it like a
 //   load-use stall: PC and IF/ID hold, a bubble goes into ID/EX, EX/MEM/WB keep running. A redirect
 //   (branch, jump, trap) still wins. Tie it to 0 when the instruction memory answers in the same cycle
+// - WFI (P-37): a WFI in MEM holds the whole pipeline, like bus_stall, until an interrupt is pending and
+//   enabled in mie. wfi_sleep is high while it waits, so the SoC can gate the core clock (P-38)
 //
 // Integration notes:
 // - Keep ALUResult_MEM declared only once
@@ -46,6 +48,8 @@ module RISCV_Core(
     output        data_re,
     input         data_err,      // the data access finishing this cycle got an error response (P-24)
 
+    output        wfi_sleep,     // a WFI is waiting for an interrupt, the pipeline is held (P-37)
+
     output [31:0] PC_debug,
     output [31:0] Instr_debug,
     output        RegWrite_WB_debug,
@@ -59,7 +63,10 @@ wire [31:0] PCTarget_EX_out;
 wire        LoadUseStall;
 wire        PipelineStall;
 
-assign PipelineStall = bus_stall | LoadUseStall | instr_stall;
+// core_stall freezes the whole pipeline: the bus waits, or a WFI waits for an interrupt (P-37)
+wire core_stall = bus_stall | wfi_sleep;
+
+assign PipelineStall = core_stall | LoadUseStall | instr_stall;
 
 wire flush_IF_ID;
 wire flush_ID_EX;
@@ -70,8 +77,8 @@ wire [31:0] trap_target;
 wire        redirect_any = PCSrc_EX | trap_redirect;
 wire [31:0] redirect_pc  = trap_redirect ? trap_target : PCTarget_EX_out;
 
-assign flush_IF_ID = redirect_any & ~bus_stall;
-assign flush_ID_EX = (redirect_any | LoadUseStall | instr_stall) & ~bus_stall;
+assign flush_IF_ID = redirect_any & ~core_stall;
+assign flush_ID_EX = (redirect_any | LoadUseStall | instr_stall) & ~core_stall;
 
 // WB feedback to ID_EX
 wire        RegWrite_WB;
@@ -171,7 +178,7 @@ ID_Stage u_ID_Stage(
 
 // SYSTEM decode and illegal-instruction check. An illegal instruction keeps no side effect,
 // it only raises the trap when it reaches MEM
-wire        csr_op_ID, csr_imm_ID, csr_we_ID, ecall_ID, ebreak_ID, mret_ID, illegal_ID;
+wire        csr_op_ID, csr_imm_ID, csr_we_ID, ecall_ID, ebreak_ID, mret_ID, wfi_ID, illegal_ID;
 wire [1:0]  csr_cmd_ID;
 
 Sys_Decoder u_Sys_Decoder(
@@ -183,6 +190,7 @@ Sys_Decoder u_Sys_Decoder(
     .ecall   (ecall_ID),
     .ebreak  (ebreak_ID),
     .mret    (mret_ID),
+    .wfi     (wfi_ID),
     .illegal (illegal_ID)
 );
 
@@ -205,7 +213,7 @@ ID_EX_Reg u_ID_EX_Reg(
     .clk           (clk),
     .rst           (rst),
     .flush         (flush_ID_EX),
-    .stall         (bus_stall),
+    .stall         (core_stall),
 
     // Receive ID Stage Outputs
     .RegWrite_ID   (RegWrite_ID_fin),
@@ -252,18 +260,20 @@ ID_EX_Reg u_ID_EX_Reg(
     .funct3_EX     (funct3_EX)
 );
 
-// Sideband ID -> EX: {valid, csr_op, csr_imm, csr_cmd, csr_we, ecall, ebreak, mret, illegal, csr_addr}
-wire        valid_EX, csr_op_EX, csr_imm_EX, csr_we_EX, ecall_EX, ebreak_EX, mret_EX, illegal_EX;
+// Sideband ID -> EX: {valid, csr_op, csr_imm, csr_cmd, csr_we, ecall, ebreak, mret, wfi, illegal, csr_addr}
+wire        valid_EX, csr_op_EX, csr_imm_EX, csr_we_EX, ecall_EX, ebreak_EX, mret_EX, wfi_EX, illegal_EX;
 wire [1:0]  csr_cmd_EX;
 wire [11:0] csr_addr_EX;
 
-Pipe_Reg #(.W(22)) u_sys_ID_EX(
+Pipe_Reg #(.W(23)) u_sys_ID_EX(
     .clk   (clk),
     .rst   (rst),
     .flush (flush_ID_EX),
-    .stall (bus_stall),
-    .d     ({valid_ID, csr_op_ID, csr_imm_ID, csr_cmd_ID, csr_we_ID, ecall_ID, ebreak_ID, mret_ID, illegal_ID, Instr_ID[31:20]}),
-    .q     ({valid_EX, csr_op_EX, csr_imm_EX, csr_cmd_EX, csr_we_EX, ecall_EX, ebreak_EX, mret_EX, illegal_EX, csr_addr_EX})
+    .stall (core_stall),
+    .d     ({valid_ID, csr_op_ID, csr_imm_ID, csr_cmd_ID, csr_we_ID, ecall_ID, ebreak_ID, mret_ID, wfi_ID, illegal_ID,
+             Instr_ID[31:20]}),
+    .q     ({valid_EX, csr_op_EX, csr_imm_EX, csr_cmd_EX, csr_we_EX, ecall_EX, ebreak_EX, mret_EX, wfi_EX, illegal_EX,
+             csr_addr_EX})
 );
 
 // Hazard Detection: Load-Use
@@ -354,7 +364,7 @@ wire [2:0]  funct3_MEM;
 EX_MEM_Reg u_EX_MEM_Reg(
     .clk            (clk),
     .rst            (rst),
-    .stall          (bus_stall),
+    .stall          (core_stall),
 
     // Receive EX Stage Outputs
     // A trap or MRET in MEM turns the instruction leaving EX into a bubble
@@ -384,19 +394,21 @@ EX_MEM_Reg u_EX_MEM_Reg(
     .funct3_MEM     (funct3_MEM)
 );
 
-// Sideband EX -> MEM: {valid, csr_op, csr_cmd, csr_we, ecall, ebreak, mret, illegal, csr_addr, PC[31:2]}
-wire        valid_MEM, csr_op_MEM, csr_we_MEM, ecall_MEM, ebreak_MEM, mret_MEM, illegal_MEM;
+// Sideband EX -> MEM: {valid, csr_op, csr_cmd, csr_we, ecall, ebreak, mret, wfi, illegal, csr_addr, PC[31:2]}
+wire        valid_MEM, csr_op_MEM, csr_we_MEM, ecall_MEM, ebreak_MEM, mret_MEM, wfi_MEM, illegal_MEM;
 wire [1:0]  csr_cmd_MEM;
 wire [11:0] csr_addr_MEM;
 wire [31:2] PC_MEM;
 
-Pipe_Reg #(.W(51)) u_sys_EX_MEM(
+Pipe_Reg #(.W(52)) u_sys_EX_MEM(
     .clk   (clk),
     .rst   (rst),
     .flush (trap_redirect),
-    .stall (bus_stall),
-    .d     ({valid_EX, csr_op_EX, csr_cmd_EX, csr_we_EX, ecall_EX, ebreak_EX, mret_EX, illegal_EX, csr_addr_EX, PC_EX[31:2]}),
-    .q     ({valid_MEM, csr_op_MEM, csr_cmd_MEM, csr_we_MEM, ecall_MEM, ebreak_MEM, mret_MEM, illegal_MEM, csr_addr_MEM, PC_MEM})
+    .stall (core_stall),
+    .d     ({valid_EX, csr_op_EX, csr_cmd_EX, csr_we_EX, ecall_EX, ebreak_EX, mret_EX, wfi_EX, illegal_EX, csr_addr_EX,
+             PC_EX[31:2]}),
+    .q     ({valid_MEM, csr_op_MEM, csr_cmd_MEM, csr_we_MEM, ecall_MEM, ebreak_MEM, mret_MEM, wfi_MEM, illegal_MEM,
+             csr_addr_MEM, PC_MEM})
 );
 
 // Forwarding Unit: MEM has priority over WB
@@ -480,6 +492,7 @@ CSR_Unit u_CSR_Unit(
     .ecall      (ecall_MEM),
     .ebreak     (ebreak_MEM),
     .mret       (mret_MEM),
+    .wfi        (wfi_MEM),
     .illegal    (illegal_MEM),
     .pc         (PC_MEM),
     .data_err   (data_err),
@@ -490,7 +503,8 @@ CSR_Unit u_CSR_Unit(
     .csr_rdata  (csr_rdata),
     .kill       (trap_kill),
     .redirect   (trap_redirect),
-    .target     (trap_target)
+    .target     (trap_target),
+    .sleep      (wfi_sleep)
 );
 
 // Pipeline Register: MEM -> WB
@@ -500,7 +514,7 @@ wire [31:0] ALUResult_WB, ReadData_WB, PC_Plus_4_WB, PCTarget_WB;
 MEM_WB_Reg u_MEM_WB_Reg(
     .clk            (clk),
     .rst            (rst),
-    .stall          (bus_stall),
+    .stall          (core_stall),
 
     // Receive MEM Stage Outputs
     .RegWrite_MEM   (RegWrite_MEM_out & ~trap_kill),

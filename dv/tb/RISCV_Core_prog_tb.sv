@@ -1,8 +1,9 @@
 `timescale 1ns/1ps
 
-// RISCV_Core_prog_tb: runs the self-checking programs in dv/tests/asm/
-//   core_isa_test.hex  (RV32I) and core_trap_test.hex (Zicsr, traps, interrupts, P-09)
-//  - Instruction ROM (2 KB) and data RAM (1 KB) read combinationally (meets the RISCV_Core timing contract)
+// RISCV_Core_prog_tb: runs the self-checking programs in dv/tests/asm/ and dv/tests/c/
+//   core_isa_test.hex  (RV32I), core_trap_test.hex (Zicsr, traps, interrupts, P-09) and
+//   ascon_core_test.hex (Ascon-AEAD128 of the firmware HAL on the core, known answer, P-36)
+//  - Instruction ROM (4 KB since P-37, the trap test outgrew 2 KB) and data RAM (1 KB) read combinationally (meets the RISCV_Core timing contract)
 //  - RAM writes per byte lane (data_wstrb)
 //  - irq_timer / irq_ext follow bit0 / bit1 of the RAM word at IRQ (0x3F8), so the program raises
 //    and clears its own interrupt lines (level, synchronous to clk, as in I-01)
@@ -14,6 +15,10 @@
 //  - Each program runs three times: without stall, with random bus_stall (the pipeline must freeze correctly),
 //    and with random bus_stall plus random instr_stall (R8: the fetch waits). While instr_stall is high the
 //    ROM answers 0xFFFF_FFFF, an illegal instruction, so a core that took it would trap and fail the program
+//  - WFI (P-37): every cycle the core sleeps on a WFI (wfi_sleep) bumps the word at SLEEP_CNT (0x3EC), and
+//    after 40 sleeping cycles in a row the testbench sets bit0 of IRQ (irq_timer) to wake the core
+//  - Every store to MARK (0x3E4) prints its value and the cycle count since reset, so a program can time a
+//    piece of code (ascon_core_test: encrypt and decrypt of 32 bytes)
 //  - Result read from TOHOST (0x3FC): 1 = PASS, (n<<1)|1 = FAIL at CHECK number n
 // Plusarg: +HEX=<path to .hex> runs only that program (default paths are relative to sim/)
 module RISCV_Core_prog_tb;
@@ -22,7 +27,10 @@ module RISCV_Core_prog_tb;
     localparam IRQ       = 32'h3F8;
     localparam ACC       = 32'h3F4;
     localparam ACC_CNT   = 32'h3F0;
-    localparam MAX_CYCLE = 8000;
+    localparam SLEEP_CNT = 32'h3EC;
+    localparam MARK      = 32'h3E4;
+    localparam WAKE_AFTER = 40;
+    localparam MAX_CYCLE = 100000;
 
     reg clk = 1'b0, rst = 1'b1, bus_stall = 1'b0, instr_stall = 1'b0;
     always #5 clk = ~clk;
@@ -30,11 +38,16 @@ module RISCV_Core_prog_tb;
     wire [31:0] instr_addr, data_addr, data_wdata;
     wire [3:0]  data_wstrb;
     wire        data_we, data_re;
+    wire        wfi_sleep;
+    integer     sleep_run = 0;
+    integer     run_cycles = 0;
+    always @(posedge clk)
+        run_cycles <= rst ? 0 : run_cycles + 1;
 
-    reg  [31:0] imem [0:511];
+    reg  [31:0] imem [0:1023];
     reg  [31:0] dmem [0:255];
 
-    wire [31:0] instr_rdata = instr_stall ? 32'hFFFF_FFFF : imem[instr_addr[10:2]];
+    wire [31:0] instr_rdata = instr_stall ? 32'hFFFF_FFFF : imem[instr_addr[11:2]];
     wire        irq_timer   = dmem[IRQ[9:2]][0];
     wire        irq_ext     = dmem[IRQ[9:2]][1];
     wire [31:0] data_rdata  = dmem[data_addr[9:2]];
@@ -42,6 +55,16 @@ module RISCV_Core_prog_tb;
     wire        data_err    = (data_we || data_re) && !bus_stall && fault_win;
 
     always @(posedge clk) begin
+        if (rst || !wfi_sleep)
+            sleep_run <= 0;
+        else begin
+            sleep_run <= sleep_run + 1;
+            dmem[SLEEP_CNT[9:2]] <= dmem[SLEEP_CNT[9:2]] + 32'd1;
+            if (sleep_run == WAKE_AFTER - 1)
+                dmem[IRQ[9:2]][0] <= 1'b1;
+        end
+        if (data_we && !bus_stall && data_addr == MARK)
+            $display("       MARK %0d at cycle %0d", data_wdata, run_cycles);
         if ((data_we || data_re) && !bus_stall && data_addr == ACC)
             dmem[ACC_CNT[9:2]] <= dmem[ACC_CNT[9:2]] + 32'd1;
         if (data_we && !fault_win) begin
@@ -62,6 +85,7 @@ module RISCV_Core_prog_tb;
         .instr_rdata(instr_rdata), .instr_addr(instr_addr), .instr_stall(instr_stall),
         .data_rdata(data_rdata), .data_addr(data_addr), .data_wdata(data_wdata),
         .data_wstrb(data_wstrb), .data_we(data_we), .data_re(data_re),
+        .wfi_sleep(wfi_sleep),
         .PC_debug(), .Instr_debug(), .RegWrite_WB_debug(), .Rd_WB_debug(), .Result_WB_debug()
     );
 
@@ -75,9 +99,10 @@ module RISCV_Core_prog_tb;
     //             {instr[31:20], funct3, opcode} for the system instructions. Loads and stores x stall mode
     //   cg_trap:  each trap cause and MRET, with and without random bus_stall
     //   cg_pipe:  forwarding paths, load-use stall, taken branch or jump, trap redirect, stalled access,
-    //             fetch wait (instr_stall) alone, with a redirect and with a load-use stall
+    //             fetch wait (instr_stall) alone, with a redirect and with a load-use stall,
+    //             the core asleep on a WFI (P-37) in each stall mode
     wire        leave_mem = !rst && dut.valid_MEM && !bus_stall && !dut.u_CSR_Unit.take_irq;
-    wire [31:0] mem_instr = imem[dut.PC_MEM[10:2]];
+    wire [31:0] mem_instr = imem[dut.PC_MEM[11:2]];
     wire [10:0] key       = {mem_instr[30], mem_instr[14:12], mem_instr[6:0]};
     wire [21:0] sys_key   = {mem_instr[31:20], mem_instr[14:12], mem_instr[6:0]};
 
@@ -186,6 +211,11 @@ module RISCV_Core_prog_tb;
         cp_fetch_wait:     coverpoint (instr_stall && !bus_stall)       { bins hit = {1'b1}; }
         cp_wait_redirect:  coverpoint (instr_stall && dut.flush_IF_ID) { bins hit = {1'b1}; }
         cp_wait_load_use:  coverpoint (instr_stall && dut.LoadUseStall) { bins hit = {1'b1}; }
+        cp_wfi_sleep: coverpoint (wfi_sleep ? stall_mode : 3) {
+            bins off   = {0};
+            bins bus   = {1};
+            bins fetch = {2};
+        }
     endgroup
 
     cg_instr c_instr = new();
@@ -202,7 +232,7 @@ module RISCV_Core_prog_tb;
     task automatic run_program(input [255:0] name);
         integer cycles;
         begin
-            for (i = 0; i < 512; i = i + 1)
+            for (i = 0; i < 1024; i = i + 1)
                 imem[i] = 32'h00000013;
             for (i = 0; i < 256; i = i + 1)
                 dmem[i] = 32'h0;
@@ -251,6 +281,7 @@ module RISCV_Core_prog_tb;
         else begin
             run_both("../dv/tests/asm/core_isa_test.hex");
             run_both("../dv/tests/asm/core_trap_test.hex");
+            run_both("../dv/tests/c/ascon_core_test.hex");
         end
 
         $display("\n=== SUMMARY: %0s ===", (fail_count == 0) ? "PASS" : "FAIL");

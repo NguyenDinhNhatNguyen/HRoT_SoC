@@ -16,6 +16,10 @@
 //     register, a faulting store was refused by the slave
 //   - illegal instruction (mcause 2), EBREAK (3), ECALL from M-mode (11), mtval = 0
 // MRET jumps to mepc and restores MIE from MPIE.
+// WFI (P-37): while a WFI sits in MEM and no interrupt is both pending and enabled in mie, sleep is high
+// and the core holds the whole pipeline. mstatus.MIE does not matter for the wake-up (privileged spec).
+// Once an enabled interrupt is pending, WFI finishes as a NOP. With mstatus.MIE = 1 the interrupt is then
+// taken on the next instruction, so mepc points after the WFI. An interrupt is never taken on the WFI itself.
 module CSR_Unit(
     input             clk, rst,
     input             stall,          // bus_stall: the pipeline is frozen
@@ -31,6 +35,7 @@ module CSR_Unit(
     input             ecall,
     input             ebreak,
     input             mret,
+    input             wfi,
     input             illegal,
     input      [31:2] pc,             // word address of the instruction (mepc)
     input             data_err,       // its bus access ended with SLVERR or DECERR (P-24)
@@ -44,7 +49,8 @@ module CSR_Unit(
     output reg [31:0] csr_rdata,
     output            kill,           // cancel the instruction in MEM (no register write)
     output            redirect,       // flush IF, ID, EX and load the PC with target
-    output     [31:0] target
+    output     [31:0] target,
+    output            sleep           // WFI in MEM waits for an interrupt: hold the pipeline (P-37)
 );
 
 localparam [11:0] A_MSTATUS   = 12'h300;
@@ -132,7 +138,7 @@ end
 wire meip      = irq_ext & mie_meie;
 wire mtip      = irq_timer & mie_mtie;
 wire fault     = data_err && mem_access;
-wire take_irq  = !stall && valid && !mem_access && mstatus_mie && (meip || mtip);
+wire take_irq  = !stall && valid && !mem_access && !wfi && mstatus_mie && (meip || mtip);
 wire take_exc  = !stall && valid && !take_irq && (fault || illegal || csr_bad || ecall || ebreak);
 wire take_mret = !stall && valid && !take_irq && !take_exc && mret;
 wire do_csr_wr = !stall && valid && !take_irq && !take_exc && csr_op && csr_we;
@@ -151,6 +157,7 @@ always @(*) begin
         cause = 32'd11;
 end
 
+assign sleep    = valid && wfi && !(meip || mtip);
 assign kill     = take_irq || take_exc;
 assign redirect = take_irq || take_exc || take_mret;
 assign target   = take_mret ? {mepc_q, 2'b00} : {mtvec_base, 2'b00};

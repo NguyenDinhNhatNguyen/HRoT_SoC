@@ -13,6 +13,7 @@ module Sys_Decoder(
     output        ecall,
     output        ebreak,
     output        mret,
+    output        wfi,        // WFI (P-37): CSR_Unit holds the pipeline on it until an interrupt is pending
     output        illegal
 );
 
@@ -34,6 +35,7 @@ assign csr_we  = csr_op && ((f3[1:0] == 2'b01) || (Instr[19:15] != 5'd0));
 assign ecall   = (Instr == ECALL);
 assign ebreak  = (Instr == EBREAK);
 assign mret    = (Instr == MRET);
+assign wfi     = (Instr == WFI);
 
 reg legal;
 always @(*) begin

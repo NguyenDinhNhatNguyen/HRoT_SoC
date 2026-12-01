@@ -74,7 +74,7 @@ module SoC_Top #(
         .data_we(master_data_we),
         .data_re(master_data_re),
         .data_rdata(master_data_rdata),
-        .PC_debug(), .Instr_debug(), .RegWrite_WB_debug(), .Rd_WB_debug(), .Result_WB_debug()
+        .wfi_sleep(), .PC_debug(), .Instr_debug(), .RegWrite_WB_debug(), .Rd_WB_debug(), .Result_WB_debug()
     );
 
     // ---------------- AXI4-Lite master of the Secure bus, driven by the Master Core ----------------
@@ -369,7 +369,7 @@ module SoC_Top #(
         .data_we(app_data_we),
         .data_re(app_data_re),
         .data_rdata(app_data_rdata),
-        .PC_debug(), .Instr_debug(), .RegWrite_WB_debug(), .Rd_WB_debug(), .Result_WB_debug()
+        .wfi_sleep(), .PC_debug(), .Instr_debug(), .RegWrite_WB_debug(), .Rd_WB_debug(), .Result_WB_debug()
     );
 
     // ---------------- AXI4-Lite bus of the App world, one master: the App Core ----------------

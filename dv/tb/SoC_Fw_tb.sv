@@ -15,6 +15,9 @@
 //  - +HEADER     : the version word of the header raised from 1 to 2 with the tag left as built (an attacker
 //    relabelling an image): the tag covers the header, so the firmware must report "Tag mismatch" and lock the
 //    App out like +TAMPER (P-25, attack case for P-32)
+//  - +ROLLBACK   : the App ROM holds sim/fw_app_v0.hex, the same App signed with version 0 (an old release that
+//    is still correctly signed). The tag printed must match the stored tag, then the firmware must report
+//    "Version below the floor" and lock the App out (anti-rollback, SR-06, P-32)
 //  - +FAULT      : good image, but the CPU's load of the last App ROM word (0x6000_0FFC, the last copy read) gets an access
 //    fault: data_err is forced for that response (the real bus answers OKAY there), the trap handler must
 //    lock the App out
@@ -61,12 +64,17 @@ module SoC_Fw_tb;
     // Both after the ROMs load their images at time 0
     integer    tamper = 0;
     integer    header = 0;
+    integer    rollback = 0;
     initial begin
         if ($test$plusargs("TAMPER"))
             tamper = 1;
         if ($test$plusargs("HEADER"))
             header = 1;
+        if ($test$plusargs("ROLLBACK"))
+            rollback = 1;
         #1;
+        if (rollback)
+            $readmemh("fw_app_v0.hex", dut.app_rom.rom);
         if (tamper)
             dut.app_rom.rom[HDR_WORDS] = dut.app_rom.rom[HDR_WORDS] ^ 32'h1;
         if (header)
@@ -84,6 +92,7 @@ module SoC_Fw_tb;
     reg            seen_hash = 0;
     reg            seen_trap = 0;
     reg            seen_mismatch = 0;
+    reg            seen_floor = 0;
     reg      [7:0] ch;
     always @(posedge clk) begin
         if (dut.uart0.PSEL && dut.uart0.PENABLE && dut.uart0.PWRITE && dut.uart0.PADDR == 12'h000) begin
@@ -108,6 +117,8 @@ module SoC_Fw_tb;
                 seen_trap = 1;
             if (win[8*12-1:0] == "Tag mismatch")
                 seen_mismatch = 1;
+            if (win[8*23-1:0] == "Version below the floor")
+                seen_floor = 1;
         end
     end
 
@@ -191,7 +202,8 @@ module SoC_Fw_tb;
                 isame = isame + 1;
         end
         $display("IMEM words equal to the verified code then zeros=%0d, zeroed=%0d", isame, izeros);
-        $display("%s run: firmware finished after %0d cycles, LED=%h", fault ? "Fault" : tamper ? "Tampered" : header ? "Header" : "Good", cyc,
+        $display("%s run: firmware finished after %0d cycles, LED=%h", fault ? "Fault" : tamper ? "Tampered" : header ? "Header" :
+                 rollback ? "Rollback" : "Good", cyc,
                  led);
         $display("UART0 %0d chars, tag printed: %0s", nchar, seen_hash ? hash_txt : "(none)");
         $display("stored tag            : %0s", tag_text(0));
@@ -209,6 +221,10 @@ module SoC_Fw_tb;
             ok = ok && led == 8'hAF && seen_trap && seen_locked && !seen_released && dut.app_core_reset_n === 1'b0
                     && dut.syscsr.lock_q === 1'b1 && dut.syscsr.zero_done === 1'b1 && izeros == 1024
                     && dut.master_core.u_CSR_Unit.mtval === 32'h6000_0FFC;
+        else if (rollback)
+            ok = ok && led == 8'hEE && seen_floor && !seen_mismatch && seen_locked && !seen_released
+                    && dut.app_core_reset_n === 1'b0 && dut.syscsr.lock_q === 1'b1 && izeros == 1024
+                    && hash_txt == tag_text(0) && image[2] == 32'd0;
         else if (tamper || header)
             ok = ok && led == 8'hEE && seen_mismatch && seen_locked && !seen_released && dut.app_core_reset_n === 1'b0
                     && dut.syscsr.lock_q === 1'b1 && dut.syscsr.zero_done === 1'b1 && zeros == 1024

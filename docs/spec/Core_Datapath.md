@@ -34,6 +34,7 @@
 | `ForwardA`, `ForwardB` | `Forwarding_Unit` | Chọn toán hạng EX từ thanh ghi, MEM (`ForwardResult_MEM`) hoặc WB (`Result_WB`) |
 | `trap_redirect` | `CSR_Unit` (trap hoặc MRET ở MEM, chỉ khi không `bus_stall`) | PC nhảy tới `mtvec` (trap) hoặc `mepc` (MRET), flush IF/ID, ID/EX và biến lệnh rời EX thành bubble. Ưu tiên hơn `PCSrc_EX` |
 | `trap_kill` | `CSR_Unit` (trap) | Hủy lệnh ở MEM: không ghi thanh ghi. Ngắt chỉ nhận trên lệnh hợp lệ không truy cập bộ nhớ, nên không giao dịch bus nào bị cắt hay lặp |
+| `wfi_sleep` | `CSR_Unit` (WFI ở MEM, chưa có ngắt nào vừa chờ vừa được bật trong `mie`, P-37) | Cùng `bus_stall` tạo `core_stall`, giữ cả pipeline như khi bus chờ. Cũng là cổng ra của `RISCV_Core` cho việc dừng clock (P-38) |
 | `LoadUseStall` cho lệnh CSR | `Hazard_Detection` với `MemRead_EX \| csr_op_EX` | Lệnh CSR có kết quả ở MEM như lệnh load, lệnh phụ thuộc ngay sau chờ 1 chu kỳ |
 
 ## Điểm sơ đồ khác RTL (đề xuất khi vẽ lại)

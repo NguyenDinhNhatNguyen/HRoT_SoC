@@ -33,10 +33,10 @@ Hai thế giới: **Secure** (lõi Master, bus AXI, ngoại vi APB, SHA-256) là
 | SR-03 | (Đã gỡ 01/12) Kết quả xác minh do phần cứng tự tính | Bỏ cùng Boot_Verifier, xem L1 | |
 | SR-04 | Khóa HMAC và mã secure boot không sửa được, firmware App bị sửa (cả header) thì bị từ chối | `Dual_Port_ROM.v` không có đường ghi, ghi vào ROM trả `SLVERR`. Firmware Secure tính HMAC-SHA256 trên header, lệnh và so với tag trong gói (từ 01/12, P-25) | `SoC_Top_tb` (ghi ROM App và Boot ROM trả `SLVERR`), `SoC_Fw_tb +TAMPER` (sửa lệnh), `SoC_Fw_tb +HEADER` (sửa phiên bản), `sb_host_test` S2, S8, S14, S22, S23 |
 | SR-05 | Firmware xấu bị khóa vĩnh viễn tới khi cấp nguồn lại, RAM App và IMEM bị xóa | `SYSCSR.v`: `lock_q` chỉ xóa bởi `por_rst`, FSM zeroization xóa RAM App và IMEM cùng lượt | `APB_Periph_tb` (LOCK, quét RAM, giữ qua SW reset), `SoC_Top_tb +TAMPER`, `SoC_Fw_tb +TAMPER` |
-| SR-06 | Chống chạy lại firmware cũ | Firmware Secure so phiên bản trong header (đã qua kiểm tag) với `FW_IMAGE_MIN_VERSION` (từ 01/12, `fw/hal/fw_image.h`) | `sb_host_test` S20 |
+| SR-06 | Chống chạy lại firmware cũ | Firmware Secure so phiên bản trong header (đã qua kiểm tag) với `FW_IMAGE_MIN_VERSION` (từ 01/12, `fw/hal/fw_image.h`) | `sb_host_test` S20, `SoC_Fw_tb +ROLLBACK` (gói cũ ký đúng, phiên bản 0, bị khóa, P-32) |
 | SR-07 | (Đã gỡ 01/12) Khóa đọc KEY sau khi dùng | Bỏ cùng Boot_Verifier, xem L3 | |
 | SR-08 | (Đã gỡ 01/12) Tường lửa của Secure DMA | Bỏ cùng Secure DMA | |
-| SR-09 | Lõi App không chạm tài nguyên Secure | Bus App riêng (RAM, UART1, GPIO1, TIMER1, Mailbox), không nối vào AXI Secure | `SoC_App_tb`, đọc `SoC_Top.v` mục thế giới App |
+| SR-09 | Lõi App không chạm tài nguyên Secure | Bus App riêng (RAM, UART1, GPIO1, TIMER1, Mailbox), không nối vào AXI Secure | `SoC_App_tb`, đọc `SoC_Top.v` mục thế giới App, `SoC_Attack_tb` (firmware App bị chiếm ghi và đọc địa chỉ IMEM, vùng khóa ở Boot ROM, SHA-256, ROM App: mỗi truy cập đều trap access fault, lệnh load không mang về dữ liệu nào, phía Secure không đổi, P-32) |
 | SR-10 | Địa chỉ ngoài vùng không bị lặp về bộ nhớ (không alias) | `SoC_Top.v`: Boot ROM và RAM giải mã 8 KB, ROM App và IMEM 4 KB, ngoài vùng `DECERR`. Lệnh lấy ngoài IMEM trả 0 (lệnh không hợp lệ) | `SoC_Top_tb` (`DECERR_R=5`, nửa trên RAM không lặp), `IMEM_tb` |
 | SR-11 | Lỗi bus được ghi lại cho firmware | `SYSCSR.BUS_ERR` (W1C) và `BUS_ERR_ADDR` | `APB_Periph_tb`, `SoC_Top_tb` |
 
@@ -62,9 +62,9 @@ Lý do thay đổi: Firmware của lõi Main phải được vùng Secure kiểm
 | Mã | Yêu cầu | Cách thực hiện dự kiến | Kiểm dự kiến |
 | --- | --- | --- | --- |
 | SR-12 | Byte lõi Main chạy là byte đã được kiểm (đã làm ở M1, chưa có đoạn dữ liệu) | Kiểm bản trong Secure RAM rồi ghi bản đó sang IMEM, không đọc lại ROM App | `SoC_Fw_tb` (sửa ROM App sau lần đọc cuối, IMEM không đổi), `sb_host_test` S18 |
-| SR-13 | Lõi Main không ghi được bộ nhớ lệnh (đã làm ở M1) | IMEM chỉ có cổng lấy lệnh về phía Normal | `IMEM_tb`, đọc `SoC_Top.v` |
+| SR-13 | Lõi Main không ghi được bộ nhớ lệnh (đã làm ở M1) | IMEM chỉ có cổng lấy lệnh về phía Normal | `IMEM_tb`, đọc `SoC_Top.v`, `SoC_Attack_tb` (lõi Main ghi vào địa chỉ lệnh của nó, IMEM không đổi) |
 | SR-14 | Vùng Secure chỉ ghi được vùng Normal khi lõi Main còn reset | IMEM trả `SLVERR` khi lõi Main đã chạy (đã làm ở M1). Firewall cho RAM Normal: M3 | `IMEM_tb`, `SoC_Top_tb`, test Firewall |
-| SR-16 | Dữ liệu qua mailbox được mã hóa và xác thực bằng khóa chỉ Secure biết | Ascon-AEAD128 bằng firmware trên lõi Secure | Vector kiểm thử của NIST, test sửa bản mã bị từ chối |
+| SR-16 | Dữ liệu qua mailbox được mã hóa và xác thực bằng khóa chỉ Secure biết | Ascon-AEAD128 bằng firmware trên lõi Secure (`fw/hal/ascon_aead.c` đã có 01/12, giao thức mailbox chờ N-47) | `ascon_host_test`: 12 vector KAT của nhóm Ascon (SP 800-232), sửa bản mã, tag, AD, nonce, khóa đều bị từ chối và bản rõ bị xóa. `ascon_core_test` chạy cùng code trên lõi RTL (vector 1089, sai tag bị từ chối). Test qua mailbox: chờ N-47 |
 
 SR-15 (Secure Monitor) chuyển sang hướng phát triển. Yêu cầu cũ bị ảnh hưởng: SR-05 xóa cả IMEM. SR-10 thêm cửa sổ 4 KB của IMEM trên đường lấy lệnh. L6 đóng khi bus Normal nối `data_err`.
 

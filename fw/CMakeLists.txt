@@ -29,8 +29,9 @@ add_link_options(-march=rv32i -mabi=ilp32 -Os -flto -nostdlib -nostartfiles -Wl,
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set(ROM_IMAGE ${CMAKE_CURRENT_SOURCE_DIR}/tools/rom_image.py)
 
-# SHA-256 HAL and HMAC-SHA256 (P-35): static library shared by the Master Core firmware
-add_library(hal_sha256 STATIC hal/sha256_hal.c hal/hmac_sha256.c)
+# SHA-256 HAL, HMAC-SHA256 (P-35) and Ascon-AEAD128 (P-36): static library of the Secure firmware.
+# A static library only links what is called, so Ascon adds nothing until the Mailbox protocol uses it
+add_library(hal_sha256 STATIC hal/sha256_hal.c hal/hmac_sha256.c hal/ascon_aead.c)
 target_include_directories(hal_sha256 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/hal)
 
 # UART and GPIO drivers (P-11): static library, works for the Secure and the App world blocks.

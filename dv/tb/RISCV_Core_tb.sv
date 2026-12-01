@@ -18,7 +18,7 @@ module RISCV_Core_tb;
         .instr_rdata(instr_rdata), .data_rdata(data_rdata),
         .instr_addr(instr_addr), .instr_stall(1'b0), .data_wdata(data_wdata), .data_wstrb(data_wstrb),
         .data_we(data_we), .data_re(data_re),
-        .PC_debug(PC_debug), .Instr_debug(Instr_debug),
+        .wfi_sleep(), .PC_debug(PC_debug), .Instr_debug(Instr_debug),
         .RegWrite_WB_debug(RegWrite_WB_debug), .Rd_WB_debug(Rd_WB_debug), .Result_WB_debug(Result_WB_debug)
     );
 

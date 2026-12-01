@@ -95,6 +95,11 @@ if command -v riscv64-unknown-elf-gcc > /dev/null && make -s fw            > $LO
     # Header changed with the tag left as built (P-25): the tag covers the header, the App is locked out
     (cd sim && "$QUESTA" -c -do "set TB SoC_Fw_tb; set PLUSARGS +HEADER; do run_fw.do" < /dev/null) > $LOG/fw_header.log 2>&1
     check "SoC: firmware, header edited" $LOG/fw_header.log "SoC_Fw_tb RESULT: PASS"
+    # Attacks (P-32): an old image that is still correctly signed, and a compromised App against the Secure world
+    (cd sim && "$QUESTA" -c -do "set TB SoC_Fw_tb; set PLUSARGS +ROLLBACK; do run_fw.do" < /dev/null) > $LOG/fw_rollback.log 2>&1
+    check "SoC: firmware, old version"  $LOG/fw_rollback.log "SoC_Fw_tb RESULT: PASS"
+    (cd sim && "$QUESTA" -c -do "set TB SoC_Attack_tb; do run_fw.do" < /dev/null) > $LOG/attack.log 2>&1
+    check "SoC: App attacks Secure"     $LOG/attack.log    "SoC_Attack_tb RESULT: PASS"
     # Access fault on the last App ROM load (P-24): the trap handler must lock the App out
     (cd sim && "$QUESTA" -c -do "set TB SoC_Fw_tb; set PLUSARGS +FAULT; do run_fw.do" < /dev/null) > $LOG/fw_fault.log 2>&1
     check "SoC: firmware, access fault" $LOG/fw_fault.log "SoC_Fw_tb RESULT: PASS"
