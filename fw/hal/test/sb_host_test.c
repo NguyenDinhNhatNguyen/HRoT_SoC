@@ -165,7 +165,7 @@ static void t_bus_error(void)
     CHECK(secure_boot_run() == SB_BUS_ERROR, "result");
     CHECK(g_sb.app_ctrl == 0u && g_sb.lock == 1u, "app_ctrl=%u lock=%u", g_sb.app_ctrl, g_sb.lock);
     CHECK(g_sb.bus_err == 0u, "BUS_ERR not cleared: %x", g_sb.bus_err);
-    CHECK(strstr(g_sb.log, "Bus error at 600004b0\r\nBus error while reading the App ROM, App locked out\r\n") != NULL,
+    CHECK(strstr(g_sb.log, "Bus error at 2002000c\r\nBus error while reading the App ROM, App locked out\r\n") != NULL,
           "log: %s", g_sb.log);
     CHECK(g_sb.led == SB_BUS_ERROR, "LED=%02x", g_sb.led);
     CHECK(g_sb.bad_access == 0u, "%u accesses outside the models", g_sb.bad_access);

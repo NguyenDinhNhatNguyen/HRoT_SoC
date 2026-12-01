@@ -132,6 +132,61 @@ SC_MODULE(UART0_VP) {
     }
 };
 
+// SPI controller at the Secure window of the SPI block (0x2002_0000) with the flash behind it (the bytes of the App ROM).
+// Registers as in rtl/periph/SPI.v: CTRL (0x00), TXDATA (0x04), TXWORD (0x08), RXDATA (0x0C), STATUS (0x10, never busy),
+// CLKDIV (0x14). Flash instruction 03h with a 24-bit address, then the bytes in order, the address counting up
+SC_MODULE(SPI_VP) {
+    tlm_utils::simple_target_socket<SPI_VP> target_socket;
+    const std::vector<uint8_t>* flash = nullptr;
+    uint32_t cs = 0, phase = 0, cmd = 0, addr = 0, rx = 0, div = 5;
+
+    SC_CTOR(SPI_VP) : target_socket("target_socket") {
+        target_socket.register_b_transport(this, &SPI_VP::b_transport);
+    }
+
+    void transfer(bool word, uint32_t val) {
+        uint32_t n = word ? 4 : 1, out = 0;
+        for (uint32_t i = 0; i < n; i++) {
+            uint32_t tx = (val >> (8 * i)) & 0xFF, b = 0;
+            if (phase == 0) {
+                cmd = tx;
+                phase = 1;
+            } else if (phase < 4) {
+                addr = (addr << 8) | tx;
+                if (++phase == 4)
+                    addr &= 0xFFFFFF;
+            } else if (cmd == 0x03 && flash && !flash->empty()) {
+                b = (*flash)[addr % flash->size()];
+                addr++;
+            }
+            out |= b << (8 * i);
+        }
+        rx = word ? out : (out & 0xFF);
+    }
+
+    void b_transport(tlm::tlm_generic_payload& trans, sc_time& delay) {
+        uint64_t off = trans.get_address();
+        uint32_t* p = reinterpret_cast<uint32_t*>(trans.get_data_ptr());
+        if (trans.is_write()) {
+            if (off == 0x00) {
+                cs = *p & 1;
+                if (!cs)
+                    phase = 0;
+            }
+            if (off == 0x04)
+                transfer(false, *p);
+            if (off == 0x08)
+                transfer(true, *p);
+            if (off == 0x14)
+                div = *p & 0xFF;
+        } else {
+            *p = off == 0x00 ? cs : off == 0x0C ? rx : off == 0x14 ? div : 0u;
+        }
+        delay += sc_time(120, SC_NS);
+        trans.set_response_status(tlm::TLM_OK_RESPONSE);
+    }
+};
+
 // WDT: CTRL (0x00, EN sticks once set), LOAD (0x04, locked while EN), COUNT (0x08, counts down from the
 // last kick), KICK (0x0C, key 0x5A5A0002). The VP never resets when COUNT reaches 0, it only keeps count
 SC_MODULE(WDT_VP) {

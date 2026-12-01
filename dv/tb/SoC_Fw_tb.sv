@@ -18,7 +18,7 @@
 //  - +ROLLBACK   : the App ROM holds sim/fw_app_v0.hex, the same App signed with version 0 (an old release that
 //    is still correctly signed). The tag printed must match the stored tag, then the firmware must report
 //    "Version below the floor" and lock the App out (anti-rollback, SR-06, P-32)
-//  - +FAULT      : good image, but the CPU's load of the last App ROM word (0x6000_0FFC, the last copy read) gets an access
+//  - +FAULT      : good image, but the CPU's load of the last flash word (SPI RXDATA 0x2002_000C, the 1024th read) gets an access
 //    fault: data_err is forced for that response (the real bus answers OKAY there), the trap handler must
 //    lock the App out
 // Run from sim/ (sim/run_fw.do). Ends with "SoC_Fw_tb RESULT: PASS|FAIL".
@@ -49,10 +49,12 @@ module SoC_Fw_tb;
         .uart0_tx(uart0_tx), .uart0_rx(1'b1), .boot_status(led), .boot_strap(4'h0),
         .uart1_tx(uart1_tx), .uart1_rx(1'b1), .gpio1_o(gpio1_o), .gpio1_i(8'h00));
 
-    // +FAULT: access fault on the load of the last App ROM word
+    // +FAULT: access fault on the load of the last flash word (the 1024th SPI RXDATA read)
     // (the force takes a plain wire: iverilog evaluates an expression on the right of a force only once)
     integer fault = 0;
-    wire    fault_err = dut.master_resp_valid && dut.master_data_re && dut.master_data_addr == 32'h6000_0FFC;
+    integer    cpu_rom_reads = 0;
+    wire    fault_err = dut.master_resp_valid && dut.master_data_re && dut.master_data_addr == 32'h2002_000C
+                              && cpu_rom_reads == 1023;
     initial begin
         if ($test$plusargs("FAULT")) begin
             fault = 1;
@@ -122,13 +124,12 @@ module SoC_Fw_tb;
         end
     end
 
-    // App ROM reads that the Master Core makes itself (responses routed to the CPU): each word exactly once.
+    // Flash words that the Master Core reads through the SPI RXDATA register (N-53): each word exactly once.
     // After the last one the testbench changes the App ROM: the IMEM must still get the words that were read
-    integer    cpu_rom_reads = 0;
     reg [31:0] image [0:1023];
     integer    w_i;
     always @(posedge clk) begin
-        if (dut.master_resp_valid && dut.master_data_re && dut.master_data_addr[31:16] == 16'h6000) begin
+        if (dut.master_resp_valid && dut.master_data_re && dut.master_data_addr == 32'h2002_000C) begin
             cpu_rom_reads = cpu_rom_reads + 1;
             if (cpu_rom_reads == 1024) begin
                 for (w_i = 0; w_i < 1024; w_i = w_i + 1)
@@ -210,7 +211,7 @@ module SoC_Fw_tb;
         $display("app_core_reset_n=%b lock=%b zero_done=%b app_ram[0]=%0d zeroed words=%0d mcause=%h bus errors=%0d",
                  dut.app_core_reset_n, dut.syscsr.lock_q, dut.syscsr.zero_done, `APP_RAM[0], zeros,
                  dut.master_core.u_CSR_Unit.mcause, bus_errs);
-        $display("App ROM reads by the CPU=%0d (expected 1024)", cpu_rom_reads);
+        $display("Flash words read by the CPU=%0d (expected 1024)", cpu_rom_reads);
         $display("WDT en=%b count=%0d (load %0d), WDT reset requests=%0d", dut.wdt.en, dut.wdt.count, dut.wdt.load,
                  wdt_fired);
         ok = (cyc < MAXC) && seen_start && (fault || seen_hash) && bus_errs == 0
@@ -220,7 +221,7 @@ module SoC_Fw_tb;
         if (fault)
             ok = ok && led == 8'hAF && seen_trap && seen_locked && !seen_released && dut.app_core_reset_n === 1'b0
                     && dut.syscsr.lock_q === 1'b1 && dut.syscsr.zero_done === 1'b1 && izeros == 1024
-                    && dut.master_core.u_CSR_Unit.mtval === 32'h6000_0FFC;
+                    && dut.master_core.u_CSR_Unit.mtval === 32'h2002_000C;
         else if (rollback)
             ok = ok && led == 8'hEE && seen_floor && !seen_mismatch && seen_locked && !seen_released
                     && dut.app_core_reset_n === 1'b0 && dut.syscsr.lock_q === 1'b1 && izeros == 1024

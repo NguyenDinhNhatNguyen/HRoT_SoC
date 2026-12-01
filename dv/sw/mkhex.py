@@ -52,12 +52,25 @@ def app_program():
     p += [ADDI(1, 0, 42), SW(1, 2, 0)]
     p += LI(15, 0x11223344) + [SW(15, 2, 4), ADDI(16, 0, 0xAA), S(16, 2, 5, f3=0), LW(17, 2, 4)] + LI(18, 0x1122AA44)
     fail.append((len(p), 17, 18)); p.append(0)
-    p += [LUI(3, 0x20000), LW(4, 3, 0), LW(4, 0, 0), LUI(3, 0x10001), SW(0, 3, 0), LUI(3, 0x40004), LW(4, 3, 0)]
+    p += [LUI(3, 0x20000), LW(4, 3, 0), LW(4, 0, 0), LUI(3, 0x10001), SW(0, 3, 0), LUI(3, 0x40005), LW(4, 3, 0)]
     p += [LW(17, 2, 0)]
     fail.append((len(p), 17, 1)); p.append(0)
     p += [ADDI(18, 0, 4)]
     fail.append((len(p), 19, 18)); p.append(0)
-    p += [SW(19, 2, 8), JAL(0, 0)]
+    p += [SW(19, 2, 8)]
+    # The flash through the SPI window of the App bus (0x4000_4000): read command, address 0, then the first word
+    p += [LUI(6, 0x40004), ADDI(8, 0, 1), SW(8, 6, 0)]
+    for byte in (0x03, 0, 0, 0):
+        p += [ADDI(8, 0, byte), SW(8, 6, 4), LW(7, 6, 0x10)]
+        p += [B(1, 7, 0, -4)]
+    p += [SW(0, 6, 8), LW(7, 6, 0x10)]
+    p += [B(1, 7, 0, -4)]
+    # Word 0 of the flash is the first App word (SoC_Top_tb), or the "HRFW" magic of a signed image (SoC_Fw_tb)
+    p += [LW(17, 6, 0xC), SW(0, 6, 0)] + LI(18, p[0])
+    p += [B(0, 17, 18, 16)]                                       # equal: skip the second compare
+    p += LI(18, 0x57465248)
+    fail.append((len(p), 17, 18)); p.append(0)
+    p += [ADDI(1, 0, 1), SW(1, 2, 12), JAL(0, 0)]
     bad = 4 * len(p)
     p += [ADDI(1, 0, 0x7F), SW(1, 2, 0), JAL(0, 0)]
     for idx, a, b in fail:
@@ -196,6 +209,22 @@ emit(ADDI(22, 0, 13))
 br('b', 1, 19, 22, 'fail')
 emit(ADDI(22, 0, 1), SW(22, 20, 0x18))
 
+# ---- SPI 0x2002_0000: the Secure core reads the flash (the App ROM behind a serial front-end) while the App is held ----
+def spi_wait_idle():
+    name = new_label('spi')
+    emit(LW(21, 9, 0x10), ANDI(21, 21, 1))
+    br('b', 1, 21, 0, name)
+emit(LUI(9, 0x20020), ADDI(8, 0, 1), SW(8, 9, 0))              # /CS low
+for byte in (0x03, 0, 0, 0):                                   # read, address 0
+    emit(ADDI(8, 0, byte), SW(8, 9, 4))
+    spi_wait_idle()
+for k in (0, 1):
+    emit(SW(0, 9, 8))                                           # four bytes in
+    spi_wait_idle()
+    emit(LW(21, 9, 0xC), LUI(2, 0x60000), LW(18, 2, 4 * k))    # the same word through the ROM window
+    br('b', 1, 21, 18, 'fail')
+emit(SW(0, 9, 0))                                               # /CS high
+
 # ---- Secure boot: hash the whole 4 KB App ROM and compare it with the golden hash in the Boot ROM ----
 # 1) The CPU copies 64 blocks of 16 words from the App ROM into the SHA-256 block registers
 emit(LUI(1, 0x50000), LUI(2, 0x60000), ADDI(3, 0, 64), ADDI(7, 0, 3))   # x7 = CTRL: START | INIT, then START only
@@ -226,8 +255,11 @@ br('b', 1, 21, 7, 'fail')
 emit(LUI(9, 0x20000), ADDI(8, 0, 0), LW(8, 9, 0), SW(0, 9, 0), ADDI(22, 0, 15))
 br('b', 1, 19, 22, 'fail')
 br('b', 1, 8, 0, 'fail')
-# and the Firewall is closed: no read, no write of the App RAM
+# and the Firewall is closed: no read, no write of the App RAM, and the SPI window is closed too
 emit(LUI(9, 0x20010), ADDI(10, 0, 0), LW(10, 9, 0x200), SW(0, 9, 0x200), ADDI(22, 0, 17))
+br('b', 1, 19, 22, 'fail')
+br('b', 1, 10, 0, 'fail')
+emit(LUI(9, 0x20020), ADDI(10, 0, 0), LW(10, 9, 0xC), SW(0, 9, 0), ADDI(22, 0, 19))
 br('b', 1, 19, 22, 'fail')
 br('b', 1, 10, 0, 'fail')
 labels['pass'] = here()

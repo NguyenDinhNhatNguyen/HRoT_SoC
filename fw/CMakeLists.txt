@@ -36,7 +36,7 @@ target_include_directories(hal_sha256 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/hal)
 
 # UART driver (P-11): both worlds (UART0, UART1). GPIO driver (P-11): App world only since N-45 (GPIO1).
 # WDT driver: Secure world only. Mailbox driver (P-16) and the Ascon mailbox frames (mbox_proto.c, I-10): both worlds.
-add_library(hal_drivers STATIC hal/uart.c hal/gpio.c hal/mailbox.c hal/mbox_proto.c hal/wdt.c)
+add_library(hal_drivers STATIC hal/uart.c hal/gpio.c hal/mailbox.c hal/mbox_proto.c hal/wdt.c hal/spi.c)
 target_include_directories(hal_drivers PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/hal)
 
 # Firmware Secure Boot (Master Core)

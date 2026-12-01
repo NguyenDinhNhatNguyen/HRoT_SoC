@@ -39,6 +39,13 @@ typedef struct {
     uint32_t imem_writes;
     int      imem_bus_err_word;         /* IMEM word whose write answers SLVERR, -1 = none */
     int      swap_rom_after_copy;       /* 1 = the App ROM changes after the last word was read */
+    /* SPI controller with the flash behind it (app_rom is the flash) */
+    uint32_t spi_cs;
+    uint32_t spi_phase;                 /* instruction and address bytes seen: 0..4 */
+    uint32_t spi_cmd;
+    uint32_t spi_addr;
+    uint32_t spi_rx;
+    uint32_t spi_div;
     uint32_t bad_access;
 } sb_mock_t;
 

@@ -29,7 +29,7 @@ mbox_host_test: $(MBOX_SRC) $(HAL)/mbox_proto.h $(HAL)/mailbox.h ../../secure_bo
 ascon_host_test: $(ASCON_SRC) $(HAL)/ascon_aead.h
 	$(CC) $(CFLAGS) $(ASCON_SRC) -o $@
 
-SB_SRC := sb_host_test.c sb_mock.c sha256_mock.c sha256_ref.c $(HAL)/sha256_hal.c $(HAL)/hmac_sha256.c $(HAL)/uart.c $(HAL)/gpio.c $(HAL)/mailbox.c \
+SB_SRC := sb_host_test.c sb_mock.c sha256_mock.c sha256_ref.c $(HAL)/sha256_hal.c $(HAL)/hmac_sha256.c $(HAL)/uart.c $(HAL)/gpio.c $(HAL)/mailbox.c $(HAL)/spi.c \
           $(HAL)/wdt.c $(HAL)/mbox_proto.c $(HAL)/ascon_aead.c ../../secure_boot/secure_boot.c \
           ../../secure_boot/mbox_service.c
 
@@ -57,7 +57,7 @@ crosscheck: hal_host_test
 	  rm -f /tmp/hal_xc.bin; exit $$fail
 
 # Check the HAL and the drivers build for RV32I and pull in no libc/libgcc
-RV32_OBJ := /tmp/sha256_hal_rv32.o /tmp/uart_rv32.o /tmp/gpio_rv32.o /tmp/mailbox_rv32.o /tmp/wdt_rv32.o /tmp/hmac_sha256_rv32.o /tmp/ascon_aead_rv32.o /tmp/mbox_proto_rv32.o
+RV32_OBJ := /tmp/sha256_hal_rv32.o /tmp/uart_rv32.o /tmp/gpio_rv32.o /tmp/mailbox_rv32.o /tmp/spi_rv32.o /tmp/wdt_rv32.o /tmp/hmac_sha256_rv32.o /tmp/ascon_aead_rv32.o /tmp/mbox_proto_rv32.o
 rv32:
 	@for m in sha256_hal uart gpio mailbox wdt hmac_sha256 ascon_aead mbox_proto; do \
 	  riscv64-unknown-elf-gcc -march=rv32i -mabi=ilp32 -O2 -ffreestanding -nostdlib \

@@ -70,6 +70,10 @@ check "APB peripherals"             $LOG/ip.log        "RESULT: PASS"
 # SRAM macro wrappers of the ASIC build (P-21) against a reference array, with the home macro model
 (cd sim && "$QUESTA" -c -do run_ram.do < /dev/null)                                 > $LOG/ram.log 2>&1
 check "SRAM macro wrappers"         $LOG/ram.log       "RAM_Macro_tb RESULT: PASS"
+# SPI controller and flash front-end (N-44), needs the sim/app.hex of mkhex.py
+python3 dv/sw/mkhex.py sim > /dev/null
+(cd sim && "$QUESTA" -c -do run_spi.do < /dev/null)                                 > $LOG/spi.log 2>&1
+check "SPI and flash front-end"     $LOG/spi.log       "SPI_tb RESULT: PASS"
 # Firewall of the Secure core to the App RAM (N-42)
 (cd sim && "$QUESTA" -c -do run_firewall.do < /dev/null)                            > $LOG/firewall.log 2>&1
 check "Firewall block"              $LOG/firewall.log  "Firewall_tb RESULT: PASS"

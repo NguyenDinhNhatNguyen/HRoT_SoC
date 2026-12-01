@@ -123,9 +123,9 @@ module soc_tb;
         $display("app_core_reset_n=%b  app_ram[0]=%0d  zeroed RAM words=%0d", dut.app_core_reset_n, `APP_RAM[0], zeros);
         $display("SLVERR=%0d SLVERR_R=%0d DECERR_W=%0d DECERR_R=%0d", slverr, slverr_r, decerr_w, decerr_r);
         $display("UART received %0d chars: \"%0s\"  LED=%h", nchar, uart_str, led);
-        // Write SLVERR: App ROM, IMEM byte write, and (good image) the IMEM and Firewall writes after the release.
-        // Read SLVERR: four empty APB windows, and (good image) the IMEM and Firewall reads after the release
-        ok = (cyc < MAXC) && slverr == (tamper ? 2 : 4) && slverr_r == (tamper ? 4 : 6)
+        // Write SLVERR: App ROM, IMEM byte write, and (good image) the IMEM, Firewall and SPI writes after the release.
+        // Read SLVERR: four empty APB windows, and (good image) the IMEM, Firewall and SPI reads after the release
+        ok = (cyc < MAXC) && slverr == (tamper ? 2 : 5) && slverr_r == (tamper ? 4 : 7)
              && decerr_w == 1 && decerr_r == 6
              && nchar == 2 && uart_str[15:0] == "OK";
         if (tamper)
@@ -134,6 +134,7 @@ module soc_tb;
         else
             ok = ok && dut.app_core_reset_n === 1'b1 && `APP_RAM[0] === 42 && `APP_RAM[2] === 4
                     && `APP_RAM[128] === 32'h1122AA44
+                    && `APP_RAM[3] === 1       // the App read the flash through its own SPI window
                     && dut.syscsr.lock_q === 1'b0 && led == 8'h5A
                     && `IMEM[0] === dut.app_rom.rom[0] && `IMEM[1] === dut.app_rom.rom[1];
         $display("SoC_Top_tb RESULT: %s", ok ? "PASS" : "FAIL");

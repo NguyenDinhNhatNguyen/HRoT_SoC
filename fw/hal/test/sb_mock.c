@@ -11,6 +11,46 @@ void sb_mock_reset(void)
     g_sb.bus_err_word = -1;
     g_sb.imem_bus_err_word = -1;
     g_sb.baud_div = 26;
+    g_sb.spi_div = 5;
+}
+
+/* SPI window: the controller always finishes at once. The flash answers instruction 03h with the bytes of
+ * app_rom from the given address, counting up. A read word counts as one App ROM read (rom_reads) */
+static void spi_tx(int word, uint32_t val)
+{
+    uint32_t i, n = word ? 4u : 1u;
+    uint32_t rx = 0;
+
+    for (i = 0; i < n; i++) {
+        uint32_t tx = (val >> (8u * i)) & 0xFFu;
+        uint32_t b = 0u;
+
+        if (g_sb.spi_phase == 0u) {
+            g_sb.spi_cmd = tx;
+            g_sb.spi_phase = 1u;
+        } else if (g_sb.spi_phase < 4u) {
+            g_sb.spi_addr = (g_sb.spi_addr << 8) | tx;
+            g_sb.spi_phase++;
+            if (g_sb.spi_phase == 4u)
+                g_sb.spi_addr &= 0xFFFFFFu;
+        } else if (g_sb.spi_cmd == 0x03u) {
+            uint32_t a = g_sb.spi_addr % sizeof g_sb.app_rom;
+
+            if ((a & 3u) == 0u && (i == 0u)) {
+                g_sb.rom_reads += word ? 1u : 0u;
+                if ((int)(a / 4u) == g_sb.bus_err_word && !(g_sb.bus_err & BUS_ERR_VALID)) {
+                    g_sb.bus_err = BUS_ERR_VALID | (2u << 2);
+                    g_sb.bus_err_addr = SOC_SPI_BASE + SPI_RXDATA;
+                }
+            }
+            b = g_sb.app_rom[a];
+            g_sb.spi_addr++;
+            if (g_sb.swap_rom_after_copy && g_sb.spi_addr % sizeof g_sb.app_rom == 0u)
+                memset(g_sb.app_rom, 0x5A, sizeof g_sb.app_rom);     /* after the last byte was taken */
+        }
+        rx |= b << (8u * i);
+    }
+    g_sb.spi_rx = word ? rx : (rx & 0xFFu);
 }
 
 /* App ROM port B read by the CPU: one aligned 32-bit word, little-endian like the RISC-V core sees it.
@@ -39,6 +79,15 @@ uint32_t hal_host_mmio_read32(uintptr_t addr)
 {
     if (addr >= SOC_APP_ROM_BASE && addr < SOC_APP_ROM_BASE + sizeof g_sb.app_rom)
         return hal_host_memread32(addr);
+    if (addr >= SOC_SPI_BASE && addr < SOC_SPI_BASE + 0x1000u) {
+        switch (addr - SOC_SPI_BASE) {
+        case SPI_CTRL:   return g_sb.spi_cs;
+        case SPI_RXDATA: return g_sb.spi_rx;
+        case SPI_STATUS: return 0u;
+        case SPI_CLKDIV: return g_sb.spi_div;
+        default:         g_sb.bad_access++; return 0u;
+        }
+    }
     switch (addr) {
     case SOC_MAILBOX_BASE + MBOX_STATUS:
         return g_sb.mbox_in_full ? MBOX_ST_IN_FULL : 0u;
@@ -85,6 +134,20 @@ void hal_host_mmio_write32(uintptr_t addr, uint32_t val)
             return;
         }
         memcpy(&g_sb.imem[off], &val, 4);
+        return;
+    }
+    if (addr >= SOC_SPI_BASE && addr < SOC_SPI_BASE + 0x1000u) {
+        switch (addr - SOC_SPI_BASE) {
+        case SPI_CTRL:
+            g_sb.spi_cs = val & 1u;
+            if (!g_sb.spi_cs)
+                g_sb.spi_phase = 0u;
+            break;
+        case SPI_TXDATA: spi_tx(0, val); break;
+        case SPI_TXWORD: spi_tx(1, val); break;
+        case SPI_CLKDIV: g_sb.spi_div = val & 0xFFu; break;
+        default:         g_sb.bad_access++; break;
+        }
         return;
     }
     switch (addr) {

@@ -16,6 +16,7 @@
 #define SOC_SHA256_BASE      0x50000000u
 #define SOC_APP_ROM_BASE     0x60000000u
 #define SOC_IMEM_BASE        0x20000000u        /* App Core instruction memory, 4 KB, writable while it is held */
+#define SOC_SPI_BASE         0x20020000u        /* SPI controller through the Firewall, only while the App Core is held */
 #define SOC_APP_RAM_BASE     0x20010000u        /* Firewall: the App RAM, 4 KB, only while the App Core is held */
 #define SOC_MEM_SIZE         0x1000u          /* App ROM and IMEM are 4 KB each, Boot ROM and RAM 8 KB since 01/12 (N-51) */
 /* Loads from 0x0000_xxxx read the Boot ROM (read-only), so .rodata (the HMAC key among it) can live in ROM (I-03) */
@@ -46,6 +47,16 @@
 #define GUARD_ZERO_DONE      (1u << 2)
 
 #define SYSCSR_BOOT_STATUS   0x28u            /* [7:0] to the board LEDs, 0 after a system reset */
+
+/* SPI controller (the Secure window SOC_SPI_BASE, and APP_SPI_BASE once the App Core runs) */
+#define SPI_CTRL             0x00u            /* bit0 CS: 1 = /CS low */
+#define SPI_TXDATA           0x04u            /* write: send one byte, receive one */
+#define SPI_TXWORD           0x08u            /* write: send four bytes (byte 0 in [7:0] first), receive four */
+#define SPI_RXDATA           0x0Cu            /* the bytes received by the last transfer, byte 0 in [7:0] */
+#define SPI_STATUS           0x10u            /* bit0 BUSY */
+#define SPI_CLKDIV           0x14u            /* half period of SCK in clk cycles minus 1, reset 5 */
+#define SPI_CTRL_CS          (1u << 0)
+#define SPI_ST_BUSY          (1u << 0)
 
 /* UART0 */
 #define UART_TXDATA          0x00u
@@ -104,6 +115,7 @@
 #define APP_UART1_BASE       (APP_APB_BASE + 0x0000u)
 #define APP_GPIO1_BASE       (APP_APB_BASE + 0x1000u)
 #define APP_TIMER1_BASE      (APP_APB_BASE + 0x2000u)
+#define APP_SPI_BASE         (APP_APB_BASE + 0x4000u)
 #define APP_MAILBOX_BASE     (APP_APB_BASE + 0x3000u)
 
 #endif /* SOC_MAP_H */

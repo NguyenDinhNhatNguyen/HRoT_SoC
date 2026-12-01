@@ -2,7 +2,7 @@
  * secure_boot.c -- Secure Boot of the Master Core (see secure_boot.h)
  *
  * 1. UART0 log on, WDT on (1 s), SHA-256 self-test (NIST vectors, CPU through the HAL)
- * 2. Clear SYSCSR.BUS_ERR, copy the whole 4 KB App ROM into Secure RAM (one word read each). The ROM is
+ * 2. Clear SYSCSR.BUS_ERR, read the whole 4 KB image from the flash (SPI, read 03h) into Secure RAM. The ROM is
  *    not read again, so what gets checked is what the App Core runs
  * 3. Header check (fw_image.h: magic, format, lengths), the tag must lie inside the 4 KB
  * 4. HMAC-SHA256 with the key of fw_key.h over header || code || data, compared with the tag of the
@@ -25,6 +25,7 @@
 #include "fw_image.h"
 #include "fw_key.h"
 #include "mailbox.h"
+#include "spi.h"
 #include "mbox_proto.h"
 #include "mbox_service.h"
 #include "uart.h"
@@ -105,6 +106,7 @@ sb_result_t secure_boot_run(void)
     const uint8_t *bytes = (const uint8_t *)sb_image;
     uint8_t tag[HMAC_SHA256_TAG_SIZE];
     sha256_status_t st;
+    spi_status_t st_spi;
     uint32_t tag_off;
     uint32_t code_words;
     uint32_t i;
@@ -117,10 +119,11 @@ sb_result_t secure_boot_run(void)
         return fail(SB_SELFTEST_FAIL, "SHA-256 self-test failed");
 
     HAL_WR32(SOC_SYSCSR_BASE, SYSCSR_BUS_ERR, BUS_ERR_VALID);       /* start from a clean BUS_ERR */
-    for (i = 0u; i < SB_APP_ROM_SIZE / 4u; i++)
-        sb_image[i] = HAL_RD32(SOC_APP_ROM_BASE, 4u * i);
+    st_spi = spi_flash_read(SOC_SPI_BASE, 0u, sb_image, SB_APP_ROM_SIZE / 4u);
     if (bus_error_seen())
         return fail(SB_BUS_ERROR, "Bus error while reading the App ROM");
+    if (st_spi != SPI_OK)
+        return fail(SB_HW_ERROR, "SPI flash did not answer");
 
     if (!fw_image_hdr_ok(hdr) || fw_image_tag_off(hdr) > SB_APP_ROM_SIZE - FW_IMAGE_TAG_SIZE)
         return fail(SB_LOCKED, "Bad image header");

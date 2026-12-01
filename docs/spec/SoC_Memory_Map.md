@@ -16,6 +16,7 @@ Bus này chỉ có một master là lõi Master.
 | `0x6000_0000` 4 KB | ROM App, cổng B | chỉ đọc, ghi → `SLVERR`. Từ `0x6000_1000` trở lên → `DECERR` |
 | `0x2000_0000` 4 KB | IMEM | bộ nhớ lệnh của lõi App. Lõi Master ghi cả từ và đọc được khi lõi App còn reset. Đã nhả: `SLVERR`, đọc ra 0. Ghi byte hoặc nửa từ: `SLVERR`. Từ `0x2000_1000` trở lên → `DECERR` |
 | `0x2001_0000` 4 KB | Firewall tới RAM App | lõi Master đọc, ghi (cả theo byte) RAM App khi lõi App còn reset. Đã nhả hoặc Boot Guard đang xóa: `SLVERR`, đọc ra 0. Từ `0x2001_1000` trở lên → `DECERR` |
+| `0x2002_0000` 4 KB | SPI (flash) | thanh ghi của bộ điều khiển SPI, bảng ở mục SPI bên dưới. Cùng luật với Firewall: lõi Master dùng khi lõi App còn reset, sau đó `SLVERR` và đọc ra 0. Từ `0x2003_0000` trở lên → `DECERR` |
 | còn lại | default slave | `DECERR`, không treo bus |
 
 ## Bus ngoại vi APB (`0x4000_0000`)
@@ -56,6 +57,21 @@ Cửa sổ chưa có slave trả `SLVERR`. Offset chưa dùng trong một cửa 
 | `0x08` | STATUS | RO / W1C | bit0 TX_FULL, bit1 TX_IDLE, bit2 RX_VALID, bit3 RX_OVERRUN (W1C), bit4 FRAME_ERR (W1C) |
 | `0x0C` | BAUD_DIV | RW | `f_clk / (16 × baud) − 1`. Mặc định 26 = 115200 baud @ 50 MHz. Có hiệu lực ngay |
 | `0x10` | IRQ_EN | RW | bit0 ngắt khi RX_VALID, bit1 ngắt khi TX_IDLE |
+
+## SPI (Secure `0x2002_0000`, App `0x4000_4000`)
+
+Bộ điều khiển một flash, mode 0 (SCK nghỉ ở mức thấp, MOSI đổi ở cạnh xuống, MISO lấy mẫu ở cạnh lên), MSB trước, một chân chọn chip. Phần cứng dịch 1 hoặc 4 byte mỗi lần, firmware lo các byte lệnh (`fw/hal/spi.c`). Flash hiện là ROM App sau một mặt tiền nối tiếp (`rtl/mem/SPI_Flash_Model.v`, đặt trong `SoC_Top`, chưa có chân ra ngoài). Mô hình hiểu lệnh đọc `03h`, địa chỉ 24 bit, byte ra liên tục với địa chỉ tự tăng, như mục 8.2.6 của datasheet W25Q32FV Rev J. Lệnh khác thì MISO giữ 0.
+
+| Offset | Tên | Truy cập | Mô tả |
+| --- | --- | --- | --- |
+| `0x00` | CTRL | RW | bit0 `CS`: 1 = kéo /CS xuống thấp |
+| `0x04` | TXDATA | WO | [7:0] gửi một byte và nhận một byte. Bỏ qua khi `BUSY` |
+| `0x08` | TXWORD | WO | [31:0] gửi bốn byte (byte 0 ở [7:0] đi trước), nhận bốn byte. Bỏ qua khi `BUSY` |
+| `0x0C` | RXDATA | RO | byte (ở [7:0]) hoặc từ nhận được ở lần truyền cuối, byte 0 ở [7:0] |
+| `0x10` | STATUS | RO | bit0 `BUSY` |
+| `0x14` | CLKDIV | RW | [7:0] nửa chu kỳ SCK là `CLKDIV + 1` chu kỳ clk, reset 5 |
+
+Mặt tiền flash trên chip trả lời chậm 3 chu kỳ clk sau mỗi cạnh SCK và MISO còn qua hai tầng đồng bộ, nên nửa chu kỳ SCK phải từ 6 chu kỳ clk, tức `CLKDIV` từ 5. Flash thật chịu được nhanh hơn (tới 50 MHz với W25Q32FV).
 
 ## WDT (`0x4000_4000`)
 
@@ -100,7 +116,8 @@ Bus AXI4-Lite riêng, một master là lõi App (từ M2).
 | `0x4000_1000` | GPIO1 (mục GPIO1 bên dưới) |
 | `0x4000_2000` | TIMER1 (mục TIMER1 bên dưới) |
 | `0x4000_3000` | MAILBOX (phía App) |
-| `0x4000_4000` tới `0x4000_FFFF` | `SLVERR` |
+| `0x4000_4000` | SPI (mục SPI bên dưới, lõi App dùng khi đã chạy) |
+| `0x4000_5000` tới `0x4000_FFFF` | `SLVERR` |
 | địa chỉ khác | `DECERR` |
 
 Lõi App không có đường nào sang bus Secure. Load hoặc store nhận `SLVERR`, `DECERR` thì lõi App trap (`mcause` 5 hoặc 7). Không còn alias RAM. Mỗi truy cập tốn vài chu kỳ, lõi chờ bằng `bus_stall`. Cả bus được giữ reset cùng lõi App. Boot Guard xóa RAM App khi `LOCK`.
@@ -150,7 +167,7 @@ Các bảng ở trên mô tả RTL hiện tại. Mục này là đặc tả cho 
 | Normal | AXI4-Lite | Lõi Main, RAM Normal, ROM (SPI), UART1, GPIO1, TIMER1 |
 | Ranh giới | | Firewall, Mailbox |
 
-Firewall (`rtl/bus/Firewall.v`, từ M3) chọn chủ ở cổng thanh ghi của khối đích, không phải trên bus Normal, nên không có giao dịch nào bị cắt ngang. Hiện cho lõi Secure đọc, ghi RAM App khi lõi App còn bị giữ reset, IMEM tự chặn theo cùng luật. Thanh ghi SPI và đọc ROM (SPI): chưa làm (M4), địa chỉ dự kiến `0x2002_0000`. Lõi Main không có đường vào bus Secure.
+Firewall (`rtl/bus/Firewall.v`, từ M3) chọn chủ ở cổng thanh ghi của khối đích, không phải trên bus Normal, nên không có giao dịch nào bị cắt ngang. Hiện cho lõi Secure đọc, ghi RAM App khi lõi App còn bị giữ reset, IMEM tự chặn theo cùng luật. Thanh ghi SPI đi qua một Firewall thứ hai ở `0x2002_0000`, cùng luật. Lõi Main không có đường vào bus Secure.
 
 ### IMEM (`rtl/mem/IMEM.v`, đã nối vào `SoC_Top` từ M1)
 
@@ -179,7 +196,7 @@ Bốn nguồn ngắt của phía Normal nối OR như hiện tại, không thêm
 
 Lõi Secure đọc gói firmware từ ROM (SPI) vào Secure RAM, kiểm HMAC-SHA256 với KEY và kiểm số phiên bản, chép lệnh vào IMEM và dữ liệu vào RAM Normal, rồi nhả lõi Main. Kiểm sai thì giữ lõi Main trong reset. Định dạng gói ở `fw/hal/fw_image.h`.
 
-Hiện tại (01/12): ROM App 4 KB đóng vai flash và chứa gói firmware đã ký (header, lệnh, tag). Firmware chép cả 4 KB vào Secure RAM, kiểm header, tính HMAC-SHA256 trên bản chép và so với tag, kiểm phiên bản với `FW_IMAGE_MIN_VERSION`, chép đoạn lệnh vào IMEM (phần còn lại của IMEM ghi 0) rồi nhả lõi App. Gói có đoạn dữ liệu thì bị từ chối tới khi có Firewall (N-42). SPI chưa làm.
+Hiện tại (01/12): ROM App 4 KB đóng vai flash và chứa gói firmware đã ký (header, lệnh, tag). Firmware chép cả 4 KB vào Secure RAM, kiểm header, tính HMAC-SHA256 trên bản chép và so với tag, kiểm phiên bản với `FW_IMAGE_MIN_VERSION`, chép đoạn lệnh vào IMEM (phần còn lại của IMEM ghi 0) rồi nhả lõi App. Gói có đoạn dữ liệu thì bị từ chối tới khi có Firewall (N-42). Từ M4, lõi Master đọc 4 KB gói qua SPI (`spi_flash_read`) thay cho đọc cửa sổ ROM App.
 
 ### Mã hóa dữ liệu qua mailbox
 
