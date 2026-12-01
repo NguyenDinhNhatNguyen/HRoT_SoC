@@ -36,7 +36,8 @@ typedef enum {
 sb_result_t secure_boot_run(void);
 
 /* After SB_RELEASED: if the App Core has sent a Mailbox word, log it on UART0 as
- * "App says <8 hex digits>" (P-16). Does not wait, call it in the idle loop (main.c), which
+ * "App says <8 hex digits>" (P-16), or, for the header of an Ascon request (mbox_proto.h), serve the whole
+ * frame with mbox_service_frame() (I-10, P-36). Does not wait, call it in the idle loop (main.c), which
  * also kicks the WDT */
 void secure_boot_relay_app(void);
 

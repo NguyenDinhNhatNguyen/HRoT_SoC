@@ -12,6 +12,7 @@ fw/hal/test/drv_host_test
 fw/hal/test/sb_host_test
 fw/hal/test/hmac_host_test
 fw/hal/test/ascon_host_test
+fw/hal/test/mbox_host_test
 *.jou
 __pycache__/
 *.log

@@ -11,6 +11,7 @@
 #include "secure_boot.h"
 #include "wdt.h"
 #include "uart.h"
+#include "mbox_service.h"
 #include "hal_io.h"
 #include "soc_map.h"
 
@@ -35,6 +36,7 @@ static void idle_setup(void)
     __asm__ volatile (".option push\n.option arch, +zicsr\ncsrs mie, %0\n.option pop" : : "r"(1u << 11));
 #endif
     uart_set_wait_hook(uart_sleep);
+    mbox_service_set_wait(idle_wait);   /* sleep between the words of an Ascon request too */
 }
 
 static void idle_wait(void)

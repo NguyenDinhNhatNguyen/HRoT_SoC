@@ -2,7 +2,8 @@
 // SoC_App_tb: the real firmware of both cores on the whole SoC, straight from the build (P-16).
 //  - Boot ROM = fw/build/firmware_imem.hex, RAM = firmware_dmem.hex, App ROM = fw/build/app_firmware.hex:
 //    the App signed by the build (header, code, HMAC tag, P-25), nothing is patched in here
-//  - default run : Secure Boot releases the App, the App says "App running" on UART1, sends APP_MSG_HELLO
+//  - default run : Secure Boot releases the App, the App says "App running" on UART1, runs its Ascon check
+//    through the Mailbox (ENCRYPT, DECRYPT, a forged ciphertext refused, I-10, P-36) and says "Ascon ok", sends APP_MSG_HELLO
 //    and then one APP_MSG_STEP per LED step through the Mailbox, the Master logs them on UART0, GPIO1 runs
 //  - +TAMPER     : one bit of the first code word flipped after the load, the tag no longer matches, the Master
 //    locks the App out and the App never runs
@@ -122,12 +123,18 @@ module SoC_App_tb;
     reg [8*16-1:0] win1 = 0;
     integer        n_uart1 = 0;
     reg            seen_running = 0;
+    reg            seen_ascon_ok = 0;
+    reg            seen_ascon_err = 0;
     always @(posedge clk) begin
         if (dut.uart1.PSEL && dut.uart1.PENABLE && dut.uart1.PWRITE && dut.uart1.PADDR == 12'h000) begin
             win1 = {win1[8*15-1:0], dut.uart1.PWDATA[7:0]};
             n_uart1 = n_uart1 + 1;
             if (win1[8*11-1:0] == "App running")
                 seen_running = 1;
+            if (win1[8*8-1:0] == "Ascon ok")
+                seen_ascon_ok = 1;
+            if (win1[8*9-1:0] == "Ascon err")
+                seen_ascon_err = 1;
         end
     end
 
@@ -187,8 +194,8 @@ module SoC_App_tb;
 
         $display("%s run after %0d cycles: Master LED=%h, App LED=%h (%0d steps, %0d bad), app_core_reset_n=%b lock=%b",
                  tamper ? "Tampered" : "Good", cyc, led0, led1, led1_steps, led1_bad, dut.app_core_reset_n, dut.syscsr.lock_q);
-        $display("UART1 %0d chars, \"App running\" %0s. Master relayed %0d Mailbox words:", n_uart1,
-                 seen_running ? "seen" : "missing", n_says);
+        $display("UART1 %0d chars, \"App running\" %0s, Ascon check %0s. Master relayed %0d Mailbox words:", n_uart1,
+                 seen_running ? "seen" : "missing", seen_ascon_ok ? "ok" : seen_ascon_err ? "ERR" : "missing", n_says);
         for (i = 0; i < n_says; i = i + 1)
             $display("  App says %h", says[i]);
         $display("Master mcause=%h App mcause=%h bus errors=%0d", dut.master_core.u_CSR_Unit.mcause,
@@ -206,7 +213,7 @@ module SoC_App_tb;
             for (i = 1; i < n_says; i = i + 1)
                 says_ok = says_ok && says[i] === (MSG_STEP | i);
             ok = ok && led0 == 8'h01 && seen_released && !seen_locked && dut.app_core_reset_n === 1'b1
-                    && seen_running && says_ok && led1_steps >= STEPS && led1_bad == 0
+                    && seen_running && seen_ascon_ok && !seen_ascon_err && says_ok && led1_steps >= STEPS && led1_bad == 0
                     && dut.app_core.u_CSR_Unit.mcause === 32'b0
                     && wdt_woke && gated * 2 >= after_rel;
         end

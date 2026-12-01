@@ -180,36 +180,46 @@ static int params_ok(const void *out, const void *in, uint32_t len, const uint8_
     return 1;
 }
 
+/* Data phase shared by both directions: out = rate ^ in, then the rate takes the ciphertext byte, which is
+ * out when encrypting and in when decrypting. in is read before out is written, so they may be the same
+ * buffer. Then the padding and the final permutation, the tag goes to tag */
+static void ascon_crypt(ascon_state_t *s, int decrypt, uint8_t *out, const uint8_t *in, uint32_t len,
+                        const uint8_t *key, uint8_t *tag)
+{
+    uint32_t i;
+    uint8_t b;
+    uint8_t o;
+
+    for (;;) {
+        for (i = 0u; i < len && i < 16u; i++) {
+            b = in[i];
+            o = (uint8_t)(get_byte(s, i) ^ b);
+            out[i] = o;
+            set_byte(s, i, decrypt ? b : o);
+        }
+        if (len < 16u)
+            break;
+        P8(s);
+        in += 16;
+        out += 16;
+        len -= 16u;
+    }
+    xor_byte(s, len, 0x01u);
+    ascon_final(s, key, tag);
+    ascon_wipe(s);
+}
+
 ascon_status_t ascon_aead128_encrypt(uint8_t *c, uint8_t tag[ASCON_TAG_SIZE],
                                      const uint8_t *m, uint32_t len,
                                      const uint8_t *ad, uint32_t adlen,
                                      const uint8_t nonce[ASCON_NONCE_SIZE], const uint8_t key[ASCON_KEY_SIZE])
 {
     ascon_state_t s;
-    uint32_t i;
 
     if (!params_ok(c, m, len, ad, adlen, tag, nonce, key))
         return ASCON_ERR_PARAM;
     ascon_init(&s, nonce, key, ad, adlen);
-
-    while (len >= 16u) {
-        for (i = 0u; i < 16u; i++) {
-            xor_byte(&s, i, m[i]);
-            c[i] = get_byte(&s, i);
-        }
-        P8(&s);
-        m += 16;
-        c += 16;
-        len -= 16u;
-    }
-    for (i = 0u; i < len; i++) {
-        xor_byte(&s, i, m[i]);
-        c[i] = get_byte(&s, i);
-    }
-    xor_byte(&s, len, 0x01u);
-
-    ascon_final(&s, key, tag);
-    ascon_wipe(&s);
+    ascon_crypt(&s, 0, c, m, len, key, tag);
     return ASCON_OK;
 }
 
@@ -221,43 +231,19 @@ ascon_status_t ascon_aead128_decrypt(uint8_t *m, const uint8_t *c, uint32_t len,
     ascon_state_t s;
     uint8_t t[ASCON_TAG_SIZE];
     uint8_t diff = 0u;
-    uint8_t *m0 = m;
-    uint32_t len0 = len;
-    uint8_t cb;
     uint32_t i;
 
     if (!params_ok(m, c, len, ad, adlen, tag, nonce, key))
         return ASCON_ERR_PARAM;
     ascon_init(&s, nonce, key, ad, adlen);
-
-    /* Each ciphertext byte is read before the plaintext byte is written, so m may equal c */
-    while (len >= 16u) {
-        for (i = 0u; i < 16u; i++) {
-            cb = c[i];
-            m[i] = (uint8_t)(get_byte(&s, i) ^ cb);
-            set_byte(&s, i, cb);
-        }
-        P8(&s);
-        m += 16;
-        c += 16;
-        len -= 16u;
-    }
-    for (i = 0u; i < len; i++) {
-        cb = c[i];
-        m[i] = (uint8_t)(get_byte(&s, i) ^ cb);
-        set_byte(&s, i, cb);
-    }
-    xor_byte(&s, len, 0x01u);
-
-    ascon_final(&s, key, t);
-    ascon_wipe(&s);
+    ascon_crypt(&s, 1, m, c, len, key, t);
     for (i = 0u; i < ASCON_TAG_SIZE; i++)
         diff |= (uint8_t)(t[i] ^ tag[i]);           /* constant time */
     for (i = 0u; i < ASCON_TAG_SIZE; i++)
         ((volatile uint8_t *)t)[i] = 0u;
     if (diff != 0u) {
-        for (i = 0u; i < len0; i++)
-            ((volatile uint8_t *)m0)[i] = 0u;
+        for (i = 0u; i < len; i++)
+            ((volatile uint8_t *)m)[i] = 0u;
         return ASCON_ERR_TAG;
     }
     return ASCON_OK;

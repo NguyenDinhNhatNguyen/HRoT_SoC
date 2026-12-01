@@ -17,7 +17,7 @@
  * caught by the WDT, and LOCK survives its reset.
  * A trap goes to secure_boot_trap() (P-24): logged, then the same LOCK as any failure.
  * After the boot, main() kicks the WDT for ever and, after a release, secure_boot_relay_app() logs
- * the App's Mailbox words on UART0 (P-16).
+ * the App's Mailbox words on UART0 (P-16) and serves its Ascon requests (mbox_service.c, I-10, P-36).
  */
 #include "secure_boot.h"
 #include "sha256_hal.h"
@@ -25,6 +25,8 @@
 #include "fw_image.h"
 #include "fw_key.h"
 #include "mailbox.h"
+#include "mbox_proto.h"
+#include "mbox_service.h"
 #include "uart.h"
 #include "wdt.h"
 #include "hal_io.h"
@@ -164,6 +166,10 @@ void secure_boot_relay_app(void)
 
     if (mbox_recv(SOC_MAILBOX_BASE, &w) != MBOX_OK)
         return;
+    if (mbp_is_request(w)) {
+        mbox_service_frame(w);          /* Ascon request (I-10, P-36), answered on the Mailbox, not logged */
+        return;
+    }
     log_str("App says ");
     log_hex(w);
     log_str("\n");

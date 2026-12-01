@@ -1,6 +1,6 @@
 # Giao thức mailbox cho Ascon-AEAD128 (P-36)
 
-> Người giữ: Phát. Chốt 01/12/2026 (giao diện I-10). Thanh ghi Mailbox xem `SoC_Memory_Map.md`, thuật toán xem `fw/hal/ascon_aead.h`. Code firmware của giao thức làm sau N-47 (Mailbox mở rộng).
+> Người giữ: Phát. Chốt 01/12/2026 (giao diện I-10). Thanh ghi Mailbox xem `SoC_Memory_Map.md`, thuật toán xem `fw/hal/ascon_aead.h`. Code (01/12): khung và hàm gọi phía App `fw/hal/mbox_proto.h` (`mbp_call`), dịch vụ phía Secure `fw/secure_boot/mbox_service.c`, khóa và tiền tố nonce `fw/secure_boot/mbox_key.h`. Test: `fw/hal/test/mbox_host_test.c`, App demo chạy ENCRYPT, DECRYPT và một bản mã bị sửa trong `SoC_App_tb`.
 
 Lõi App nhờ lõi Secure mã hóa hoặc giải mã dữ liệu. Khóa Ascon chỉ nằm bên Secure. Lõi App chỉ thấy bản mã, nonce và tag.
 
@@ -33,7 +33,7 @@ Byte cao `0xC_` và `0xD_` để tách khỏi các từ của bản demo (`APP1`
 ## 3. Mật mã
 
 - Thuật toán: Ascon-AEAD128 theo NIST SP 800-232, khóa, nonce và tag 128 bit (`fw/hal/ascon_aead.c`, P-36).
-- Khóa: 16 byte riêng cho mailbox, tách khỏi khóa HMAC của gói firmware. Đặt trong `fw/secure_boot/fw_key.h` dưới dạng khóa thử, vì repo công khai.
+- Khóa: 16 byte riêng cho mailbox, tách khỏi khóa HMAC của gói firmware (`fw_key.h`). Đặt trong `fw/secure_boot/mbox_key.h` dưới dạng khóa thử, vì repo công khai, cùng 8 byte tiền tố nonce.
 - Nonce: lõi Secure tạo, lõi App không chọn được. 8 byte cố định của phiên || 8 byte bộ đếm, bộ đếm tăng sau mỗi lần ENCRYPT. Trong một lần chạy, nonce không bao giờ lặp. Bộ đếm về 0 sau mỗi lần cấp nguồn vì không có bộ nhớ giữ được khi mất điện, nên nonce có thể lặp giữa các lần khởi động. Đây là giới hạn L16 của `Security_Model.md`, chỉ chấp nhận cho bản demo.
 - AD: chuỗi cố định 8 byte `"HRoT-MB1"` để phân tách miền. Không đưa CMD hay SEQ vào AD, để một khối đã mã hóa vẫn giải mã lại được sau này.
 
@@ -42,6 +42,7 @@ Byte cao `0xC_` và `0xD_` để tách khỏi các từ của bản demo (`APP1`
 - Từng từ đi qua cặp OUT và IN của Mailbox, đợi cờ `OUT_FULL` như hiện nay (`fw/hal/mailbox.h`). Lõi Secure nhận bằng ngắt Mailbox (PLIC-lite nguồn 3), nên vẫn ngủ giữa các từ (P-38).
 - Một yêu cầu xong mới gửi yêu cầu tiếp: lõi Secure chỉ xử lý một khung một lúc.
 - Nếu N-47 đổi Mailbox thành FIFO hoặc vùng đệm, khung giữ nguyên, chỉ truyền nhanh hơn.
+- Header có LEN lớn hơn 288 byte thì lõi Secure trả STATUS 2 ngay, không đọc thêm từ nào. Nếu App vẫn gửi dữ liệu theo sau, lõi Secure coi từng từ đó như từ thường: ghi log, hoặc coi là header mới nếu byte cao của nó là `0xC_`. `mbp_call` phía App chặn trước: LEN lớn hơn 288 thì trả STATUS 2 mà không gửi gì.
 
 ## 5. Ví dụ
 

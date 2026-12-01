@@ -1,0 +1,35 @@
+/*
+ * mbox_service.h -- Ascon mailbox service of the Secure core (I-10, P-36)
+ *
+ * secure_boot_relay_app() hands every request header from the App (mbp_is_request) to mbox_service_frame(),
+ * which reads the rest of the frame, runs ENCRYPT or DECRYPT with the mailbox key (mbox_key.h) and sends the
+ * response frame back. Specification: docs/spec/Mailbox_Ascon_Protocol.md.
+ * One frame at a time, the buffer is cleared after each one. A frame whose words stop coming is dropped
+ * after MBOX_POLL_LIMIT checks with STATUS 4, so the caller always gets back to kick the WDT.
+ */
+#ifndef MBOX_SERVICE_H
+#define MBOX_SERVICE_H
+
+#include <stdint.h>
+#include "mbox_proto.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* AD of every mailbox ciphertext: domain separation, not the header, so a blob decrypts again later */
+#define MBOX_AD_SIZE  8u
+
+/* Wait between two words of a frame: NULL polls (host test), main.c passes its WFI sleep (P-38) */
+void mbox_service_set_wait(mbp_wait_fn wait);
+
+/* Serve one frame whose header word was already read from the Secure side of the Mailbox */
+void mbox_service_frame(uint32_t header);
+
+/* Encryptions done since the reset (the nonce counter), for tests */
+uint32_t mbox_service_count(void);
+
+#ifdef __cplusplus
+}
+#endif
+#endif /* MBOX_SERVICE_H */

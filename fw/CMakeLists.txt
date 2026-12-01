@@ -35,8 +35,8 @@ add_library(hal_sha256 STATIC hal/sha256_hal.c hal/hmac_sha256.c hal/ascon_aead.
 target_include_directories(hal_sha256 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/hal)
 
 # UART driver (P-11): both worlds (UART0, UART1). GPIO driver (P-11): App world only since N-45 (GPIO1).
-# WDT driver: Secure world only. Mailbox driver (P-16): both worlds.
-add_library(hal_drivers STATIC hal/uart.c hal/gpio.c hal/mailbox.c hal/wdt.c)
+# WDT driver: Secure world only. Mailbox driver (P-16) and the Ascon mailbox frames (mbox_proto.c, I-10): both worlds.
+add_library(hal_drivers STATIC hal/uart.c hal/gpio.c hal/mailbox.c hal/mbox_proto.c hal/wdt.c)
 target_include_directories(hal_drivers PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/hal)
 
 # Firmware Secure Boot (Master Core)
@@ -44,6 +44,7 @@ add_executable(secure_boot.elf
     startup/crt0.S
     secure_boot/main.c
     secure_boot/secure_boot.c
+    secure_boot/mbox_service.c
 )
 target_include_directories(secure_boot.elf PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/secure_boot)
 # Anti-rollback floor built into the Secure ROM (fw/hal/fw_image.h): an App image whose header version is
