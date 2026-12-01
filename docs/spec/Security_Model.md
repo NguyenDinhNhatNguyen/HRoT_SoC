@@ -52,7 +52,7 @@ Hai thế giới: **Secure** (lõi Master, bus AXI, ngoại vi APB, SHA-256) là
 | L7 | Lõi chỉ có chế độ máy (M), không có PMP hay phân quyền | Bảo vệ dựa vào tách bus chứ không phải đặc quyền trong lõi |
 | L8 | Không có cổng debug (JTAG) | Không có lỗ hổng debug, nhưng cũng không có đường debug an toàn |
 | L9 | Không có bộ phát hiện glitch hay so sánh dư thừa | Không chống glitch phần mềm hay vật lý ở bước nhả |
-| L11 | Zeroization chỉ xóa RAM App | Mailbox và thanh ghi lõi không được xóa |
+| L11 | Zeroization chỉ xóa RAM App | Mailbox (cả hai vùng đệm burst) và thanh ghi lõi không được xóa. Vùng đệm giữ dữ liệu cho tới khi bị ghi đè hoặc reset hệ thống |
 | L12 | Bộ nhớ dùng cạnh xuống của xung nhịp (suy ra M4K/BRAM) | Phù hợp FPGA, không phù hợp ASIC (R8) |
 
 ## Kiến trúc hai vùng theo slide Proposal: yêu cầu mới (đang thiết kế)

@@ -198,6 +198,38 @@ static void t_mailbox(void)
     CHECK(g_bad_access == 0, "%u accesses outside the blocks", g_bad_access);
 }
 
+/* D10: Mailbox bursts (N-47, N-55) */
+static void t_mailbox_burst(void)
+{
+    uint32_t tx[32], rx[40], n = 0, w = 0, i;
+    printf("[D10] mailbox burst\n");
+    drv_mock_reset();
+    for (i = 0; i < 32; i++)
+        tx[i] = 0xB0000000u + i * 0x11u;
+    CHECK(mbox_burst_recv(MOCK_MBOX_A, rx, 40, &n) == MBOX_EMPTY, "no burst waiting");
+    CHECK(mbox_burst_send(MOCK_MBOX_B, tx, 0) == MBOX_ERR_ARG, "0 words refused");
+    CHECK(mbox_burst_send(MOCK_MBOX_B, tx, 33) == MBOX_ERR_ARG, "33 words refused");
+    CHECK(mbox_burst_send(MOCK_MBOX_B, tx, 32) == MBOX_OK, "App sends 32 words");
+    CHECK(mbox_burst_recv(MOCK_MBOX_A, rx, 8, &n) == MBOX_ERR_ARG && n == 32u, "32 words do not fit in 8");
+    CHECK(mbox_burst_recv(MOCK_MBOX_A, rx, 40, &n) == MBOX_OK && n == 32u, "Secure takes the burst, n = %u", n);
+    for (i = 0; i < 32; i++)
+        if (rx[i] != tx[i]) { CHECK(0, "word %u: %08x", i, rx[i]); break; }
+    CHECK(mbox_burst_recv(MOCK_MBOX_A, rx, 40, &n) == MBOX_EMPTY, "released by the read");
+    /* the next burst waits for the release, and never touches the buffer meanwhile */
+    CHECK(mbox_burst_send(MOCK_MBOX_A, tx, 3) == MBOX_OK, "Secure sends 3 words");
+    CHECK(mbox_burst_send(MOCK_MBOX_A, tx + 8, 2) == MBOX_ERR_TIMEOUT, "second burst times out");
+    CHECK(g_mbox.buf_write_when_bfull == 0u, "driver wrote the buffer while it was shut");
+    CHECK(mbox_burst_recv(MOCK_MBOX_B, rx, 40, &n) == MBOX_OK && n == 3u && rx[2] == tx[2], "App gets the first of them");
+    /* the single word path runs beside it */
+    CHECK(mbox_burst_send(MOCK_MBOX_B, tx, 1) == MBOX_OK && mbox_send(MOCK_MBOX_B, 9u) == MBOX_OK, "burst and word");
+    CHECK(mbox_recv(MOCK_MBOX_A, &w) == MBOX_OK && w == 9u, "the word is there");
+    CHECK(mbox_burst_recv(MOCK_MBOX_A, rx, 40, &n) == MBOX_OK && n == 1u, "and the burst");
+    mbox_burst_send(MOCK_MBOX_B, tx, 5);
+    mbox_burst_release(MOCK_MBOX_A);
+    CHECK(mbox_burst_recv(MOCK_MBOX_A, rx, 40, &n) == MBOX_EMPTY, "release without reading");
+    CHECK(g_bad_access == 0, "%u accesses outside the blocks", g_bad_access);
+}
+
 int main(void)
 {
     t_uart_init();
@@ -210,6 +242,7 @@ int main(void)
     t_gpio();
     t_second_instance();
     t_mailbox();
+    t_mailbox_burst();
     printf("\nSUMMARY DRV: PASS = %d | FAIL = %d\n", g_pass, g_fail);
     printf("DRV RESULT: %s\n", g_fail ? "FAIL" : "PASS");
     return g_fail != 0;

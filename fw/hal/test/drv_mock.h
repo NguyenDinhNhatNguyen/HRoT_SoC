@@ -46,6 +46,11 @@ typedef struct {
     int      never_read;                /* 1: the other side never takes a word (timeout test) */
     uint32_t sent[2];                   /* words accepted from each side */
     uint32_t write_when_full;
+    uint32_t buf[2][32];                /* burst buffers, one per sending side */
+    int      bfull[2];
+    uint32_t blen[2];
+    uint32_t buf_write_when_bfull;      /* buffer or BLEN writes while the burst was not released (ignored) */
+    uint32_t bursts[2];                 /* bursts accepted from each side */
 } mbox_mock_t;
 
 extern uart_mock_t g_uart[2];

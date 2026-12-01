@@ -10,7 +10,7 @@
 //     predicted only while gpio_i has stayed 0 since the reset, sequences that drive gpio_i check them
 //   - TIMER: mtime counts every clock, a write of one half replaces that half instead of counting,
 //     MTIMECMP resets to all ones, PSTRB is ignored
-//   - Mailbox: OUT is ignored while OUT_FULL, reading IN clears IN_FULL, IRQ_EN needs PSTRB[0].
+//   - Mailbox: OUT is ignored while OUT_FULL, reading IN clears IN_FULL, IRQ_EN (2 bits) needs PSTRB[0].
 //     A send and a read of the same slot on one edge: the send wins (it is later in the RTL always
 //     block), whatever order the two monitors deliver them in
 //   - RAM model: byte strobes, keeps its content over a reset
@@ -34,7 +34,7 @@ class apb_scoreboard extends uvm_component;
         bit [63:0]   mtimecmp;
         bit [31:0]   m2a_data, a2m_data;
         bit          m2a_full, a2m_full;
-        bit          s_irq_en, a_irq_en;
+        bit [1:0]    s_irq_en, a_irq_en;
     } state_t;
 
     state_t      cur, snap;
@@ -174,7 +174,7 @@ class apb_scoreboard extends uvm_component;
                     12'h000: exp = app ? snap.a2m_data : snap.m2a_data;
                     12'h004: exp = app ? snap.m2a_data : snap.a2m_data;
                     12'h008: exp = app ? {30'b0, snap.a2m_full, snap.m2a_full} : {30'b0, snap.m2a_full, snap.a2m_full};
-                    12'h00C: exp = {31'b0, app ? snap.a_irq_en : snap.s_irq_en};
+                    12'h00C: exp = {30'b0, app ? snap.a_irq_en : snap.s_irq_en};
                     default: exp = 32'h0;
                 endcase
                 if (!t.is_write && off == 12'h004) begin
@@ -197,9 +197,9 @@ class apb_scoreboard extends uvm_component;
                 end
                 if (t.is_write && off == 12'h00C && t.strb[0]) begin
                     if (app)
-                        cur.a_irq_en = t.data[0];
+                        cur.a_irq_en = t.data[1:0];
                     else
-                        cur.s_irq_en = t.data[0];
+                        cur.s_irq_en = t.data[1:0];
                 end
             end
             3: begin

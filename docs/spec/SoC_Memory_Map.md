@@ -96,14 +96,20 @@ Không có ưu tiên riêng, ngưỡng hay chốt claim: nguồn còn pending t�
 
 ## Mailbox (Secure `0x4000_6000`, App `0x4000_3000` trên bus App)
 
-Cầu dữ liệu giữa hai thế giới lúc đang chạy (IMEM chỉ nạp khi lõi App còn reset): mỗi chiều một từ 32-bit kèm cờ FULL. Hai phía có cùng bố cục thanh ghi.
+Cầu dữ liệu giữa hai thế giới lúc đang chạy (IMEM chỉ nạp khi lõi App còn reset): mỗi chiều một từ 32-bit kèm cờ FULL, và một vùng đệm burst 32 từ (128 byte, N-47). Hai phía có cùng bố cục thanh ghi. Đường một từ và đường burst độc lập nhau.
 
 | Offset | Tên | Truy cập | Mô tả |
 | --- | --- | --- | --- |
 | `0x00` | OUT | RW | Ghi để gửi một từ sang phía kia. Bị bỏ qua khi `OUT_FULL` = 1 |
 | `0x04` | IN | RO | Từ phía kia gửi sang. Đọc xong thì xóa `IN_FULL` |
-| `0x08` | STATUS | RO | bit0 `IN_FULL` (có từ đang chờ tôi), bit1 `OUT_FULL` (từ của tôi chưa được đọc) |
-| `0x0C` | IRQ_EN | RW | bit0: ngắt khi `IN_FULL` |
+| `0x08` | STATUS | RO | bit0 `IN_FULL` (có từ đang chờ tôi), bit1 `OUT_FULL` (từ của tôi chưa được đọc), bit2 `BIN_FULL` (có burst đang chờ tôi), bit3 `BOUT_FULL` (burst của tôi chưa được nhả) |
+| `0x0C` | IRQ_EN | RW | bit0: ngắt khi `IN_FULL`, bit1: ngắt khi `BIN_FULL` |
+| `0x10` | BLEN | RW | Ghi n (1 tới 32): gửi n từ đầu của vùng đệm TX của tôi thành một burst. Bị bỏ qua khi `BOUT_FULL` = 1 hoặc n ngoài 1 tới 32. Đọc: n của burst đang chờ tôi, không có thì 0 |
+| `0x14` | BACK | WO | Ghi bất kỳ: nhả burst tôi đã nhận (xóa `BIN_FULL`, bên gửi được gửi tiếp) |
+| `0x80` - `0xFF` | TXBUF | WO | Vùng đệm TX của tôi, 32 từ. Ghi bị bỏ qua khi `BOUT_FULL` = 1 (bên kia có thể đang đọc). Đọc ra 0. Tôn trọng byte strobe |
+| `0x100` - `0x17F` | RXBUF | RO | Vùng đệm TX của bên kia, tức burst đang chờ tôi. Ghi bị bỏ qua |
+
+Quy trình gửi burst: đợi `BOUT_FULL` = 0, ghi n từ vào `TXBUF`, ghi n vào `BLEN`. Bên nhận thấy `BIN_FULL` (hoặc ngắt), đọc `BLEN`, đọc n từ ở `RXBUF`, ghi `BACK`. Khung của giao thức Ascon (`Mailbox_Ascon_Protocol.md`) không đổi, burst chỉ chuyển nhiều từ một lần. Một khung dài nhất 73 từ nên đi trong tối đa 3 burst. Phía nhận chưa dùng burst thì mọi thứ chạy như cũ qua `OUT` và `IN`. Hai vùng đệm là 2.048 flip-flop có reset, đọc kết hợp (chưa đo diện tích).
 
 ## Thế giới App (chỉ lõi App thấy)
 

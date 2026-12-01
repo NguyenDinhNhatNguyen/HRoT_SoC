@@ -156,10 +156,15 @@ static uint32_t mbox_read(int side, uint32_t off)
         g_mbox.full[other] = 0;
         return w;
     case MBOX_STATUS:
-        return (g_mbox.full[other] ? MBOX_ST_IN_FULL : 0u) | (g_mbox.full[side] ? MBOX_ST_OUT_FULL : 0u);
+        return (g_mbox.full[other] ? MBOX_ST_IN_FULL : 0u) | (g_mbox.full[side] ? MBOX_ST_OUT_FULL : 0u) |
+               (g_mbox.bfull[other] ? MBOX_ST_BIN_FULL : 0u) | (g_mbox.bfull[side] ? MBOX_ST_BOUT_FULL : 0u);
     case MBOX_IRQ_EN:
         return g_mbox.irq_en[side];
+    case MBOX_BLEN:
+        return g_mbox.bfull[other] ? g_mbox.blen[other] : 0u;
     default:
+        if (off >= MBOX_RXBUF && off < MBOX_RXBUF + 4u * MBOX_BURST_WORDS)
+            return g_mbox.buf[other][(off - MBOX_RXBUF) / 4u];
         return 0;
     }
 }
@@ -175,7 +180,22 @@ static void mbox_write(int side, uint32_t off, uint32_t val)
         g_mbox.full[side] = 1;
         g_mbox.sent[side]++;
     } else if (off == MBOX_IRQ_EN) {
-        g_mbox.irq_en[side] = val & 1u;
+        g_mbox.irq_en[side] = val & 3u;
+    } else if (off == MBOX_BLEN) {
+        if (g_mbox.bfull[side]) {
+            g_mbox.buf_write_when_bfull++;
+        } else if (val >= 1u && val <= MBOX_BURST_WORDS) {
+            g_mbox.blen[side] = val;
+            g_mbox.bfull[side] = 1;
+            g_mbox.bursts[side]++;
+        }
+    } else if (off == MBOX_BACK) {
+        g_mbox.bfull[1 - side] = 0;
+    } else if (off >= MBOX_TXBUF && off < MBOX_TXBUF + 4u * MBOX_BURST_WORDS) {
+        if (g_mbox.bfull[side])
+            g_mbox.buf_write_when_bfull++;                  /* the hardware ignores it */
+        else
+            g_mbox.buf[side][(off - MBOX_TXBUF) / 4u] = val;
     }
 }
 

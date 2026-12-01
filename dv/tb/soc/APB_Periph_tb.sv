@@ -18,6 +18,7 @@ module APB_Periph_tb;
     reg  [11:0] a_PADDR = 0;              // the Mailbox's second APB port (the App side)
     reg         a_PSEL = 0, a_PENABLE = 0, a_PWRITE = 0;
     reg  [31:0] a_PWDATA = 0;
+    reg  [3:0]  a_PSTRB = 4'hF;
     wire [7:0]  gpio_o;
     reg  [7:0]  gpio_i = 0;
     reg         rx_force = 0, rx_val = 1;
@@ -68,19 +69,23 @@ module APB_Periph_tb;
         .clk(clk), .reset(sys_rst), .irq_s(mbox_irq_s), .irq_a(mbox_irq_a),
         .s_PADDR(PADDR), .s_PSEL(sel == 7), .s_PENABLE(PENABLE), .s_PWRITE(PWRITE), .s_PWDATA(PWDATA), .s_PSTRB(PSTRB),
         .s_PRDATA(rd_mbox), .s_PREADY(), .s_PSLVERR(),
-        .a_PADDR(a_PADDR), .a_PSEL(a_PSEL), .a_PENABLE(a_PENABLE), .a_PWRITE(a_PWRITE), .a_PWDATA(a_PWDATA), .a_PSTRB(4'hF),
+        .a_PADDR(a_PADDR), .a_PSEL(a_PSEL), .a_PENABLE(a_PENABLE), .a_PWRITE(a_PWRITE), .a_PWDATA(a_PWDATA), .a_PSTRB(a_PSTRB),
         .a_PRDATA(rd_mbox_a), .a_PREADY(), .a_PSLVERR());
 
     integer fail = 0, pass = 0;
     reg [31:0] r;
 
     task apb_wr(input [2:0] s, input [11:0] a, input [31:0] d);
+        apb_wrs(s, a, d, 4'hF);
+    endtask
+
+    task apb_wrs(input [2:0] s, input [11:0] a, input [31:0] d, input [3:0] strb);
         begin
             @(posedge clk);
             sel     <= s;
             PADDR   <= a;
             PWDATA  <= d;
-            PSTRB   <= 4'hF;
+            PSTRB   <= strb;
             PWRITE  <= 1;
             PENABLE <= 0;
             @(posedge clk);
@@ -127,11 +132,16 @@ module APB_Periph_tb;
 
     // The same two accesses on the Mailbox's App-side port
     task apba_wr(input [11:0] a, input [31:0] d);
+        apba_wrs(a, d, 4'hF);
+    endtask
+
+    task apba_wrs(input [11:0] a, input [31:0] d, input [3:0] strb);
         begin
             @(posedge clk);
             a_PSEL    <= 1;
             a_PADDR   <= a;
             a_PWDATA  <= d;
+            a_PSTRB   <= strb;
             a_PWRITE  <= 1;
             a_PENABLE <= 0;
             @(posedge clk);
@@ -171,7 +181,7 @@ module APB_Periph_tb;
         end
     endtask
 
-    integer i;
+    integer i, bad;
     reg [31:0] r2;
 
     initial begin
@@ -426,6 +436,90 @@ module APB_Periph_tb;
         apba_wr(12'h00C, 32'h1);
         apb_wr(7, 12'h000, 32'h12345678);
         chk(mbox_irq_a, 1, "Mailbox App irq while a word waits");
+        apba_rd(12'h004, r);                       // pop it, switch the interrupts off again
+        apba_wr(12'h00C, 32'h0);
+        apb_wr(7, 12'h00C, 32'h0);
+
+        // ---------------- Mailbox buffers (N-47) ----------------
+        // Secure to App: 32 words at 0x80 + 4i, then BLEN (0x10) rings the bell. The App reads them at 0x100 + 4i
+        apb_rd(7, 12'h080, r);
+        chk(r, 32'h0, "Mailbox TX buffer reads 0");
+        for (i = 0; i < 32; i = i + 1)
+            apb_wr(7, 12'h080 + 4 * i, 32'hA5000000 + i * 32'h101);
+        apb_wr(7, 12'h010, 32'd0);
+        apb_wr(7, 12'h010, 32'd33);
+        apb_rd(7, 12'h008, r);
+        chk(r, 32'h0, "Mailbox burst of 0 or 33 words is refused");
+        apb_wrs(7, 12'h08C, 32'h00000000, 4'b1001);   // byte strobes on the Secure side: clear bytes 0 and 3
+        apb_rd(7, 12'h08C, r);
+        chk(r, 32'h0, "Mailbox Secure TX buffer reads 0 too");
+        apb_wr(7, 12'h010, 32'd32);
+        apb_rd(7, 12'h008, r);
+        chk(r, 32'h8, "Mailbox Secure sees BOUT_FULL");
+        apba_rd(12'h008, r);
+        chk(r, 32'h4, "Mailbox App sees BIN_FULL");
+        apba_rd(12'h010, r);
+        chk(r, 32'd32, "Mailbox App reads the burst length");
+        apb_rd(7, 12'h010, r);
+        chk(r, 32'd0, "Mailbox Secure has no burst waiting");
+        bad = 0;
+        for (i = 0; i < 32; i = i + 1) begin
+            apba_rd(12'h100 + 4 * i, r);
+            if (r !== ((i == 3) ? 32'h00000300 : 32'hA5000000 + i * 32'h101)) bad = bad + 1;
+        end
+        chk(bad, 0, "Mailbox App reads all 32 buffer words");
+        apb_wr(7, 12'h080, 32'hDEADBEEF);          // buffer and bell are shut while the burst waits
+        apb_wr(7, 12'h010, 32'd5);
+        apba_rd(12'h100, r);
+        chk(r, 32'hA5000000, "Mailbox buffer ignores a write while BOUT_FULL");
+        apba_rd(12'h010, r);
+        chk(r, 32'd32, "Mailbox ignores a second burst while BOUT_FULL");
+        apba_wr(12'h100, 32'h0BADF00D);            // the App cannot write the receive window
+        apba_rd(12'h100, r);
+        chk(r, 32'hA5000000, "Mailbox receive window is read only");
+        apba_wr(12'h00C, 32'h2);                   // IRQ_EN bit1: burst interrupt
+        chk(mbox_irq_a, 1, "Mailbox App irq while a burst waits");
+        apba_wr(12'h014, 32'h0);                   // BACK
+        chk(mbox_irq_a, 0, "Mailbox App irq clears after BACK");
+        apb_rd(7, 12'h008, r);
+        chk(r, 32'h0, "Mailbox BACK frees the Secure burst");
+        apba_rd(12'h010, r);
+        chk(r, 32'd0, "Mailbox App has no burst after BACK");
+
+        // The single word path works alongside a burst
+        apb_wr(7, 12'h080, 32'h11111111);
+        apb_wr(7, 12'h010, 32'd1);
+        apb_wr(7, 12'h000, 32'h22222222);
+        apb_rd(7, 12'h008, r);
+        chk(r, 32'hA, "Mailbox word and burst out together");
+        apba_rd(12'h004, r);
+        chk(r, 32'h22222222, "Mailbox word beside a burst");
+        apba_rd(12'h008, r);
+        chk(r, 32'h4, "Mailbox burst stays after the word is read");
+        apba_wr(12'h014, 32'h0);
+
+        // App to Secure, 7 words, byte strobes, and a read of the own TX buffer gives 0
+        apba_wr(12'h080, 32'hFFFFFFFF);
+        apba_wrs(12'h080, 32'h00AB0000, 4'b0100);
+        apba_rd(12'h080, r);
+        chk(r, 32'h0, "Mailbox own TX buffer reads 0");
+        for (i = 1; i < 7; i = i + 1)
+            apba_wr(12'h080 + 4 * i, 32'h5A5A0000 + i);
+        apba_wr(12'h010, 32'd7);
+        apba_rd(12'h008, r);
+        chk(r, 32'h8, "Mailbox App sees BOUT_FULL");
+        apb_wr(7, 12'h00C, 32'h2);
+        chk(mbox_irq_s, 1, "Mailbox Secure irq while a burst waits");
+        apb_rd(7, 12'h010, r);
+        chk(r, 32'd7, "Mailbox Secure reads the burst length");
+        apb_rd(7, 12'h100, r);
+        chk(r, 32'hFFABFFFF, "Mailbox byte strobes merge into the buffer");
+        apb_rd(7, 12'h118, r);
+        chk(r, 32'h5A5A0006, "Mailbox Secure reads the last word of 7");
+        apb_wr(7, 12'h014, 32'h0);
+        apba_rd(12'h008, r);
+        chk(r, 32'h0, "Mailbox Secure BACK frees the App burst");
+        chk(mbox_irq_s, 0, "Mailbox Secure burst irq clears after BACK");
 
         $display("APB_Periph_tb RESULT: %s (%0d of %0d checks passed)", fail ? "FAIL" : "PASS", pass, pass + fail);
         $finish;

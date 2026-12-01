@@ -106,9 +106,16 @@
 #define MBOX_OUT             0x00u            /* write sends a word, ignored while OUT_FULL */
 #define MBOX_IN              0x04u            /* read gets the other side's word and clears IN_FULL */
 #define MBOX_STATUS          0x08u
-#define MBOX_IRQ_EN          0x0Cu            /* bit0: interrupt while IN_FULL */
+#define MBOX_IRQ_EN          0x0Cu            /* bit0: interrupt while IN_FULL, bit1: while BIN_FULL */
 #define MBOX_ST_IN_FULL      (1u << 0)
 #define MBOX_ST_OUT_FULL     (1u << 1)
+#define MBOX_ST_BIN_FULL     (1u << 2)        /* a burst is waiting for me */
+#define MBOX_ST_BOUT_FULL    (1u << 3)        /* my burst is not released yet */
+#define MBOX_BLEN            0x10u            /* write n (1..32): send n words of my TX buffer. Read: n of the burst for me */
+#define MBOX_BACK            0x14u            /* write: release the burst I received */
+#define MBOX_TXBUF           0x80u            /* my TX buffer, 32 words, write only */
+#define MBOX_RXBUF           0x100u           /* the other side's TX buffer, 32 words, read only */
+#define MBOX_BURST_WORDS     32u
 
 /* App world: addresses seen by the App Core only. UART, GPIO and TIMER use the same register layouts as above */
 #define APP_APB_BASE         0x40000000u
