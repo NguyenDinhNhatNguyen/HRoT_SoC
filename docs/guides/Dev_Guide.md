@@ -33,7 +33,7 @@ Nguồn chính thức: `docs/spec/SoC_Memory_Map.md`. Tóm tắt:
 | Địa chỉ | Vùng | Ghi chú |
 | --- | --- | --- |
 | `0x0000_0000` 8 KB | Boot ROM | cổng A fetch lệnh (`.text`), cổng B cho `lw` đọc dữ liệu chỉ-đọc (`.rodata`, khóa HMAC). Ghi → `SLVERR`. Nạp `firmware_imem.hex` |
-| `0x1000_0000` 8 KB | RAM Master | nạp `firmware_dmem.hex` (`.rodata/.data`), `.bss` + stack |
+| `0x1000_0000` 8 KB | RAM Master | `firmware_dmem.hex` (`.data`, phải rỗng vì RAM macro của ASIC không nạp sẵn, `ASSERT` trong `linker.ld`), `.bss` + stack |
 | `0x4000_0000` | Cầu AXI→APB | SYSCSR `0x4000_0000` (APP_CTRL ở offset 0), UART0 `+0x1000`, `+0x2000` và `+0x3000` trống (`SLVERR`), WDT `+0x4000`, PLIC-lite `+0x5000`, Mailbox `+0x6000`. Từ `+0x7000` trở đi `SLVERR` (Secure DMA và Boot_Verifier đã gỡ 01/12) |
 | `0x5000_0000` | SHA-256 | `docs/spec/SHA256_Register_Map.md`, `fw/hal/sha256_regs.h`, 66 chu kỳ START→DONE. Offset `0x100`–`0xFFFF` đọc 0 |
 | `0x2000_0000` 4 KB | IMEM | bộ nhớ lệnh của lõi App, lõi Master ghi khi lõi App còn reset, đã nhả thì `SLVERR` |
@@ -71,7 +71,7 @@ Từ P-22 (26/10), `regress.sh` chạy mỗi TB đơn vị bằng một `vsim` r
 - `*.svh` chỉ được `` `include `` vào `hrot_dv_pkg.sv`, không biên dịch riêng.
 - Assertion của lõi (P-19): `dv/tb/RISCV_Core_sva.sv` có 11 assertion về cổng dữ liệu, fetch và trap, bind vào mọi `RISCV_Core` qua module `RISCV_Core_sva_bind`. `sim/run_rtl.do` và `sim/run_fw.do` biên dịch file này và đưa `work.RISCV_Core_sva_bind` làm top thứ hai của `vsim` (Questa 10.2c không elaborate `bind` để ở compilation unit). Chỉ chạy trên Questa. Assertion FAIL in `** Error`, nên `make test` tính là FAIL.
 - RTL reset active-high, còn interface UVM `axi4_lite_if` và `apb_if` reset active-low (`rst_n`).
-- Firmware: C11 freestanding, rv32i (không M), không libc, nhân/chia lấy từ libgcc, build `-Os` từ 27/10 để vừa Boot ROM 4 KB. Địa chỉ ngoại vi lấy theo `docs/spec/SoC_Memory_Map.md` (I-02).
+- Firmware: C11 freestanding, rv32i (không M), không libc, nhân/chia lấy từ libgcc, build `-Os` (từ 27/10) và `-flto` để vừa Boot ROM 8 KB (firmware Secure 6.780 byte ngày 01/12). Địa chỉ ngoại vi lấy theo `docs/spec/SoC_Memory_Map.md` (I-02).
 - Sau mỗi lần đổi RTL phải chạy lại `make de2`: bộ nhớ DE2 phải còn 135.168 bit và `RISCV_Core:master_core` phải có trong báo cáo map. Mô phỏng không bắt được lỗi Quartus bỏ cả lõi khi một ROM có cổng đọc thứ ba (04/11, xem `docs/project/FPGA_Results.md`).
 - Đổi bản đồ địa chỉ hay giao diện giữa hai người: cập nhật mục "Mốc & Giao diện" trong sheet và báo trước.
 - Viết comment, tài liệu: không dùng dấu `;` trong câu, bảng Markdown dùng dòng phân cách `| --- | --- |`.
