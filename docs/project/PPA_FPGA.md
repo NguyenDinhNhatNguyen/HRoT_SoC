@@ -64,6 +64,18 @@ Trong cùng chu kỳ phục vụ một lệnh, IMEM đọc luôn từ kế tiế
 
 Chu kỳ lõi Main chờ lệnh trong `SoC_App_tb` (firmware hợp lệ) giảm từ 202.909 trên 365.782 (55%) xuống 51.700 trên 365.780 (14%).
 
+## Build sau khi thêm bus Normal (M2, 01/12/2026)
+
+Lõi Main có bus AXI4-Lite riêng. Đo trên RTL của commit này trước khi gộp bản firmware HMAC (`020c804`), commit đó chỉ sửa chú thích trong RTL.
+
+| Kit | Logic | Thanh ghi | Bộ nhớ | Tốc độ | Hold |
+| --- | --- | --- | --- | --- | --- |
+| DE2 | 10.604 LE (32%) | 5.054 | 233.472 bit | Fmax 54,34 MHz, slack setup +1,597 ns | +0,391 ns |
+| Artix-7 100T | 6.082 LUT | 4.846 FF | 5 tile BRAM | WNS +2,654 ns | +0,012 ns |
+| KV260 | 5.994 LUT | 4.813 FF | 5 tile BRAM | WNS +5,698 ns | +0,012 ns |
+| DE10-Standard | 4.580 ALM | 5.264 | 233.664 bit | Fmax 62,02 MHz, slack setup +3,809 ns | +0,186 ns |
+| DE10-Nano | 4.588 ALM | 5.273 | 233.664 bit | Fmax 52,60 MHz, slack setup +0,988 ns | +0,234 ns |
+
 ## Công suất ước tính
 
 Đây là ước tính với toggle rate mặc định, không phải số đo, độ tin cậy do chính công cụ báo là thấp. Chỉ dùng để so sánh các thiết kế với nhau, không dùng làm công suất thực của chip.

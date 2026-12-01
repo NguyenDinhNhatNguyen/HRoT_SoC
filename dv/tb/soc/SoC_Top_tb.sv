@@ -7,7 +7,7 @@
 //                 App out for good and clear its RAM, even though the firmware then tries to release it
 // Ends with "SoC_Top_tb RESULT: PASS|FAIL".
 `ifdef SRAM_MACRO
-`define APP_RAM dut.app_ram.u_macro.mem   // the App RAM is the SRAM macro model (P-21)
+`define APP_RAM dut.app_ram.u_macro0.mem  // the App RAM is the SRAM macro model (P-21)
 `define IMEM    dut.imem.u_macro.mem
 `else
 `define APP_RAM dut.app_ram.ram
@@ -109,7 +109,7 @@ module soc_tb;
                 cyc = cyc + 1;
             end
         end
-        repeat (400) @(posedge clk);
+        repeat (2000) @(posedge clk);        // the App test program runs
         zeros = 0;
         izeros = 0;
         for (i = 0; i < 1024; i = i + 1) begin
@@ -132,7 +132,7 @@ module soc_tb;
             ok = ok && dut.app_core_reset_n === 1'b0 && dut.syscsr.lock_q === 1'b1
                     && dut.syscsr.zero_done === 1'b1 && led == 8'hEE && zeros == 1024 && izeros == 1024;
         else
-            ok = ok && dut.app_core_reset_n === 1'b1 && `APP_RAM[0] === 42
+            ok = ok && dut.app_core_reset_n === 1'b1 && `APP_RAM[0] === 42 && `APP_RAM[2] === 4
                     && dut.syscsr.lock_q === 1'b0 && led == 8'h5A
                     && `IMEM[0] === dut.app_rom.rom[0] && `IMEM[1] === dut.app_rom.rom[1];
         $display("SoC_Top_tb RESULT: %s", ok ? "PASS" : "FAIL");

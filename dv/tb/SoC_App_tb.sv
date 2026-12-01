@@ -96,12 +96,12 @@ module SoC_App_tb;
         end
     end
 
-    // UART1 (App world): the bus is single cycle, so every write with PSEL is one character
+    // UART1 (App world): one character per APB write, counted in its ACCESS phase
     reg [8*16-1:0] win1 = 0;
     integer        n_uart1 = 0;
     reg            seen_running = 0;
     always @(posedge clk) begin
-        if (dut.uart1.PSEL && dut.uart1.PWRITE && dut.uart1.PADDR == 12'h000) begin
+        if (dut.uart1.PSEL && dut.uart1.PENABLE && dut.uart1.PWRITE && dut.uart1.PADDR == 12'h000) begin
             win1 = {win1[8*15-1:0], dut.uart1.PWDATA[7:0]};
             n_uart1 = n_uart1 + 1;
             if (win1[8*11-1:0] == "App running")

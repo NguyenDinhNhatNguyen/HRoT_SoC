@@ -20,7 +20,7 @@
 //    lock the App out
 // Run from sim/ (sim/run_fw.do). Ends with "SoC_Fw_tb RESULT: PASS|FAIL".
 `ifdef SRAM_MACRO
-`define APP_RAM dut.app_ram.u_macro.mem   // the App RAM is the SRAM macro model (P-21)
+`define APP_RAM dut.app_ram.u_macro0.mem  // the App RAM is the SRAM macro model (P-21)
 `define IMEM    dut.imem.u_macro.mem
 `else
 `define APP_RAM dut.app_ram.ram
@@ -215,7 +215,7 @@ module SoC_Fw_tb;
                     && izeros == 1024 && hash_txt != tag_text(0);
         else
             ok = ok && led == 8'h01 && seen_released && !seen_locked && dut.app_core_reset_n === 1'b1
-                    && dut.syscsr.lock_q === 1'b0 && `APP_RAM[0] === 42 && hash_txt == tag_text(0)
+                    && dut.syscsr.lock_q === 1'b0 && `APP_RAM[0] === 42 && `APP_RAM[2] === 4 && hash_txt == tag_text(0)
                     && isame == 1024;
         $display("SoC_Fw_tb RESULT: %s", ok ? "PASS" : "FAIL");
         $finish;

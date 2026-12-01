@@ -111,15 +111,19 @@ Cầu dữ liệu giữa hai thế giới lúc đang chạy (IMEM chỉ nạp kh
 
 ## Thế giới App (chỉ lõi App thấy)
 
+Bus AXI4-Lite riêng, một master là lõi App (từ M2).
+
 | Địa chỉ | Khối |
 | --- | --- |
+| `0x1000_0000` 4 KB | RAM App |
 | `0x4000_0000` | UART1 (cùng bố cục UART0) |
 | `0x4000_1000` | GPIO1 (cùng bố cục GPIO0) |
 | `0x4000_2000` | TIMER1 (cùng bố cục TIMER0) |
 | `0x4000_3000` | MAILBOX (phía App) |
-| địa chỉ khác | RAM App 4 KB (alias như trước) |
+| `0x4000_4000` tới `0x4000_FFFF` | `SLVERR` |
+| địa chỉ khác | `DECERR` |
 
-Lõi App không có đường nào sang bus Secure. Bus APB của App truy cập trong một chu kỳ (lõi không stall) và bỏ qua `PSLVERR` cho tới khi lõi có access fault qua trap (làm sau P-09). Boot Guard xóa RAM App khi `LOCK`.
+Lõi App không có đường nào sang bus Secure. Load hoặc store nhận `SLVERR`, `DECERR` thì lõi App trap (`mcause` 5 hoặc 7). Không còn alias RAM. Mỗi truy cập tốn vài chu kỳ, lõi chờ bằng `bus_stall`. Cả bus được giữ reset cùng lõi App. Boot Guard xóa RAM App khi `LOCK`.
 
 ## Ngắt
 

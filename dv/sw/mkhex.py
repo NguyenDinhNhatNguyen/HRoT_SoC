@@ -41,8 +41,29 @@ def LI(rd, v):
     lo = lo - 0x1000 if lo & 0x800 else lo
     return [LUI(rd, (v - lo) >> 12), ADDI(rd, rd, lo)]
 
-# App image: 3 words of code, the rest of the 4 KB ROM is zero (the whole ROM gets hashed)
-APP = [ADDI(1, 0, 42), SW(1, 0, 0), JAL(0, 0)] + [0] * 1021
+# App image, the rest of the 4 KB ROM is zero (the whole ROM gets hashed). It tests the Normal bus:
+# RAM 0x1000_0000 with a byte write, and four accesses that must trap: IMEM and address 0 (not on this
+# bus), one word past the RAM (no alias), a window past the last APB slave. It leaves 42 in RAM word 0 and
+# the number of traps in word 2, or 0x7F in word 0 when a check failed
+def app_program():
+    p, fail = [JAL(0, 24)], []                                    # over the trap handler, to word 6
+    p += [I(0x73, 31, 2, 0, 0x341), ADDI(31, 31, 4), I(0x73, 0, 1, 31, 0x341), ADDI(19, 19, 1), 0x30200073]
+    p += [ADDI(31, 0, 4), I(0x73, 0, 1, 31, 0x305), ADDI(19, 0, 0), LUI(2, 0x10000)]
+    p += [ADDI(1, 0, 42), SW(1, 2, 0)]
+    p += LI(15, 0x11223344) + [SW(15, 2, 4), ADDI(16, 0, 0xAA), S(16, 2, 5, f3=0), LW(17, 2, 4)] + LI(18, 0x1122AA44)
+    fail.append((len(p), 17, 18)); p.append(0)
+    p += [LUI(3, 0x20000), LW(4, 3, 0), LW(4, 0, 0), LUI(3, 0x10001), SW(0, 3, 0), LUI(3, 0x40004), LW(4, 3, 0)]
+    p += [LW(17, 2, 0)]
+    fail.append((len(p), 17, 1)); p.append(0)
+    p += [ADDI(18, 0, 4)]
+    fail.append((len(p), 19, 18)); p.append(0)
+    p += [SW(19, 2, 8), JAL(0, 0)]
+    bad = 4 * len(p)
+    p += [ADDI(1, 0, 0x7F), SW(1, 2, 0), JAL(0, 0)]
+    for idx, a, b in fail:
+        p[idx] = B(1, a, b, bad - 4 * idx)
+    return p + [0] * (1024 - len(p))
+APP = app_program()
 
 GOLD_AT   = 0x600                         # byte offset of the golden hashes in the Boot ROM data window
 GOLD_BE   = GOLD_AT

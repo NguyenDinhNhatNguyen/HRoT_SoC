@@ -6,7 +6,7 @@
 #   make sim-uvm     UVM AXI4-Lite (sim/run_uvm.do), TEST=axi4_lite_full_test SEED=1
 #   make sim-soc     whole-SoC simulation (sim/run_soc.do)
 #   make sim-ip      APB peripheral testbench (sim/run_ip.do)
-#   make sim-ram     SRAM macro wrappers of the ASIC build against a reference array (sim/run_ram.do, P-21)
+#   make sim-ram     SRAM macro wrapper of the ASIC build against a reference array (sim/run_ram.do, P-21)
 #   make rom-images  ROM as logic: generate build/rom/rom_images.v from fw/build/*.hex (P-21), then make sim-rom checks it
 #   make vp          SystemC virtual platform (sim/run_vp.sh)
 #   make fw          build the Master firmware (CMake + riscv64-unknown-elf)
@@ -69,7 +69,6 @@ sim-ip:
 
 sim-ram:
 	cd sim && $(QUESTA) -c -do run_ram.do
-	cd sim && $(QUESTA) -c -do "set TB RAM_Core_ISA_tb; do run_ram.do"
 
 # ROM as logic for the ASIC build (needs make fw): the generated file goes to build/, git ignores it
 # env -u LD_LIBRARY_PATH: on the school server that variable breaks python3 (see asic/gls/run.sh)

@@ -3,7 +3,7 @@
  *
  * The App Core fetches from the IMEM, where the Secure firmware copies the code of the signed image
  * (fw/hal/fw_image.h). Its loads and stores only reach the App world APB (0x4xxx_xxxx) and the App RAM
- * (every other address, 4 KB aliased). It has no data path to its code and the Secure core cannot
+ * (0x1000_0000, 4 KB, any other address traps). It has no data path to its code and the Secure core cannot
  * write the App RAM yet (Firewall, N-42), so the firmware must not have .rodata or initialised .data:
  * the ASSERTs below stop the build if the compiler emits any.
  *

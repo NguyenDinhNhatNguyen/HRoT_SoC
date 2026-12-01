@@ -48,7 +48,7 @@ Hai thế giới: **Secure** (lõi Master, bus AXI, ngoại vi APB, SHA-256) là
 | L2 | Không có bộ nhớ giữ được khi mất điện | Ngưỡng phiên bản chỉ đổi khi thay Secure ROM |
 | L3 | Khóa HMAC nằm trong Secure ROM và firmware Secure đọc được bất cứ lúc nào | Chỉ để demo, không khóa đọc được sau khi dùng |
 | L4 | Chỉ so hash hoặc HMAC, không có chữ ký bất đối xứng | Không có chuỗi chứng chỉ và không thu hồi khóa |
-| L6 | `master_data_err` nối cố định vào lõi Master trong `SoC_Top.v` từ 04/11 (P-24), lõi App vẫn nối 0 | Truy cập lỗi của Master gây trap (`mcause` 5/7) và vẫn ghi `BUS_ERR`. Lõi App không nhận access fault vì bus APB của App bỏ qua `PSLVERR` |
+| L6 | (Đã đóng ở M2) `data_err` của cả hai lõi đã nối. Phía App chưa có thanh ghi ghi lại địa chỉ lỗi như `BUS_ERR` | Truy cập lỗi của lõi App gây trap (`mcause` 5/7) |
 | L7 | Lõi chỉ có chế độ máy (M), không có PMP hay phân quyền | Bảo vệ dựa vào tách bus chứ không phải đặc quyền trong lõi |
 | L8 | Không có cổng debug (JTAG) | Không có lỗ hổng debug, nhưng cũng không có đường debug an toàn |
 | L9 | Không có bộ phát hiện glitch hay so sánh dư thừa | Không chống glitch phần mềm hay vật lý ở bước nhả |

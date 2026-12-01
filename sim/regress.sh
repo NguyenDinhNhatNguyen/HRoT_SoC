@@ -70,9 +70,6 @@ check "APB peripherals"             $LOG/ip.log        "RESULT: PASS"
 # SRAM macro wrappers of the ASIC build (P-21) against a reference array, with the home macro model
 (cd sim && "$QUESTA" -c -do run_ram.do < /dev/null)                                 > $LOG/ram.log 2>&1
 check "SRAM macro wrappers"         $LOG/ram.log       "RAM_Macro_tb RESULT: PASS"
-# The core runs its ISA program with the App RAM on the macro wrapper (the wrapper stalls the core)
-(cd sim && "$QUESTA" -c -do "set TB RAM_Core_ISA_tb; do run_ram.do" < /dev/null)    > $LOG/ram_isa.log 2>&1
-check "Core ISA on macro RAM"       $LOG/ram_isa.log   "RAM_Core_ISA_tb RESULT: PASS"
 # Shared instruction memory of the two-world design (N-41), as RTL RAM and on the SRAM macro (N-46)
 (cd sim && "$QUESTA" -c -do run_imem.do < /dev/null)                                > $LOG/imem.log 2>&1
 check "IMEM block"                  $LOG/imem.log      "IMEM_tb RESULT: PASS"

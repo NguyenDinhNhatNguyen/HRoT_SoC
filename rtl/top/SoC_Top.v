@@ -16,8 +16,8 @@
 //      elsewhere   : default slave answers DECERR, so the bus never hangs
 //    The CPU is the only master of this bus.
 //  - App: App Core fetching from the IMEM + its own RAM and APB peripherals. No path onto the Master bus
-//      0x4000_0000 UART1, 0x4000_1000 GPIO1, 0x4000_2000 TIMER1, 0x4000_3000 Mailbox (App side)
-//      any other address is the App RAM (aliased, as before)
+//      0x1000_0000 App RAM 4 KB, 0x4000_0000 UART1, 0x4000_1000 GPIO1, 0x4000_2000 TIMER1,
+//      0x4000_3000 Mailbox (App side). Anything else answers an error and traps the App Core
 //  - Bridges between the worlds: IMEM (Master writes while the App is held), Mailbox (one word each way),
 //    and Boot Guard in SYSCSR (Master locks the App out and clears its RAM and IMEM)
 module SoC_Top #(
@@ -339,9 +339,14 @@ module SoC_Top #(
     wire [31:0] app_data_addr, app_data_wdata, app_data_rdata;
     wire        app_data_we, app_data_re;
     wire [3:0]  app_data_wstrb;
+    wire [31:0] app_ram_rdata;
 
-    wire        app_ram_stall;       // RAM wait for the App Core (SRAM_MACRO only, otherwise tied 0 below)
-    wire        app_fetch_stall;     // the IMEM reads on the rising edge: one wait for each new address (I-09)
+    wire        app_fetch_stall;     // the IMEM reads on the rising edge: a jump costs one wait cycle (I-09)
+    wire        app_resp_valid;      // response of the App bus
+    wire        app_data_err;        // that access got SLVERR or DECERR, assigned below
+
+    // Stall while MEM has a request without a response yet, like the Master Core
+    wire        app_bus_stall = (app_data_we | app_data_re) & ~app_resp_valid;
 
     // Interrupts for the App Core (I-01, core ports since P-09): TIMER1 -> irq_timer, UART1 | GPIO1 | Mailbox -> irq_ext
     wire timer1_irq, uart1_irq, gpio1_irq, mbox_irq_a;
@@ -351,10 +356,10 @@ module SoC_Top #(
     RISCV_Core app_core (
         .clk(clk),
         .rst(~app_core_reset_n),
-        .bus_stall(app_ram_stall),      // 0 unless SRAM_MACRO: the macro RAM reads one cycle late (I-09)
+        .bus_stall(app_bus_stall),
         .irq_timer(app_irq_timer),
         .irq_ext(app_irq_ext),
-        .data_err(1'b0),                // the App APB bus ignores PSLVERR for now (P-24)
+        .data_err(app_data_err),        // SLVERR or DECERR on a load or store traps (mcause 5, 7)
         .instr_addr(app_instr_addr),
         .instr_rdata(app_instr),
         .instr_stall(app_fetch_stall),
@@ -367,71 +372,172 @@ module SoC_Top #(
         .PC_debug(), .Instr_debug(), .RegWrite_WB_debug(), .Rd_WB_debug(), .Result_WB_debug()
     );
 
-    // App data map: 0x4000_xxxx goes to the App APB peripherals, everything else is the App RAM.
-    // The core never stalls, so the APB port is a single-cycle access: PENABLE is tied high and every
-    // peripheral answers in the same cycle (all are zero-wait-state). The core has no bus-error trap
-    // yet, so PSLVERR on the App APB is ignored (P-09).
-    wire        app_apb_hit = (app_data_addr[31:28] == 4'h4);
-    wire [31:0] app_ram_rdata;
+    // ---------------- AXI4-Lite bus of the App world, one master: the App Core ----------------
+    //      0x1000_0000 : App RAM 4 KB
+    //      0x4000_0000 : AXI-to-APB bridge: UART1, GPIO1 (0x4000_1000), TIMER1 (0x4000_2000),
+    //                    Mailbox (0x4000_3000), above: SLVERR
+    //      elsewhere   : DECERR
+    // The whole bus is held in reset with the App Core, so a transaction cut by Boot Guard leaves nothing behind
+    wire        A_AXI_AWVALID, A_AXI_AWREADY, A_AXI_WVALID, A_AXI_WREADY;
+    wire        A_AXI_BVALID, A_AXI_BREADY, A_AXI_ARVALID, A_AXI_ARREADY;
+    wire        A_AXI_RVALID, A_AXI_RREADY;
+    wire [31:0] A_AXI_AWADDR, A_AXI_WDATA, A_AXI_ARADDR, A_AXI_RDATA;
+    wire [1:0]  A_AXI_BRESP, A_AXI_RRESP;
+    wire [3:0]  A_AXI_WSTRB;
+    wire        app_bus_err;
 
-    // Boot Guard zeroization borrows the RAM write port while the App Core is held in reset.
-    // `define SRAM_MACRO (ASIC build, P-21) swaps the RAM for the SRAM macro wrapper, which waits the
-    // core through app_ram_stall. The instance keeps its name so paths and netlist names do not change.
+    assign app_data_err = app_bus_err & app_resp_valid;
+
+    AXI4_Lite_Master app_axi (
+        .clk(clk),
+        .reset(app_rst),
+        .req_valid(app_data_we | app_data_re),
+        .req_write(app_data_we),
+        .req_addr(app_data_addr),
+        .req_wdata(app_data_wdata),
+        .req_wstrb(app_data_wstrb),
+        .req_ready(),
+        .resp_valid(app_resp_valid),
+        .resp_rdata(app_data_rdata),
+        .err_valid(app_bus_err),
+        .err_write(), .err_resp(), .err_addr(),     // the Normal world has no BUS_ERR register
+
+        .M_AXI_AWVALID(A_AXI_AWVALID), .M_AXI_AWREADY(A_AXI_AWREADY), .M_AXI_AWADDR(A_AXI_AWADDR),
+        .M_AXI_WVALID(A_AXI_WVALID),   .M_AXI_WREADY(A_AXI_WREADY),   .M_AXI_WDATA(A_AXI_WDATA),
+        .M_AXI_WSTRB(A_AXI_WSTRB),
+        .M_AXI_BVALID(A_AXI_BVALID),   .M_AXI_BREADY(A_AXI_BREADY),   .M_AXI_BRESP(A_AXI_BRESP),
+        .M_AXI_ARVALID(A_AXI_ARVALID), .M_AXI_ARREADY(A_AXI_ARREADY), .M_AXI_ARADDR(A_AXI_ARADDR),
+        .M_AXI_RVALID(A_AXI_RVALID),   .M_AXI_RREADY(A_AXI_RREADY),   .M_AXI_RDATA(A_AXI_RDATA),
+        .M_AXI_RRESP(A_AXI_RRESP)
+    );
+
+    // Slave order: 0 = RAM, 1 = APB bridge, 2 = default (DECERR)
+    wire [1:0] ahit_w = {A_AXI_AWADDR[31:16] == 16'h4000, A_AXI_AWADDR[31:12] == 20'h10000};
+    wire [1:0] ahit_r = {A_AXI_ARADDR[31:16] == 16'h4000, A_AXI_ARADDR[31:12] == 20'h10000};
+    wire [2:0] asel_w = {~|ahit_w, ahit_w};
+    wire [2:0] asel_r = {~|ahit_r, ahit_r};
+
+    wire [2:0]  a_awready, a_wready, a_bvalid, a_arready, a_rvalid;
+    wire [31:0] a_rdata [0:2];
+    wire [1:0]  a_bresp [0:2];
+    wire [1:0]  a_rresp [0:2];
+
+    assign A_AXI_AWREADY = |a_awready;
+    assign A_AXI_WREADY  = |a_wready;
+    assign A_AXI_BVALID  = |a_bvalid;
+    assign A_AXI_ARREADY = |a_arready;
+    assign A_AXI_RVALID  = |a_rvalid;
+    assign A_AXI_RDATA   = asel_r[0] ? a_rdata[0] : asel_r[1] ? a_rdata[1] : a_rdata[2];
+    assign A_AXI_BRESP   = asel_w[0] ? a_bresp[0] : asel_w[1] ? a_bresp[1] : a_bresp[2];
+    assign A_AXI_RRESP   = asel_r[0] ? a_rresp[0] : asel_r[1] ? a_rresp[1] : a_rresp[2];
+
+    // ---- Slave 0: App RAM ----
+    wire        aram_wen;
+    wire [31:0] aram_waddr, aram_wdata, aram_raddr;
+    wire [3:0]  aram_wstrb;
+
+    AXI4_Lite_Slave_Template app_ram_axi (
+        .clk(clk), .reset(app_rst),
+        .S_AXI_AWVALID(A_AXI_AWVALID & asel_w[0]), .S_AXI_AWREADY(a_awready[0]), .S_AXI_AWADDR(A_AXI_AWADDR),
+        .S_AXI_WVALID(A_AXI_WVALID & asel_w[0]),   .S_AXI_WREADY(a_wready[0]),   .S_AXI_WDATA(A_AXI_WDATA),
+        .S_AXI_WSTRB(A_AXI_WSTRB),
+        .S_AXI_BVALID(a_bvalid[0]),                .S_AXI_BREADY(A_AXI_BREADY),  .S_AXI_BRESP(a_bresp[0]),
+        .S_AXI_ARVALID(A_AXI_ARVALID & asel_r[0]), .S_AXI_ARREADY(a_arready[0]), .S_AXI_ARADDR(A_AXI_ARADDR),
+        .S_AXI_RVALID(a_rvalid[0]),                .S_AXI_RREADY(A_AXI_RREADY),  .S_AXI_RDATA(a_rdata[0]),
+        .S_AXI_RRESP(a_rresp[0]),
+        .reg_wen(aram_wen), .reg_waddr(aram_waddr), .reg_wdata(aram_wdata), .reg_wstrb(aram_wstrb),
+        .reg_raddr(aram_raddr), .reg_rdata(app_ram_rdata),
+        .werr(1'b0), .rerr(1'b0)
+    );
+
+    // Boot Guard zeroization borrows the write port while the App Core (and so this bus) is held in reset
+    wire        aram_zero = zero_en & ~reset_system;
+    wire        ram_wen   = aram_zero | aram_wen;
+    wire [31:0] ram_waddr = aram_zero ? {20'h10000, zero_addr, 2'b00} : aram_waddr;
+    wire [31:0] ram_wdata = aram_zero ? 32'b0 : aram_wdata;
+    wire [3:0]  ram_wstrb = aram_zero ? 4'hF : aram_wstrb;
+
+    // `define SRAM_MACRO (ASIC build, P-21) swaps the RAM for the SRAM macro wrapper. The instance keeps
+    // its name so paths and netlist names do not change
 `ifdef SRAM_MACRO
-    RAM_Macro_Core app_ram (
+    RAM_Macro_Axi #(.BANKS(1)) app_ram (
         .clk(clk),
         .rst(reset_system),
-        .MemWrite(zero_en | (app_data_we & ~app_apb_hit)),
-        .MemRead(app_data_re & ~app_apb_hit),
-        .addr(zero_en ? {20'b0, zero_addr, 2'b00} : app_data_addr),
-        .write_data(zero_en ? 32'b0 : app_data_wdata),
-        .wstrb(zero_en ? 4'hF : app_data_wstrb),
-        .read_data(app_ram_rdata),
-        .stall(app_ram_stall)
+        .reg_wen(ram_wen),
+        .reg_waddr(ram_waddr),
+        .reg_wdata(ram_wdata),
+        .reg_wstrb(ram_wstrb),
+        .reg_raddr(aram_raddr),
+        .reg_rdata(app_ram_rdata)
     );
 `else
-    assign app_ram_stall = 1'b0;
     Data_Memory app_ram (
         .clk(clk),
-        .MemWrite(zero_en | (app_data_we & ~app_apb_hit)),
-        .MemRead(app_data_re & ~app_apb_hit),
-        .addr(zero_en ? {20'b0, zero_addr, 2'b00} : app_data_addr),
-        .write_data(zero_en ? 32'b0 : app_data_wdata),
-        .wstrb(zero_en ? 4'hF : app_data_wstrb),
+        .MemWrite(ram_wen),
+        .MemRead(1'b1),
+        .addr(ram_wen ? ram_waddr : aram_raddr),
+        .write_data(ram_wdata),
+        .wstrb(ram_wstrb),
         .read_data(app_ram_rdata)
     );
 `endif
 
-    wire        app_psel = app_apb_hit & (app_data_we | app_data_re);
-    wire [3:0]  app_pstrb = app_data_we ? app_data_wstrb : 4'b0;
-    wire [31:0] app_prdata;
-    wire        app_pready, app_pslverr;
+    // ---- Slave 1: AXI-to-APB bridge and the App peripherals ----
+    wire [31:0] A_PADDR, A_PWDATA, A_PRDATA;
+    wire [3:0]  A_PSTRB;
+    wire        A_PSEL, A_PENABLE, A_PWRITE, A_PREADY, A_PSLVERR;
     wire [3:0]  app_psel_s, app_pready_s, app_pslverr_s;
     wire [127:0] app_prdata_s;
 
-    APB_Decoder #(.NUM_SLV(4)) app_apb_dec (
-        .PADDR(app_data_addr), .PSEL(app_psel), .PSEL_S(app_psel_s),
-        .PRDATA_S(app_prdata_s), .PREADY_S(app_pready_s), .PSLVERR_S(app_pslverr_s),
-        .PRDATA(app_prdata), .PREADY(app_pready), .PSLVERR(app_pslverr)
+    AXI4_Lite_to_APB app_axi2apb (
+        .clk(clk), .reset(app_rst),
+        .S_AXI_AWVALID(A_AXI_AWVALID & asel_w[1]), .S_AXI_AWREADY(a_awready[1]), .S_AXI_AWADDR(A_AXI_AWADDR),
+        .S_AXI_WVALID(A_AXI_WVALID & asel_w[1]),   .S_AXI_WREADY(a_wready[1]),   .S_AXI_WDATA(A_AXI_WDATA),
+        .S_AXI_WSTRB(A_AXI_WSTRB),
+        .S_AXI_BVALID(a_bvalid[1]),                .S_AXI_BREADY(A_AXI_BREADY),  .S_AXI_BRESP(a_bresp[1]),
+        .S_AXI_ARVALID(A_AXI_ARVALID & asel_r[1]), .S_AXI_ARREADY(a_arready[1]), .S_AXI_ARADDR(A_AXI_ARADDR),
+        .S_AXI_RVALID(a_rvalid[1]),                .S_AXI_RREADY(A_AXI_RREADY),  .S_AXI_RDATA(a_rdata[1]),
+        .S_AXI_RRESP(a_rresp[1]),
+        .PADDR(A_PADDR), .PSEL(A_PSEL), .PENABLE(A_PENABLE), .PWRITE(A_PWRITE),
+        .PWDATA(A_PWDATA), .PSTRB(A_PSTRB), .PRDATA(A_PRDATA), .PREADY(A_PREADY), .PSLVERR(A_PSLVERR)
     );
-    assign app_data_rdata = app_apb_hit ? app_prdata : app_ram_rdata;
+
+    APB_Decoder #(.NUM_SLV(4)) app_apb_dec (
+        .PADDR(A_PADDR), .PSEL(A_PSEL), .PSEL_S(app_psel_s),
+        .PRDATA_S(app_prdata_s), .PREADY_S(app_pready_s), .PSLVERR_S(app_pslverr_s),
+        .PRDATA(A_PRDATA), .PREADY(A_PREADY), .PSLVERR(A_PSLVERR)
+    );
+
+    // ---- Slave 2: default slave of the App bus, DECERR, reads 0 ----
+    AXI4_Lite_Slave_Template #(.WRESP(2'b11), .RRESP(2'b11)) app_default (
+        .clk(clk), .reset(app_rst),
+        .S_AXI_AWVALID(A_AXI_AWVALID & asel_w[2]), .S_AXI_AWREADY(a_awready[2]), .S_AXI_AWADDR(A_AXI_AWADDR),
+        .S_AXI_WVALID(A_AXI_WVALID & asel_w[2]),   .S_AXI_WREADY(a_wready[2]),   .S_AXI_WDATA(A_AXI_WDATA),
+        .S_AXI_WSTRB(A_AXI_WSTRB),
+        .S_AXI_BVALID(a_bvalid[2]),                .S_AXI_BREADY(A_AXI_BREADY),  .S_AXI_BRESP(a_bresp[2]),
+        .S_AXI_ARVALID(A_AXI_ARVALID & asel_r[2]), .S_AXI_ARREADY(a_arready[2]), .S_AXI_ARADDR(A_AXI_ARADDR),
+        .S_AXI_RVALID(a_rvalid[2]),                .S_AXI_RREADY(A_AXI_RREADY),  .S_AXI_RDATA(a_rdata[2]),
+        .S_AXI_RRESP(a_rresp[2]),
+        .reg_wen(), .reg_waddr(), .reg_wdata(), .reg_wstrb(), .reg_raddr(), .reg_rdata(32'b0),
+        .werr(1'b0), .rerr(1'b0)
+    );
 
     UART uart1 (
         .clk(clk), .reset(app_rst), .uart_tx(uart1_tx), .uart_rx(uart1_rx), .irq(uart1_irq),
-        .PADDR(app_data_addr[11:0]), .PSEL(app_psel_s[0]), .PENABLE(1'b1), .PWRITE(app_data_we),
-        .PWDATA(app_data_wdata), .PSTRB(app_pstrb), .PRDATA(app_prdata_s[31:0]), .PREADY(app_pready_s[0]), .PSLVERR(app_pslverr_s[0])
+        .PADDR(A_PADDR[11:0]), .PSEL(app_psel_s[0]), .PENABLE(A_PENABLE), .PWRITE(A_PWRITE),
+        .PWDATA(A_PWDATA), .PSTRB(A_PSTRB), .PRDATA(app_prdata_s[31:0]), .PREADY(app_pready_s[0]), .PSLVERR(app_pslverr_s[0])
     );
 
     GPIO gpio1 (
         .clk(clk), .reset(app_rst), .gpio_o(gpio1_o), .gpio_i(gpio1_i), .irq(gpio1_irq),
-        .PADDR(app_data_addr[11:0]), .PSEL(app_psel_s[1]), .PENABLE(1'b1), .PWRITE(app_data_we),
-        .PWDATA(app_data_wdata), .PSTRB(app_pstrb), .PRDATA(app_prdata_s[63:32]), .PREADY(app_pready_s[1]), .PSLVERR(app_pslverr_s[1])
+        .PADDR(A_PADDR[11:0]), .PSEL(app_psel_s[1]), .PENABLE(A_PENABLE), .PWRITE(A_PWRITE),
+        .PWDATA(A_PWDATA), .PSTRB(A_PSTRB), .PRDATA(app_prdata_s[63:32]), .PREADY(app_pready_s[1]), .PSLVERR(app_pslverr_s[1])
     );
 
     TIMER timer1 (
         .clk(clk), .reset(app_rst), .irq(timer1_irq),
-        .PADDR(app_data_addr[11:0]), .PSEL(app_psel_s[2]), .PENABLE(1'b1), .PWRITE(app_data_we),
-        .PWDATA(app_data_wdata), .PSTRB(app_pstrb), .PRDATA(app_prdata_s[95:64]), .PREADY(app_pready_s[2]), .PSLVERR(app_pslverr_s[2])
+        .PADDR(A_PADDR[11:0]), .PSEL(app_psel_s[2]), .PENABLE(A_PENABLE), .PWRITE(A_PWRITE),
+        .PWDATA(A_PWDATA), .PSTRB(A_PSTRB), .PRDATA(app_prdata_s[95:64]), .PREADY(app_pready_s[2]), .PSLVERR(app_pslverr_s[2])
     );
 
     // Mailbox: Secure side on APB slot 6 of the Secure bus, App side on slot 3 of the App bus
@@ -439,8 +545,8 @@ module SoC_Top #(
         .clk(clk), .reset(sys_rst), .irq_s(mbox_irq_s), .irq_a(mbox_irq_a),
         .s_PADDR(PADDR[11:0]), .s_PSEL(psel_s[6]), .s_PENABLE(PENABLE), .s_PWRITE(PWRITE),
         .s_PWDATA(PWDATA), .s_PSTRB(PSTRB), .s_PRDATA(prdata_s[223:192]), .s_PREADY(pready_s[6]), .s_PSLVERR(pslverr_s[6]),
-        .a_PADDR(app_data_addr[11:0]), .a_PSEL(app_psel_s[3]), .a_PENABLE(1'b1), .a_PWRITE(app_data_we),
-        .a_PWDATA(app_data_wdata), .a_PSTRB(app_pstrb), .a_PRDATA(app_prdata_s[127:96]), .a_PREADY(app_pready_s[3]), .a_PSLVERR(app_pslverr_s[3])
+        .a_PADDR(A_PADDR[11:0]), .a_PSEL(app_psel_s[3]), .a_PENABLE(A_PENABLE), .a_PWRITE(A_PWRITE),
+        .a_PWDATA(A_PWDATA), .a_PSTRB(A_PSTRB), .a_PRDATA(app_prdata_s[127:96]), .a_PREADY(app_pready_s[3]), .a_PSLVERR(app_pslverr_s[3])
     );
 
     // Slave 5: IMEM, the App Core's instruction memory. The Secure side reads and writes it only while the
