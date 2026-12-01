@@ -37,7 +37,9 @@ module ASIC_Top #(
             rst_sync <= {rst_sync[0], 1'b0};
     end
 
-    SoC_Top #(.BOOT_HEX(BOOT_HEX), .RAM_HEX(RAM_HEX), .APP_HEX(APP_HEX)) soc (
+    // CORE_CLOCK_GATE (P-38): the Secure core clock stops while it sleeps on WFI. Clock gating check and the
+    // gated clock in CTS are to be checked in the next Genus and Innovus runs (P-33)
+    SoC_Top #(.BOOT_HEX(BOOT_HEX), .RAM_HEX(RAM_HEX), .APP_HEX(APP_HEX), .CORE_CLOCK_GATE(1)) soc (
         .clk(clk),
         .reset_system(rst_sync[1]),
         .app_running(app_running),

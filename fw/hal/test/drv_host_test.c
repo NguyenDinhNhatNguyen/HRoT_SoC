@@ -106,6 +106,41 @@ static void t_uart_misc(void)
 }
 
 /* D7: GPIO outputs, inputs and edge flags */
+/* D6b: wait hook (P-38): called while the UART is busy, never when it is not, output unchanged */
+static uint32_t g_hook_calls;
+static uintptr_t g_hook_base;
+static void count_hook(uintptr_t base)
+{
+    g_hook_calls++;
+    g_hook_base = base;
+}
+
+static void t_uart_hook(void)
+{
+    printf("[D6b] uart wait hook\n");
+    drv_mock_reset();
+    g_hook_calls = 0u;
+    uart_set_wait_hook(count_hook);
+    CHECK(uart_puts(MOCK_UART_A, "ab") == UART_OK && uart_flush(MOCK_UART_A) == UART_OK, "puts and flush");
+    CHECK(g_hook_calls == 0u, "hook called %u times with a free UART", g_hook_calls);
+    drv_mock_reset();
+    g_uart[0].drain_every = 7;
+    CHECK(uart_puts(MOCK_UART_A, "Secure boot\nhash ok\n") == UART_OK, "puts with a slow line");
+    CHECK(uart_flush(MOCK_UART_A) == UART_OK, "flush");
+    CHECK(g_hook_calls > 0u && g_hook_base == MOCK_UART_A, "hook calls=%u base=%lx", g_hook_calls,
+          (unsigned long)g_hook_base);
+    CHECK(!strcmp(g_uart[0].line, "Secure boot\r\nhash ok\r\n"), "line = \"%s\"", g_uart[0].line);
+    CHECK(g_uart[0].tx_write_when_full == 0, "%u writes while TX_FULL", g_uart[0].tx_write_when_full);
+    drv_mock_reset();
+    g_uart[0].tx_stuck = 1;
+    g_hook_calls = 0u;
+    for (int i = 0; i < 8; i++)
+        (void)uart_putc(MOCK_UART_A, 'x');
+    CHECK(uart_putc(MOCK_UART_A, 'y') == UART_ERR_TIMEOUT, "stuck FIFO still times out with a hook");
+    CHECK(g_hook_calls == UART_POLL_LIMIT, "hook calls=%u, expected one per poll", g_hook_calls);
+    uart_set_wait_hook(0);
+}
+
 static void t_gpio(void)
 {
     printf("[D7] gpio\n");
@@ -171,6 +206,7 @@ int main(void)
     t_uart_timeout();
     t_uart_rx();
     t_uart_misc();
+    t_uart_hook();
     t_gpio();
     t_second_instance();
     t_mailbox();

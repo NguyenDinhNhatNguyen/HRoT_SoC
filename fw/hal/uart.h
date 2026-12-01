@@ -4,7 +4,8 @@
  * Register map: docs/spec/SoC_Memory_Map.md (offsets and bits in soc_map.h).
  * 8N1, 16x oversampling, 8-byte TX and RX FIFOs. Every function takes the base address of
  * the block (SOC_UART0_BASE, or APP_UART1_BASE on the App Core), so one driver serves both.
- * Polling only: the caller may turn on interrupts with uart_set_irq().
+ * Polling by default: the caller may turn on interrupts with uart_set_irq(). A wait hook (uart_set_wait_hook)
+ * lets a core sleep instead of polling while the TX FIFO is full or TX is not idle (P-38).
  * No libc and no multiply/divide: runs on plain rv32i.
  */
 #ifndef UART_H
@@ -57,6 +58,13 @@ void uart_clear_errors(uintptr_t base);
 
 /* IRQ_EN: bit0 interrupt while RX_VALID, bit1 interrupt while TX_IDLE */
 void uart_set_irq(uintptr_t base, uint32_t mask);
+
+/* Wait hook (P-38): called with the base address each time a TX wait (putc, flush) finds the UART still
+ * busy, before the next STATUS read. NULL, the default, means plain polling. The hook may sleep until the
+ * UART needs attention (the Secure firmware turns on the TX_IDLE interrupt and runs WFI), it must return
+ * at least once the line goes idle. Each call counts as one poll toward UART_POLL_LIMIT */
+typedef void (*uart_wait_fn)(uintptr_t base);
+void uart_set_wait_hook(uart_wait_fn fn);
 
 #ifdef __cplusplus
 }

@@ -19,7 +19,8 @@
 // WFI (P-37): while a WFI sits in MEM and no interrupt is both pending and enabled in mie, sleep is high
 // and the core holds the whole pipeline. mstatus.MIE does not matter for the wake-up (privileged spec).
 // Once an enabled interrupt is pending, WFI finishes as a NOP. With mstatus.MIE = 1 the interrupt is then
-// taken on the next instruction, so mepc points after the WFI. An interrupt is never taken on the WFI itself.
+// taken on the next instruction that does not access memory (as for any interrupt), so mepc points after the
+// WFI. An interrupt is never taken on the WFI itself.
 module CSR_Unit(
     input             clk, rst,
     input             stall,          // bus_stall: the pipeline is frozen

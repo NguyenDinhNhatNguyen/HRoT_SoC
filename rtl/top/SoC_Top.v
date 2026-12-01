@@ -23,7 +23,8 @@
 module SoC_Top #(
     parameter BOOT_HEX = "../fw/build/firmware_imem.hex",   // secure_boot .text (fw/CMakeLists.txt)
     parameter RAM_HEX  = "../fw/build/firmware_dmem.hex",   // .rodata/.data, word 0 = 0x1000_0000
-    parameter APP_HEX  = "../fw/build/app_firmware.hex"
+    parameter APP_HEX  = "../fw/build/app_firmware.hex",
+    parameter CORE_CLOCK_GATE = 0    // 1 = stop the Secure core clock while it sleeps on WFI (P-38, ASIC_Top). 0 on FPGA
 )(
     input  wire       clk,
     input  wire       reset_system,  // power-on / push-button reset
@@ -56,8 +57,22 @@ module SoC_Top #(
     // Stall while MEM has a request without a response yet (combinational, no extra cycle)
     wire master_bus_stall = (master_data_we | master_data_re) & ~master_resp_valid;
 
+    // P-38: the Secure core clock stops while it sleeps on WFI. The core already holds its whole pipeline then
+    // (like bus_stall), so an instruction waiting in WB writes its register on the first edge after the wake-up.
+    // A reset or a wake-up (wfi_sleep low) gives the clock back on the next edge
+    wire master_sleep;
+    wire master_clk_en = sys_rst | ~master_sleep;
+    wire master_clk;
+    generate
+        if (CORE_CLOCK_GATE) begin : g_master_cg
+            Clock_Gate u_cg (.clk(clk), .en(master_clk_en), .gclk(master_clk));
+        end else begin : g_master_clk
+            assign master_clk = clk;
+        end
+    endgenerate
+
     RISCV_Core master_core (
-        .clk(clk),
+        .clk(master_clk),
         .rst(sys_rst),
         .bus_stall(master_bus_stall),
         .irq_timer(1'b0),
@@ -72,7 +87,7 @@ module SoC_Top #(
         .data_we(master_data_we),
         .data_re(master_data_re),
         .data_rdata(master_data_rdata),
-        .wfi_sleep(), .PC_debug(), .Instr_debug(), .RegWrite_WB_debug(), .Rd_WB_debug(), .Result_WB_debug()
+        .wfi_sleep(master_sleep), .PC_debug(), .Instr_debug(), .RegWrite_WB_debug(), .Rd_WB_debug(), .Result_WB_debug()
     );
 
     // ---------------- AXI4-Lite master of the Secure bus, driven by the Master Core ----------------
@@ -310,15 +325,17 @@ module SoC_Top #(
     assign pready_s[3:2]    = 2'b11;
     assign pslverr_s[3:2]   = 2'b11;
 
+    wire wdt_warn;
     WDT wdt (
-        .clk(clk), .reset(sys_rst), .rst_req(wdt_rst),
+        .clk(clk), .reset(sys_rst), .rst_req(wdt_rst), .warn(wdt_warn),
         .PADDR(PADDR[11:0]), .PSEL(psel_s[4]), .PENABLE(PENABLE), .PWRITE(PWRITE),
         .PWDATA(PWDATA), .PSTRB(PSTRB), .PRDATA(prdata_s[159:128]), .PREADY(pready_s[4]), .PSLVERR(pslverr_s[4])
     );
 
-    // PLIC-lite sources: 0 UART0, 1 and 2 unused, 3 Mailbox (a word from the App is waiting)
+    // PLIC-lite sources: 0 UART0, 1 WDT warning (wakes the Secure core in time to kick, P-38), 2 unused,
+    // 3 Mailbox (a word from the App is waiting)
     PLIC plic (
-        .clk(clk), .reset(sys_rst), .src({4'b0, mbox_irq_s, 2'b0, uart0_irq}), .irq(plic_irq),
+        .clk(clk), .reset(sys_rst), .src({4'b0, mbox_irq_s, 1'b0, wdt_warn, uart0_irq}), .irq(plic_irq),
         .PADDR(PADDR[11:0]), .PSEL(psel_s[5]), .PENABLE(PENABLE), .PWRITE(PWRITE),
         .PWDATA(PWDATA), .PSTRB(PSTRB), .PRDATA(prdata_s[191:160]), .PREADY(pready_s[5]), .PSLVERR(pslverr_s[5])
     );

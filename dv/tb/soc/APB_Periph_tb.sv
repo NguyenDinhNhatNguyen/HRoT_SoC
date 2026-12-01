@@ -12,7 +12,7 @@ module APB_Periph_tb;
     reg  [3:0]  PSTRB;
     reg  [2:0]  sel = 0;                  // 1 = SYSCSR, 2 = GPIO, 3 = UART, 4 = TIMER, 5 = WDT, 6 = PLIC, 7 = Mailbox (Secure side)
     wire [31:0] rd_sys, rd_gpio, rd_uart, rd_tim, rd_wdt, rd_plic, rd_mbox, rd_mbox_a;
-    wire        sys_rst, app_rst, uart_tx, gpio_irq, uart_irq, timer_irq, wdt_rst;
+    wire        sys_rst, app_rst, uart_tx, gpio_irq, uart_irq, timer_irq, wdt_rst, wdt_warn;
     wire        plic_irq, mbox_irq_s, mbox_irq_a;
     reg  [7:0]  plic_src = 0;
     reg  [11:0] a_PADDR = 0;              // the Mailbox's second APB port (the App side)
@@ -57,7 +57,7 @@ module APB_Periph_tb;
         .PADDR(PADDR), .PSEL(sel == 4), .PENABLE(PENABLE), .PWRITE(PWRITE), .PWDATA(PWDATA), .PSTRB(PSTRB),
         .PRDATA(rd_tim), .PREADY(), .PSLVERR());
     WDT #(.LOAD_RST(32'd1000)) u_wdt (
-        .clk(clk), .reset(sys_rst), .rst_req(wdt_rst),
+        .clk(clk), .reset(sys_rst), .rst_req(wdt_rst), .warn(wdt_warn),
         .PADDR(PADDR), .PSEL(sel == 5), .PENABLE(PENABLE), .PWRITE(PWRITE), .PWDATA(PWDATA), .PSTRB(PSTRB),
         .PRDATA(rd_wdt), .PREADY(), .PSLVERR());
     PLIC u_plic (
@@ -356,6 +356,18 @@ module APB_Periph_tb;
         apb_wr(5, 12'h00C, 32'h12345678);
         apb_rd(5, 12'h008, r2);
         chk(r2 < r, 1, "WDT KICK with a wrong key is ignored");
+        // P-38: warning once COUNT <= LOAD / 2 (100 of 200), cleared by a KICK
+        apb_wr(5, 12'h00C, 32'h5A5A0002);
+        apb_rd(5, 12'h000, r);
+        chk(r[1], 0, "WDT no warning right after a KICK");
+        chk(wdt_warn, 0, "WDT warn output low after a KICK");
+        repeat (110) @(posedge clk);
+        apb_rd(5, 12'h000, r);
+        chk(r[1], 1, "WDT warning once COUNT <= LOAD / 2");
+        chk(wdt_warn, 1, "WDT warn output high");
+        apb_wr(5, 12'h00C, 32'h5A5A0002);
+        apb_rd(5, 12'h000, r);
+        chk(r[1], 0, "WDT KICK clears the warning");
         repeat (250) @(posedge clk);
         wait (!sys_rst);
         @(posedge clk);

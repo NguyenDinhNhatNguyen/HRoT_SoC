@@ -34,7 +34,7 @@ set(ROM_IMAGE ${CMAKE_CURRENT_SOURCE_DIR}/tools/rom_image.py)
 add_library(hal_sha256 STATIC hal/sha256_hal.c hal/hmac_sha256.c hal/ascon_aead.c)
 target_include_directories(hal_sha256 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/hal)
 
-# UART and GPIO drivers (P-11): static library, works for the Secure and the App world blocks.
+# UART driver (P-11): both worlds (UART0, UART1). GPIO driver (P-11): App world only since N-45 (GPIO1).
 # WDT driver: Secure world only. Mailbox driver (P-16): both worlds.
 add_library(hal_drivers STATIC hal/uart.c hal/gpio.c hal/mailbox.c hal/wdt.c)
 target_include_directories(hal_drivers PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/hal)

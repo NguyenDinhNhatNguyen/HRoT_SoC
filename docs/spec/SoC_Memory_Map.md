@@ -60,7 +60,7 @@ Cửa sổ chưa có slave trả `SLVERR`. Offset chưa dùng trong một cửa 
 
 | Offset | Tên | Truy cập | Mô tả |
 | --- | --- | --- | --- |
-| `0x00` | CTRL | RW | bit0 `EN`: ghi 1 để bật (nạp COUNT = LOAD). Đã bật thì chỉ reset mới tắt |
+| `0x00` | CTRL | RW | bit0 `EN`: ghi 1 để bật (nạp COUNT = LOAD). Đã bật thì chỉ reset mới tắt. bit1 `WARN` (chỉ đọc, từ 01/12, P-38): `EN` và COUNT ≤ LOAD/2, KICK xóa, nối ra PLIC-lite nguồn 1 |
 | `0x04` | LOAD | RW | Số chu kỳ tới hạn, mặc định 50.000.000 (1 s @ 50 MHz). Bị khóa khi `EN = 1` |
 | `0x08` | COUNT | RO | Giá trị đếm hiện tại |
 | `0x0C` | KICK | WO | Ghi `0x5A5A_0002` → nạp lại COUNT = LOAD. Giá trị khác bị bỏ qua |
@@ -130,7 +130,8 @@ Khi đặt `mtimecmp` 64-bit, ghi `MTIMECMP_HI = 0xFFFF_FFFF` trước, rồi LO
 | Nguồn | Tín hiệu | Đích |
 | --- | --- | --- |
 | UART0 | `uart0_irq` | PLIC-lite nguồn 0 |
-| Mailbox (từ App đang chờ) | `mbox_irq_s` | PLIC-lite nguồn 3 (nguồn 1 và 2 để trống) |
+| WDT sắp hết giờ (P-38) | `wdt_warn` | PLIC-lite nguồn 1, đánh thức lõi Secure đang ngủ để đá WDT |
+| Mailbox (từ App đang chờ) | `mbox_irq_s` | PLIC-lite nguồn 3 (nguồn 2 để trống) |
 | (không có) | | `irq_timer` của lõi Master nối 0 (phía Secure không còn timer) |
 | PLIC-lite | `plic_irq` | `irq_ext` của lõi Master (nối từ 27/10, I-01) |
 | TIMER1 | `timer1_irq` | `irq_timer` của lõi App (nối từ 27/10) |

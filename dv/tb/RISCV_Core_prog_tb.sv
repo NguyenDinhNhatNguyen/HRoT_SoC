@@ -12,8 +12,9 @@
 //    cancelled and repeated, or that runs when it should have been cancelled, shows up in the count
 //  - Fault window (P-24): an access to 0xF000_0000 and up gets data_err in the cycle it completes, like a
 //    SLVERR/DECERR on the SoC bus. A store there writes nothing
-//  - Each program runs three times: without stall, with random bus_stall (the pipeline must freeze correctly),
-//    and with random bus_stall plus random instr_stall (R8: the fetch waits). While instr_stall is high the
+//  - Each program runs four times: without stall, with random bus_stall (the pipeline must freeze correctly),
+//    with random bus_stall plus random instr_stall (R8: the fetch waits), and with the core clock stopped while
+//    it sleeps on WFI, gated like SoC_Top with CORE_CLOCK_GATE = 1 (P-38). While instr_stall is high the
 //    ROM answers 0xFFFF_FFFF, an illegal instruction, so a core that took it would trap and fail the program
 //  - WFI (P-37): every cycle the core sleeps on a WFI (wfi_sleep) bumps the word at SLEEP_CNT (0x3EC), and
 //    after 40 sleeping cycles in a row the testbench sets bit0 of IRQ (irq_timer) to wake the core
@@ -79,8 +80,19 @@ module RISCV_Core_prog_tb;
         end
     end
 
+    // Fourth run (P-38): the core clock goes through the same gate as SoC_Top with CORE_CLOCK_GATE = 1, stopped
+    // while the core sleeps on WFI. core_trap_test writes x13 right before a wfi and checks it after the wake-up:
+    // the write still waiting in WB must happen on the first edge after the clock comes back
+    integer      stall_mode = 0;        // 0 none, 1 bus_stall, 2 bus_stall and instr_stall, 3 gated clock (P-38)
+    wire gate_en = rst || stall_mode != 3 || !wfi_sleep;
+    reg  gate_en_l = 1'b1;
+    always @(clk or gate_en)
+        if (!clk)
+            gate_en_l = gate_en;
+    wire core_clk = clk & gate_en_l;
+
     RISCV_Core dut (
-        .clk(clk), .rst(rst), .bus_stall(bus_stall), .data_err(data_err),
+        .clk(core_clk), .rst(rst), .bus_stall(bus_stall), .data_err(data_err),
         .irq_timer(irq_timer), .irq_ext(irq_ext),
         .instr_rdata(instr_rdata), .instr_addr(instr_addr), .instr_stall(instr_stall),
         .data_rdata(data_rdata), .data_addr(data_addr), .data_wdata(data_wdata),
@@ -90,7 +102,7 @@ module RISCV_Core_prog_tb;
     );
 
     reg [1023:0] hex_file;
-    integer      i, fail_count = 0, stall_mode = 0;
+    integer      i, fail_count = 0;
 
 `ifdef HROT_COV
     // Functional coverage of the core (P-19, sim/cov.sh), only with +define+HROT_COV:
@@ -225,7 +237,7 @@ module RISCV_Core_prog_tb;
 
     // Random bus_stall on ~30% of cycles (second and third run), random instr_stall on ~30% (third run)
     always @(negedge clk) begin
-        bus_stall   <= (stall_mode != 0) && !rst && (($urandom % 10) < 3);
+        bus_stall   <= (stall_mode == 1 || stall_mode == 2) && !rst && (($urandom % 10) < 3);
         instr_stall <= (stall_mode == 2) && !rst && (($urandom % 10) < 3);
     end
 
@@ -272,6 +284,8 @@ module RISCV_Core_prog_tb;
             run_program("Random bus_stall");
             stall_mode = 2;
             run_program("Random bus_stall and instr_stall");
+            stall_mode = 3;
+            run_program("Gated clock on WFI");
         end
     endtask
 

@@ -4,6 +4,13 @@
 #include "uart.h"
 #include "hal_io.h"
 
+static uart_wait_fn g_wait;     /* .bss, NULL after crt0: plain polling */
+
+void uart_set_wait_hook(uart_wait_fn fn)
+{
+    g_wait = fn;
+}
+
 static uart_status_t wait_clear(uintptr_t base, uint32_t busy_mask)
 {
     uint32_t n;
@@ -11,6 +18,8 @@ static uart_status_t wait_clear(uintptr_t base, uint32_t busy_mask)
     for (n = UART_POLL_LIMIT; n != 0u; n--) {
         if ((HAL_RD32(base, UART_STATUS) & busy_mask) == 0u)
             return UART_OK;
+        if (g_wait != 0)
+            g_wait(base);
     }
     return UART_ERR_TIMEOUT;
 }
@@ -73,6 +82,8 @@ uart_status_t uart_flush(uintptr_t base)
     for (n = UART_POLL_LIMIT; n != 0u; n--) {
         if (HAL_RD32(base, UART_STATUS) & UART_ST_TX_IDLE)
             return UART_OK;
+        if (g_wait != 0)
+            g_wait(base);
     }
     return UART_ERR_TIMEOUT;
 }

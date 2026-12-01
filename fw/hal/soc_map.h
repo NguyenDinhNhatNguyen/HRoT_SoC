@@ -58,6 +58,8 @@
 #define UART_ST_RX_VALID     (1u << 2)
 #define UART_ST_RX_OVERRUN   (1u << 3)
 #define UART_ST_FRAME_ERR    (1u << 4)
+#define UART_IRQ_RX_VALID    (1u << 0)        /* IRQ_EN bits */
+#define UART_IRQ_TX_IDLE     (1u << 1)
 
 /* GPIO (the App world's GPIO1) */
 #define GPIO_DATA_OUT        0x00u
@@ -77,6 +79,7 @@
 #define WDT_COUNT            0x08u
 #define WDT_KICK             0x0Cu
 #define WDT_CTRL_EN          (1u << 0)
+#define WDT_CTRL_WARN        (1u << 1)        /* RO: COUNT <= LOAD / 2, cleared by a KICK (P-38) */
 #define WDT_KICK_KEY         0x5A5A0002u
 
 /* PLIC-lite: 8 level sources, lowest index wins */
@@ -84,6 +87,7 @@
 #define PLIC_ENABLE          0x04u
 #define PLIC_CLAIM           0x08u            /* 1 + index of the lowest pending and enabled source, 0 if none */
 #define PLIC_SRC_UART0       (1u << 0)
+#define PLIC_SRC_WDT         (1u << 1)        /* WDT warning, wakes the core in time to kick (P-38) */
 #define PLIC_SRC_MAILBOX     (1u << 3)
 
 /* Mailbox, same layout on both sides (Secure base SOC_MAILBOX_BASE, App base APP_MAILBOX_BASE) */
