@@ -88,6 +88,24 @@ Gồm cả thay đổi lõi cho WFI (P-37, commit `aeedeb7`). Công tắc của 
 | DE10-Standard | 4.487 ALM | 5.129 | 233.664 bit | Fmax 62,00 MHz, slack setup +3,102 ns | +0,208 ns |
 | DE10-Nano | 4.470 ALM | 5.186 | 233.664 bit | Fmax 53,89 MHz, slack setup +1,443 ns | +0,258 ns |
 
+## Build thêm board mới (01/12/2026)
+
+RTL của commit `3db5f46`, Vivado 2025.2 (lin64), firmware thử của `mkhex.py`, clock SoC 50 MHz. Chưa thử trên board nào.
+
+Basys 3, Arty S7-50 và ZedBoard dùng `fpga/xilinx/digilent/` (MMCM 100 MHz xuống 50 MHz, đã gán chân, ra file `.bit`).
+
+| Kit | Thiết bị | Logic | Thanh ghi | Bộ nhớ | Tốc độ | Hold | Công suất tổng (ước tính) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Basys 3 | `xc7a35tcpg236-1` | 5.899 LUT (28,36%) | 4.696 FF | 5 tile BRAM | WNS +2,500 ns | +0,028 ns | 0,204 W |
+| Arty S7-50 | `xc7s50csga324-1` | 5.901 LUT (18,10%) | 4.696 FF | 5 tile BRAM | WNS +1,866 ns | +0,016 ns | 0,205 W |
+| ZedBoard | `xc7z020clg484-1` | 5.898 LUT (11,09%) | 4.696 FF | 5 tile BRAM | WNS +2,255 ns | +0,029 ns | 0,240 W |
+
+Lệnh đo, chạy sau `make hex`, ba đường dẫn hex là đường dẫn tuyệt đối:
+
+- Board Digilent, trong `fpga/xilinx/digilent`: `vivado -mode batch -source build.tcl -tclargs <basys3, arty_s7_50 hoặc zedboard> <boot.hex> <zero.hex> <app.hex>`
+
+Báo cáo gốc: `fpga/reports/<kit>_*.rpt`.
+
 ## Công suất ước tính
 
 Đây là ước tính với toggle rate mặc định, không phải số đo, độ tin cậy do chính công cụ báo là thấp. Chỉ dùng để so sánh các thiết kế với nhau, không dùng làm công suất thực của chip.

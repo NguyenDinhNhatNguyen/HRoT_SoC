@@ -7,6 +7,7 @@ Cùng một RTL trong `rtl/`, mỗi hãng chỉ khác top bọc chân và constr
 | `intel/de2/` | `DE2_Top.v`, `constraints.sdc`, `de2_pins.tcl`, `build.tcl` — Terasic DE2 (Cyclone II EP2C35F672C6), Quartus II 13.0sp1 | `make de2` |
 | `xilinx/artix7/` | `Xilinx_Top.v`, `constraints.xdc`, `build.tcl` — Artix-7 xc7a35t chạy thử luồng Vivado (không có board), Vivado 2025.2 | `make xilinx PART=<part>` |
 | `xilinx/kv260/` | `KV260_Top.v`, `kv260_bd.tcl`, `kv260.xdc`, `build_kv260.tcl`, `firmware/` — Kria KV260 (xck26-sfvc784-2LV-c), clock từ PS, chân PMOD theo XDC của AMD, ra `kv260.bit`. Xem `xilinx/kv260/README.md` | `make kv260` |
+| `xilinx/digilent/` | `S7_Top.v`, `build.tcl`, `basys3.xdc`, `arty_s7_50.xdc`, `zedboard.xdc` — Basys 3, Arty S7-50, ZedBoard, Vivado 2025.2, MMCM 100 → 50 MHz, ra `.bit` (chưa thử trên board). UART0: cổng USB-UART của board, riêng ZedBoard dùng Pmod JA1 (TX), JA2 (RX) | trong thư mục đó: `vivado -mode batch -source build.tcl -tclargs <board> <boot.hex> <zero.hex> <app.hex>` |
 | `reports/` | Báo cáo đã lưu: `de2_fit_summary.txt`, `de2_fmax.txt`, `de2_power_summary.txt`, `artix7_*.rpt` (kèm `artix7_power.rpt`), `kv260_*.rpt` (kèm `kv260_power.rpt`) | chép tay từ `<hãng>/<kit>/build/` |
 
 Mặc định cả hai bản nạp firmware thử từ `dv/sw/mkhex.py` (UART 115200 baud @ 50 MHz). Muốn nạp firmware thật:
