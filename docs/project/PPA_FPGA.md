@@ -133,7 +133,7 @@ Kiểm nhanh sau mỗi lần đo DE2: bộ nhớ phải còn 233.472 bit (từ M
 
 Virtex-7 chưa đo: máy hiện tại không có chip Virtex-7 trong Vivado. Khi có license, chạy `build.tcl` của Artix-7 với `-tclargs <mã chip>`.
 
-Ảnh chụp giao diện của cả năm cấu hình ở `docs/diagrams/gui/`.
+Ảnh chụp giao diện ở `docs/diagrams/gui/`: Năm cấu hình đầu, rồi Basys 3 (`24_` tới `27_`), Arty S7-50 (`28_` tới `31_`) và ZedBoard (`32_` tới `35_`).
 
 ## SDC bàn giao ASIC
 
