@@ -88,6 +88,21 @@ Gồm cả thay đổi lõi cho WFI (P-37, commit `aeedeb7`). Công tắc của 
 | DE10-Standard | 4.487 ALM | 5.129 | 233.664 bit | Fmax 62,00 MHz, slack setup +3,102 ns | +0,208 ns |
 | DE10-Nano | 4.470 ALM | 5.186 | 233.664 bit | Fmax 53,89 MHz, slack setup +1,443 ns | +0,258 ns |
 
+## Build sau Firewall, SPI và bộ đệm mailbox (M3 đến M5, 02/12/2026)
+
+Chỉ đo DE2 và DE10-Nano (hai kit chặt timing nhất), cùng cách đo như các mục trên. Các kit khác đo lại ở N-49. Công suất chưa đo lại.
+
+| Kit | Bước | Logic | Thanh ghi | Bộ nhớ | Tốc độ | Hold |
+| --- | --- | --- | --- | --- | --- | --- |
+| DE2 | Firewall (`a6833cf`) | không lưu | không lưu | không lưu | Fmax 55,16 MHz | không lưu |
+| DE2 | SPI (`35b77a1`) | 10.859 LE (33%) | 5.146 | 233.472 bit | Fmax 54,67 MHz, slack setup +1,710 ns | +0,391 ns |
+| DE2 | Mailbox burst (`bcc1ad1`) | 13.599 LE (41%) | 7.216 | 233.472 bit | Fmax 54,31 MHz, slack setup +1,314 ns | +0,391 ns |
+| DE10-Nano | Firewall (`a6833cf`) | không lưu | không lưu | không lưu | Fmax 58,37 MHz | không lưu |
+| DE10-Nano | SPI (`35b77a1`) | 4.776 ALM (11%) | 5.395 | 233.664 bit | Fmax 56,37 MHz, slack setup +2,073 ns | +0,259 ns |
+| DE10-Nano | Mailbox burst (`bcc1ad1`) | 6.226 ALM (15%) | 7.414 | 233.664 bit | Fmax 59,22 MHz, slack setup +2,945 ns | +0,284 ns |
+
+Hai vùng đệm mailbox (2 x 32 từ, flip-flop có reset, đọc kết hợp) làm DE2 tăng 2.740 LE và 2.070 thanh ghi, DE10-Nano tăng 1.450 ALM và 2.019 thanh ghi. Nếu diện tích ASIC quá lớn thì giảm còn 16 từ (sửa chỉ số và bộ giải mã địa chỉ trong `Mailbox.v` cùng hằng `MBOX_BURST_WORDS`, hiện cố định 32), chưa chạy Genus nên chưa biết diện tích. Slack ghi theo báo cáo timing của Quartus, số của DE10-Nano không khớp công thức 20 ns trừ 1000 trên Fmax của mục trên, chưa tìm ra lý do.
+
 ## Build thêm board mới (01/12/2026)
 
 RTL của commit `3db5f46`, Vivado 2025.2 (lin64), firmware thử của `mkhex.py`, clock SoC 50 MHz. Chưa thử trên board nào.
