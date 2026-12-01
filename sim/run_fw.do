@@ -1,7 +1,8 @@
 # sim/run_fw.do -- whole-SoC testbenches of Phat's firmware and core (dv/tb/SoC_*_tb.sv). Run from sim/:
 #   vsim -c -do "set TB SoC_Fw_tb; do run_fw.do"                         Secure Boot firmware (P-13), good image
 #   vsim -c -do "set TB SoC_Fw_tb; set PLUSARGS +TAMPER; do run_fw.do"   Secure Boot firmware, tampered image
-#   vsim -c -do "set TB SoC_Fw_tb; set PLUSARGS +FAULT; do run_fw.do"    access fault on the APP_VER load (P-24)
+#   vsim -c -do "set TB SoC_Fw_tb; set PLUSARGS +HEADER; do run_fw.do"   header version changed, tag left as built (P-25)
+#   vsim -c -do "set TB SoC_Fw_tb; set PLUSARGS +FAULT; do run_fw.do"    access fault on the last App ROM load (P-24)
 #   vsim -c -do "set TB SoC_Irq_tb; do run_fw.do"                        interrupts on both cores (P-14)
 #   vsim -c -do "set TB SoC_App_tb; do run_fw.do"                        firmware of both cores (P-16), add
 #                                                                        "set PLUSARGS +TAMPER" for a tampered App ROM
@@ -10,14 +11,14 @@
 #   vsim -c -do "set TB ASIC_Top_tb; set DEFS +define+SRAM_MACRO+ROM_LOGIC; do run_fw.do"   and the ROMs as logic (P-21).
 #                                                        ROM_LOGIC needs the real firmware: SoC_Fw_tb and SoC_App_tb poke the ROMs, use ASIC_Top_tb
 # SoC_Fw_tb and SoC_App_tb need the firmware first: make fw (fw/build/firmware_imem.hex, firmware_dmem.hex,
-# app_firmware.hex). SoC_App_tb takes the golden hash from firmware_imem.hex, as built.
-# app.hex comes from dv/sw/mkhex.py, fw_golden.hex from fw/tools/golden.py app.hex,
+# app_firmware.hex). SoC_App_tb takes the App image signed by the build.
+# app.hex comes from dv/sw/mkhex.py, fw_app.hex is that App signed by fw/tools/rom_image.py pack-hex (P-25),
 # SoC_Irq_tb's own programs from dv/tests/asm/soc_irq_*.hex.
 if {![info exists TB]} {set TB SoC_Fw_tb}
 if {![info exists PLUSARGS]} {set PLUSARGS {}}
 if {![info exists DEFS]} {set DEFS {}}           ;# e.g. set DEFS +define+SRAM_MACRO: RAMs on the SRAM macro wrappers (P-21)
 if {![file exists app.hex]} {exec python ../dv/sw/mkhex.py .}
-exec python ../fw/tools/golden.py app.hex fw_golden.hex
+exec python ../fw/tools/rom_image.py pack-hex app.hex fw_app.hex
 
 if {[file exists work]} {vdel -all -lib work}
 vlib work

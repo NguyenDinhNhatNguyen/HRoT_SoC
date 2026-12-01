@@ -104,7 +104,7 @@ module IMEM_tb;
         // ---- released: fetch only ----
         @(posedge clk); #1 released = 1;
         for (int i = 1; i < WORDS; i += 7)
-            fetch(i, ref_mem[i], "fetch");               // ends on the last word (APP_VER)
+            fetch(i, ref_mem[i], "fetch");               // ends on the last word of the IMEM
         fetch(0, ref_mem[0], "fetch of the first word");
         // straight-line code never waits, also when the core stays on an address for a few cycles
         for (int i = 1; i < 40; i++) begin

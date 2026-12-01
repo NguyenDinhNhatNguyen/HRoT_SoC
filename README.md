@@ -1,21 +1,22 @@
 # HRoT_SoC
 
 SoC RISC-V hai lõi bất đối xứng với cách ly vật lý và khởi động bảo mật (Hardware Root of Trust & Secure Boot).
-Master Core băm firmware của App Core bằng SHA-256 phần cứng (CPU hoặc Secure DMA), khối Boot_Verifier tự so digest với golden hash trong Boot ROM,
-và App Core chỉ được nhả reset khi phần cứng báo VERIFIED. Firmware sai thì Boot Guard khóa App tới khi cấp nguồn lại và xóa RAM App.
+Lõi Secure (Master) chép gói firmware của lõi Main (App) vào Secure RAM, kiểm tag HMAC-SHA256 bằng khóa trong Secure ROM
+(dùng SHA-256 phần cứng) và kiểm phiên bản, rồi chép lệnh vào IMEM và nhả lõi Main. Firmware sai thì Boot Guard khóa lõi Main
+tới khi cấp nguồn lại và xóa RAM của nó cùng IMEM.
 
 ## Chạy nhanh (trong WSL, tại thư mục gốc repo)
 
 | Lệnh | Việc |
 | --- | --- |
-| `make test` | Regression toàn bộ bằng QuestaSim + SystemC (TB đơn vị, lõi, UVM, HAL, ngoại vi APB, Boot_Verifier, SoC secure boot, firmware thật của hai lõi, ngắt, access fault, top ASIC `ASIC_Top`, VP) |
+| `make test` | Regression toàn bộ bằng QuestaSim + SystemC (TB đơn vị, lõi, UVM, HAL, ngoại vi APB, IMEM, wrapper SRAM, SoC secure boot, firmware thật của hai lõi, ngắt, access fault, top ASIC `ASIC_Top`, VP) |
 | `make cov` | Coverage trên QuestaSim (code coverage và covergroup của lõi, SHA-256, APB), báo cáo ở `build/cov/` |
 | `make sim-unit` | 11 testbench đơn vị của lõi |
 | `make sim-core TB=RISCV_Core_tb` | Mô phỏng lõi (mặc định `RISCV_Core_prog_tb`) |
 | `make sim-uvm TEST=<test> SEED=<n>` | UVM AXI4-Lite (mặc định `axi4_lite_full_test`) |
-| `make sim-soc` / `make sim-ip` / `make sim-bv` | Mô phỏng toàn SoC / ngoại vi APB (SYSCSR, UART, GPIO, TIMER, WDT, PLIC, Mailbox) / Boot_Verifier và cổng nhả App |
-| `make vp` | Virtual Platform SystemC chạy HAL thật (image đúng và image bị sửa) |
-| `make fw` | Build firmware Master và App (`fw/build/firmware_imem.hex`, `firmware_dmem.hex`, `app_firmware.hex`) |
+| `make sim-soc` / `make sim-ip` | Mô phỏng toàn SoC / ngoại vi APB (SYSCSR, UART, GPIO, TIMER, WDT, PLIC, Mailbox) |
+| `make vp` | Virtual Platform SystemC chạy HAL và firmware Secure Boot thật (firmware hợp lệ và firmware bị sửa) |
+| `make fw` | Build firmware Master và App (`fw/build/firmware_imem.hex`, `firmware_dmem.hex`, `app_firmware.hex` là gói App đã ký) |
 | `make de2` | Quartus II 13.0sp1 cho DE2 (Cyclone II), kết quả trong `fpga/intel/de2/build` |
 | `make xilinx PART=<part>` | Vivado 2025.2 cho Artix-7 thử, kết quả trong `fpga/xilinx/artix7/build` |
 | `make kv260` | Vivado 2025.2 cho Kria KV260, ra `fpga/xilinx/kv260/build/kv260.bit` |
@@ -33,9 +34,9 @@ Mỗi testbench in một dòng tổng kết bằng tiếng Anh (`... RESULT: PAS
 HRoT_SoC/
 ├── rtl/            RTL dùng chung cho mô phỏng và FPGA (xem rtl/README.md)
 │   ├── core/       lõi RV32I 5 tầng, có Zicsr và trap máy
-│   ├── bus/        AXI4-Lite master/slave, cầu AXI→APB, bộ giải mã APB, Secure DMA và tường lửa
-│   ├── periph/     SYSCSR, Boot_Verifier, UART, GPIO, TIMER, WDT, PLIC-lite, Mailbox, FIFO
-│   ├── mem/        Boot ROM, RAM, ROM App hai cổng
+│   ├── bus/        AXI4-Lite master/slave, cầu AXI→APB, bộ giải mã APB
+│   ├── periph/     SYSCSR, UART, GPIO, TIMER, WDT, PLIC-lite, Mailbox, FIFO
+│   ├── mem/        Boot ROM, RAM, ROM App hai cổng, IMEM, wrapper SRAM và ROM logic cho ASIC
 │   ├── crypto/     lõi SHA-256 và vỏ AXI
 │   └── top/        RISCV_Core.v, SoC_Top.v
 ├── dv/             kiểm chứng (xem dv/README.md)

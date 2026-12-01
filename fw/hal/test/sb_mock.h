@@ -1,5 +1,6 @@
-/* Models for the Secure Boot host test: App ROM (read by the CPU hash), Boot ROM golden slot, SYSCSR, UART0,
- * GPIO0, Secure side of the Mailbox (P-16) and WDT (04/11). SHA-256 itself is sha256_mock.c.
+/* Models for the Secure Boot host test: App ROM (holding the signed image), IMEM, SYSCSR, UART0, GPIO0,
+ * Secure side of the Mailbox (P-16) and WDT (04/11). SHA-256 itself is sha256_mock.c.
+ * The Boot ROM golden slot was removed when the image got its own HMAC tag (P-25, 01/12).
  * The Secure DMA model was removed with the DMA (30/11), the Boot_Verifier model when the firmware stopped
  * using it (P-25, 30/11): any access to either block now counts as a bad access */
 #ifndef SB_MOCK_H
@@ -9,9 +10,7 @@
 typedef struct {
     /* configuration */
     uint8_t  app_rom[4096];             /* App ROM image, bytes in memory order (= the .bin) */
-    uint8_t  golden[32];                /* digest stored at SB_GOLDEN_ADDR (read back as big-endian words) */
     int      bus_err_word;              /* >= 0: reading this App ROM word gives a bus error (SLVERR) */
-    int      golden_bus_err;            /* 1: reading the golden slot gives a bus error (SLVERR) */
     int      zero_never_done;           /* 1: Boot Guard zeroization never finishes */
     int      app_run_stuck;             /* 1: SYSCSR never takes APP_RUN */
     /* SYSCSR state */

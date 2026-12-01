@@ -90,15 +90,18 @@ check "SoC macro RAM: good image"   $LOG/soc_macro.log "RESULT: PASS"
 check "SoC macro RAM: tampered"     $LOG/soc_macro_tamper.log "RESULT: PASS"
 # Real Secure Boot firmware on the SoC (P-13): needs the RISC-V toolchain for make fw
 if command -v riscv64-unknown-elf-gcc > /dev/null && make -s fw            > $LOG/fw_build.log 2>&1; then
-    python3 fw/tools/golden.py sim/app.hex sim/fw_golden.hex > /dev/null
+    python3 fw/tools/rom_image.py pack-hex sim/app.hex sim/fw_app.hex > /dev/null
     (cd sim && "$QUESTA" -c -do "set TB SoC_Fw_tb; do run_fw.do" < /dev/null)             > $LOG/fw.log 2>&1
     check "SoC: firmware, good image"   $LOG/fw.log        "SoC_Fw_tb RESULT: PASS"
     (cd sim && "$QUESTA" -c -do "set TB SoC_Fw_tb; set PLUSARGS +TAMPER; do run_fw.do" < /dev/null) > $LOG/fw_tamper.log 2>&1
     check "SoC: firmware, tampered"     $LOG/fw_tamper.log "SoC_Fw_tb RESULT: PASS"
-    # Access fault on the APP_VER load (P-24): the trap handler must lock the App out
+    # Header changed with the tag left as built (P-25): the tag covers the header, the App is locked out
+    (cd sim && "$QUESTA" -c -do "set TB SoC_Fw_tb; set PLUSARGS +HEADER; do run_fw.do" < /dev/null) > $LOG/fw_header.log 2>&1
+    check "SoC: firmware, header edited" $LOG/fw_header.log "SoC_Fw_tb RESULT: PASS"
+    # Access fault on the last App ROM load (P-24): the trap handler must lock the App out
     (cd sim && "$QUESTA" -c -do "set TB SoC_Fw_tb; set PLUSARGS +FAULT; do run_fw.do" < /dev/null) > $LOG/fw_fault.log 2>&1
     check "SoC: firmware, access fault" $LOG/fw_fault.log "SoC_Fw_tb RESULT: PASS"
-    # Both cores' real firmware with the golden hash from the build (P-16)
+    # Both cores' real firmware, App image signed by the build (P-16, P-25)
     (cd sim && "$QUESTA" -c -do "set TB SoC_App_tb; do run_fw.do" < /dev/null)             > $LOG/app.log 2>&1
     check "SoC: App firmware, good"     $LOG/app.log       "SoC_App_tb RESULT: PASS"
     (cd sim && "$QUESTA" -c -do "set TB SoC_App_tb; set PLUSARGS +TAMPER; do run_fw.do" < /dev/null) > $LOG/app_tamper.log 2>&1

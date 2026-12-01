@@ -9,13 +9,14 @@ Writes the modules ROM_Image_Boot (2048 x 32) and ROM_Image_App (1024 x 32): a c
 (case on the word address, zero words left to the default). rtl/mem/ROM_Logic.v wraps them with the ports of
 Dual_Port_ROM. An SRAM macro cannot be a ROM (it has no content at power-up), so for the ASIC the
 firmware is synthesized as logic. The file is generated for each firmware build and never committed
-(build/ is ignored). Same hex format as golden.py ('@' markers and // comments are allowed).
+(build/ is ignored). Same hex format as rom_image.py ('@' markers and // comments are allowed).
 """
 import os
 import sys
 
+sys.dont_write_bytecode = True        # no __pycache__ in the source tree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from golden import read_hex  # noqa: E402  (also checks that a word lies inside the ROM)
+from rom_image import read_hex  # noqa: E402  (also checks that a word lies inside the ROM)
 
 
 def module(name, hex_path, bits):

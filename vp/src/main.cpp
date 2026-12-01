@@ -67,18 +67,16 @@ int sc_main(int argc, char* argv[]) {
     bus.port(7).bind(imem.target_socket);
 
     app_rom.load_hex(argv[1]);
-    // "Sign" the whole 4 KB ROM as I-04 says (unused words stay zero), before any tampering.
-    // The golden hash goes into the Boot ROM, where the CPU reads it over the bus like the RTL firmware does
+    // Built-in scenario: "sign" the whole 4 KB ROM (unused words stay zero), before any tampering. The golden
+    // hash goes into the Boot ROM at vp_map::GOLDEN. --fw: the image carries its own HMAC tag (P-25)
     cpu.app_len = app_rom.mem.size();
     uint8_t golden[32];
     sha256_ref(app_rom.mem.data(), cpu.app_len, golden);
     std::memcpy(&boot_rom.mem[vp_map::GOLDEN], golden, 32);
-    // The slot the real firmware reads (P-13): 8 big-endian words H0..H7 (I-03), so each word's bytes are reversed
-    for (int i = 0; i < 32; i++)
-        boot_rom.mem[SB_GOLDEN_ADDR + i] = golden[(i & ~3) + 3 - (i & 3)];
     cpu.fw_mode = fw;
     if (tamper) {
-        app_rom.mem[0] ^= 0x01;
+        // --fw: the App ROM holds a signed image (P-25), byte 32 is the first code byte, so the tag fails
+        app_rom.mem[fw ? 32 : 0] ^= 0x01;
         std::printf("[Tamper] Flipped one bit in the App ROM\n");
     }
 

@@ -6,11 +6,10 @@ Tài liệu này nêu tài sản cần bảo vệ, kẻ tấn công được gi�
 
 | Tài sản | Vị trí | Vì sao cần bảo vệ |
 | --- | --- | --- |
-| Golden hash của firmware App | Boot ROM `0x0000_0FE0` (chỉ đọc) | Chuẩn để so, sửa được là qua mặt được secure boot |
 | Mã secure boot | Boot ROM `0x0000_0000` | Gốc tin cậy, chạy trước mọi mã khác |
-| Firmware App | ROM App `0x6000_0000` | Thứ cần được xác minh trước khi chạy |
-| Khóa HMAC (thiết kế mới) | Secure ROM | Xác thực nguồn gốc firmware, không chỉ toàn vẹn |
-| Ngưỡng phiên bản (thiết kế mới) | Hằng trong Secure ROM (`FW_IMAGE_MIN_VERSION`) | Chống chạy lại firmware cũ có lỗi |
+| Gói firmware App (header, lệnh, tag HMAC) | ROM App `0x6000_0000` (đóng vai flash) | Thứ cần được xác minh trước khi chạy. Tag che cả header nên không đổi được phiên bản hay độ dài |
+| Khóa HMAC | Secure ROM, `.rodata` của firmware Secure (`fw/secure_boot/fw_key.h`, khóa thử vì repo công khai) | Xác thực nguồn gốc firmware, không chỉ toàn vẹn. Lộ khóa là ký được firmware giả |
+| Ngưỡng phiên bản | Hằng trong Secure ROM (`FW_IMAGE_MIN_VERSION`, biến CMake `FW_MIN_VERSION`) | Chống chạy lại firmware cũ có lỗi |
 | RAM Secure | `0x1000_0000` | Chứa trạng thái của thế giới Secure |
 | Cờ khóa Boot Guard | SYSCSR `GUARD.LOCK` | Giữ App bị cô lập sau khi phát hiện firmware xấu |
 
@@ -32,9 +31,9 @@ Hai thế giới: **Secure** (lõi Master, bus AXI, ngoại vi APB, SHA-256) là
 | SR-01 | Lõi App giữ trong reset cho tới khi firmware Secure nhả | `SYSCSR.v`: `app_run` reset về 0, `app_rst = sys_rst_q \| ~app_run \| lock_q` | `SoC_Top_tb` (App chỉ chạy sau secure boot), `APB_Periph_tb` |
 | SR-02 | (Đã gỡ 01/12) Cổng nhả bằng phần cứng | Bỏ cùng Boot_Verifier, xem L1 | |
 | SR-03 | (Đã gỡ 01/12) Kết quả xác minh do phần cứng tự tính | Bỏ cùng Boot_Verifier, xem L1 | |
-| SR-04 | Golden hash không sửa được | `Dual_Port_ROM.v` không có đường ghi, ghi vào ROM trả `SLVERR` | `SoC_Top_tb` (ghi ROM App và Boot ROM trả `SLVERR`) |
+| SR-04 | Khóa HMAC và mã secure boot không sửa được, firmware App bị sửa (cả header) thì bị từ chối | `Dual_Port_ROM.v` không có đường ghi, ghi vào ROM trả `SLVERR`. Firmware Secure tính HMAC-SHA256 trên header, lệnh và so với tag trong gói (từ 01/12, P-25) | `SoC_Top_tb` (ghi ROM App và Boot ROM trả `SLVERR`), `SoC_Fw_tb +TAMPER` (sửa lệnh), `SoC_Fw_tb +HEADER` (sửa phiên bản), `sb_host_test` S2, S8, S14, S22, S23 |
 | SR-05 | Firmware xấu bị khóa vĩnh viễn tới khi cấp nguồn lại, RAM App và IMEM bị xóa | `SYSCSR.v`: `lock_q` chỉ xóa bởi `por_rst`, FSM zeroization xóa RAM App và IMEM cùng lượt | `APB_Periph_tb` (LOCK, quét RAM, giữ qua SW reset), `SoC_Top_tb +TAMPER`, `SoC_Fw_tb +TAMPER` |
-| SR-06 | Chống chạy lại firmware cũ | Firmware Secure so phiên bản với ngưỡng trong Secure ROM (thiết kế mới, `fw/hal/fw_image.h`) | Test của firmware: TBD |
+| SR-06 | Chống chạy lại firmware cũ | Firmware Secure so phiên bản trong header (đã qua kiểm tag) với `FW_IMAGE_MIN_VERSION` (từ 01/12, `fw/hal/fw_image.h`) | `sb_host_test` S20 |
 | SR-07 | (Đã gỡ 01/12) Khóa đọc KEY sau khi dùng | Bỏ cùng Boot_Verifier, xem L3 | |
 | SR-08 | (Đã gỡ 01/12) Tường lửa của Secure DMA | Bỏ cùng Secure DMA | |
 | SR-09 | Lõi App không chạm tài nguyên Secure | Bus App riêng (RAM, UART1, GPIO1, TIMER1, Mailbox), không nối vào AXI Secure | `SoC_App_tb`, đọc `SoC_Top.v` mục thế giới App |

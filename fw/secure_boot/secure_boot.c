@@ -2,22 +2,28 @@
  * secure_boot.c -- Secure Boot of the Master Core (see secure_boot.h)
  *
  * 1. UART0 log on, WDT on (1 s), SHA-256 self-test (NIST vectors, CPU through the HAL)
- * 2. Clear SYSCSR.BUS_ERR, copy the whole 4 KB App ROM into Secure RAM (one word read each), then hash
- *    that copy, so the digest is sha256sum of the .bin. The ROM is not read again
- * 3. Read the golden hash from the Boot ROM, then check SYSCSR.BUS_ERR once more (N-36)
- * 4. Compare with the golden hash (constant time)
- * 5. Log APP_VER from the last word of the copy, write the verified copy to the IMEM, then
- *    APP_CTRL.APP_RUN = 1, and APP_RUN must read back 1. The release is this firmware's decision alone
- * 6. Result on the GPIO0 LEDs, UART drained
- * Every failure (self-test, bus error, SHA-256 error, hash mismatch, APP_RUN not taken) ends in Boot Guard
- * LOCK: the App is held until POR and its RAM is cleared (fail-safe, Nguyen's note on P-13, 04/11). If LOCK does not
- * finish the result is SB_HW_ERROR. A hang anywhere is caught by the WDT, and LOCK survives its reset.
+ * 2. Clear SYSCSR.BUS_ERR, copy the whole 4 KB App ROM into Secure RAM (one word read each). The ROM is
+ *    not read again, so what gets checked is what the App Core runs
+ * 3. Header check (fw_image.h: magic, format, lengths), the tag must lie inside the 4 KB
+ * 4. HMAC-SHA256 with the key of fw_key.h over header || code || data, compared with the tag of the
+ *    image (constant time). The tag is logged as "App tag <64 hex digits>"
+ * 5. Version of the header against FW_IMAGE_MIN_VERSION (anti-rollback floor built into the Secure ROM)
+ * 6. A data section is refused until the Secure core can write the Normal RAM (Firewall, N-42)
+ * 7. Code to the IMEM from address 0, the rest of the 4 KB IMEM cleared, then APP_CTRL.APP_RUN = 1,
+ *    and APP_RUN must read back 1. The release is this firmware's decision alone
+ * 8. Result on the GPIO0 LEDs, UART drained
+ * Every failure ends in Boot Guard LOCK: the App is held until POR and its RAM is cleared (fail-safe,
+ * Nguyen's note on P-13, 04/11). If LOCK does not finish the result is SB_HW_ERROR. A hang anywhere is
+ * caught by the WDT, and LOCK survives its reset.
  * A trap goes to secure_boot_trap() (P-24): logged, then the same LOCK as any failure.
  * After the boot, main() kicks the WDT for ever and, after a release, secure_boot_relay_app() logs
  * the App's Mailbox words on UART0 (P-16).
  */
 #include "secure_boot.h"
 #include "sha256_hal.h"
+#include "hmac_sha256.h"
+#include "fw_image.h"
+#include "fw_key.h"
 #include "mailbox.h"
 #include "uart.h"
 #include "gpio.h"
@@ -45,22 +51,6 @@ static void log_hex(uint32_t v)
 static uint32_t load_be32(const uint8_t *p)
 {
     return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | (uint32_t)p[3];
-}
-
-/* Read the golden hash from the Boot ROM with word loads (works on the RTL, the VP and the host test).
- * Word i is H_i, big-endian: its top byte is digest byte 4i (I-03) */
-static void read_golden(uint8_t golden[SHA256_DIGEST_SIZE])
-{
-    uint32_t i;
-    uint32_t w;
-
-    for (i = 0u; i < SHA256_DIGEST_SIZE / 4u; i++) {
-        w = HAL_RD32(SB_GOLDEN_ADDR, 4u * i);
-        golden[4u * i]      = (uint8_t)(w >> 24);
-        golden[4u * i + 1u] = (uint8_t)(w >> 16);
-        golden[4u * i + 2u] = (uint8_t)(w >> 8);
-        golden[4u * i + 3u] = (uint8_t)w;
-    }
 }
 
 static sb_result_t finish(sb_result_t r)
@@ -110,9 +100,12 @@ static int bus_error_seen(void)
 
 sb_result_t secure_boot_run(void)
 {
-    uint8_t digest[SHA256_DIGEST_SIZE];
-    uint8_t golden[SHA256_DIGEST_SIZE];
+    const fw_image_hdr_t *hdr = (const fw_image_hdr_t *)sb_image;
+    const uint8_t *bytes = (const uint8_t *)sb_image;
+    uint8_t tag[HMAC_SHA256_TAG_SIZE];
     sha256_status_t st;
+    uint32_t tag_off;
+    uint32_t code_words;
     uint32_t i;
 
     uart_init(SOC_UART0_BASE, UART_BAUD_DIV_DEFAULT);
@@ -127,30 +120,34 @@ sb_result_t secure_boot_run(void)
         sb_image[i] = HAL_RD32(SOC_APP_ROM_BASE, 4u * i);
     if (bus_error_seen())
         return fail(SB_BUS_ERROR, "Bus error while reading the App ROM");
-    st = sha256_digest(sb_image, SB_APP_ROM_SIZE, digest);      /* little-endian core: bytes as in the .bin */
+
+    if (!fw_image_hdr_ok(hdr) || fw_image_tag_off(hdr) > SB_APP_ROM_SIZE - FW_IMAGE_TAG_SIZE)
+        return fail(SB_LOCKED, "Bad image header");
+    tag_off = fw_image_tag_off(hdr);
+
+    /* Little-endian core: the bytes of sb_image are the bytes of the image as built */
+    st = hmac_sha256(fw_key, FW_KEY_SIZE, sb_image, tag_off, tag);
     wdt_kick();
-
     if (st != SHA256_OK)
-        return fail(SB_HW_ERROR, "SHA-256 error while hashing");
-
-    log_str("App ROM hash ");
-    for (i = 0u; i < SHA256_DIGEST_SIZE; i += 4u)
-        log_hex(load_be32(&digest[i]));
+        return fail(SB_HW_ERROR, "SHA-256 error while checking the tag");
+    log_str("App tag ");
+    for (i = 0u; i < HMAC_SHA256_TAG_SIZE; i += 4u)
+        log_hex(load_be32(&tag[i]));
     log_str("\n");
+    if (sha256_compare(tag, &bytes[tag_off], HMAC_SHA256_TAG_SIZE) != 0)
+        return fail(SB_LOCKED, "Tag mismatch");
 
-    read_golden(golden);
-    if (bus_error_seen())
-        return fail(SB_BUS_ERROR, "Bus error while reading the golden hash");
-    if (sha256_compare(digest, golden, SHA256_DIGEST_SIZE) != 0)
-        return fail(SB_LOCKED, "Hash mismatch");
-
-    /* APP_VER is logged here, the version check comes with the signed image (P-35) */
     log_str("App version ");
-    log_hex(sb_image[SB_APP_VER_OFF / 4u]);
+    log_hex(hdr->version);
     log_str("\n");
+    if (hdr->version < FW_IMAGE_MIN_VERSION)
+        return fail(SB_LOCKED, "Version below the floor");
+    if (hdr->data_len != 0u)
+        return fail(SB_LOCKED, "Data section not supported yet");
 
+    code_words = hdr->code_len / 4u;
     for (i = 0u; i < SB_APP_ROM_SIZE / 4u; i++)
-        HAL_WR32(SOC_IMEM_BASE, 4u * i, sb_image[i]);
+        HAL_WR32(SOC_IMEM_BASE, 4u * i, i < code_words ? sb_image[FW_IMAGE_HDR_SIZE / 4u + i] : 0u);
     wdt_kick();
     if (bus_error_seen())
         return fail(SB_BUS_ERROR, "Bus error while writing the IMEM");

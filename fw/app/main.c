@@ -1,8 +1,8 @@
 /*
  * main.c -- App Core demo firmware (P-16)
  *
- * Runs only after Secure Boot has hashed the App ROM (this image, padded to 4 KB) and released
- * the App Core.
+ * Runs from the IMEM, only after Secure Boot has checked the HMAC tag of the signed image in the App ROM,
+ * copied its code to the IMEM and released the App Core (P-25).
  * 1. UART1 says "App running" (UART1 has no pin on the DE2, it shows in simulation)
  * 2. APP_MSG_HELLO to the Secure world through the Mailbox, the Master logs it on UART0
  * 3. Running light on the GPIO1 LEDs (LEDG[8:1] on the DE2), one step every APP_STEP_TICKS of

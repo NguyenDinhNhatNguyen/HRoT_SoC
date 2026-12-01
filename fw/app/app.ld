@@ -1,13 +1,13 @@
 /*
  * app.ld -- memory map of the App Core demo firmware (P-16)
  *
- * The App Core fetches from the App ROM (port A) but its loads and stores only reach the App
- * world APB (0x4xxx_xxxx) and the App RAM (every other address, 4 KB aliased). It has no data
- * path to its ROM and the App RAM is not preloaded, so the firmware must not have .rodata or
- * initialised .data: the ASSERTs below stop the build if the compiler emits any.
+ * The App Core fetches from the IMEM, where the Secure firmware copies the code of the signed image
+ * (fw/hal/fw_image.h). Its loads and stores only reach the App world APB (0x4xxx_xxxx) and the App RAM
+ * (every other address, 4 KB aliased). It has no data path to its code and the Secure core cannot
+ * write the App RAM yet (Firewall, N-42), so the firmware must not have .rodata or initialised .data:
+ * the ASSERTs below stop the build if the compiler emits any.
  *
- *   ROM  0x0000_0000  4 KB   .text                 -> app_firmware.hex (padded to 4 KB, hashed whole, I-04)
- *        0x0000_0FFC  4 B    APP_VER, written by fw/tools/rom_image.py (Boot_Verifier anti-rollback, I-04)
+ *   ROM  0x0000_0000  4 KB - 64  .text            -> app_firmware.hex (header, code, tag in the 4 KB App ROM)
  *   RAM  0x1000_0000  4 KB   .bss (cleared by crt0), then the 1 KB stack
  */
 OUTPUT_ARCH(riscv)
@@ -15,7 +15,7 @@ ENTRY(_start)
 
 MEMORY
 {
-    ROM (rx)  : ORIGIN = 0x00000000, LENGTH = 4K - 4      /* the last word holds APP_VER */
+    ROM (rx)  : ORIGIN = 0x00000000, LENGTH = 4K - 64     /* the image header and tag share the 4 KB App ROM */
     RAM (rw)  : ORIGIN = 0x10000000, LENGTH = 4K
 }
 
@@ -63,4 +63,4 @@ SECTIONS
 }
 
 ASSERT(SIZEOF(.rodata) == 0, "App firmware has .rodata, but the App Core cannot read its ROM as data")
-ASSERT(SIZEOF(.data) == 0, "App firmware has initialised .data, but the App RAM is not preloaded")
+ASSERT(SIZEOF(.data) == 0, "App firmware has initialised .data, but Secure Boot refuses a data section until the Firewall (N-42)")

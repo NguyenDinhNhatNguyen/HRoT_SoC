@@ -1,10 +1,11 @@
 `timescale 1ns/1ps
 // SoC_App_tb: the real firmware of both cores on the whole SoC, straight from the build (P-16).
-//  - Boot ROM = fw/build/firmware_imem.hex with the golden hash already at 0xFE0 (the I-04 build step,
-//    nothing is patched in here), RAM = firmware_dmem.hex, App ROM = fw/build/app_firmware.hex (4 KB)
+//  - Boot ROM = fw/build/firmware_imem.hex, RAM = firmware_dmem.hex, App ROM = fw/build/app_firmware.hex:
+//    the App signed by the build (header, code, HMAC tag, P-25), nothing is patched in here
 //  - default run : Secure Boot releases the App, the App says "App running" on UART1, sends APP_MSG_HELLO
 //    and then one APP_MSG_STEP per LED step through the Mailbox, the Master logs them on UART0, GPIO1 runs
-//  - +TAMPER     : one App ROM bit flipped after the load, the Master locks the App out and the App never runs
+//  - +TAMPER     : one bit of the first code word flipped after the load, the tag no longer matches, the Master
+//    locks the App out and the App never runs
 //  - The release is the Secure firmware's decision (P-25, 30/11)
 //  - TIMER1 is moved forward by the testbench while the App runs, so a 0.25 s LED step takes about
 //    100,000 cycles instead of 12.5 million (the firmware only looks at the elapsed time)
@@ -37,7 +38,7 @@ module SoC_App_tb;
             tamper = 1;
         #1;
         if (tamper)
-            dut.app_rom.rom[0] = dut.app_rom.rom[0] ^ 32'h1;
+            dut.app_rom.rom[8] = dut.app_rom.rom[8] ^ 32'h1;   // first code word, after the 8-word header
     end
 
     // TIMER1 fast-forward: 125,000 ticks every 1,000 cycles once the App runs

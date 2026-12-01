@@ -61,9 +61,9 @@ Chân của `sram_2k_macro`: `CLK`, `CEN`, `WEN`, `A[9:0]`, `D[31:0]`, `Q[31:0]`
 | Bộ nhớ của `SoC_Top` | Cổng cần | Ghép với macro |
 | --- | --- | --- |
 | `master_ram`, `app_ram` (`Data_Memory`) | 1 cổng đọc ghi, có `wstrb` | Vừa một macro, cần wrapper cho byte enable (macro không có chân tương ứng) |
-| `boot_rom`, `app_rom` (`Dual_Port_ROM`) | 2 cổng đọc cùng lúc (A: lấy lệnh, B: AXI và Boot_Verifier) | Một macro chỉ có một cổng nên cần hai macro chứa cùng nội dung, hoặc chia thời gian truy cập (đổi thiết kế) |
+| `boot_rom`, `app_rom` (`Dual_Port_ROM`) | 2 cổng đọc cùng lúc (A: lấy lệnh, B: AXI. Boot_Verifier dùng chung cổng B tới khi gỡ 01/12) | Một macro chỉ có một cổng nên cần hai macro chứa cùng nội dung, hoặc chia thời gian truy cập (đổi thiết kế) |
 
-Chưa biết diện tích, thời gian truy cập và lớp kim loại chắn của macro: các số này nằm ở `.lib`, `.lef` trên server. Macro cho `Q` ra ở chu kỳ sau, khác bộ nhớ đọc cạnh xuống hiện tại. Phát xác nhận 09/11: lõi đã chịu được trễ này theo I-09, không phải sửa thêm. Ở cổng lệnh uncore giữ `instr_stall = 1` trong chu kỳ chờ `Q`, ở cổng dữ liệu giữ `bus_stall = 1`. Phần còn lại thuộc uncore: wrapper byte enable cho RAM, và với ROM hai cổng thì chọn hai macro cùng nội dung hoặc một macro chia thời gian (lõi chờ bằng `instr_stall` khi cổng AXI hoặc Boot_Verifier đang đọc).
+Chưa biết diện tích, thời gian truy cập và lớp kim loại chắn của macro: các số này nằm ở `.lib`, `.lef` trên server. Macro cho `Q` ra ở chu kỳ sau, khác bộ nhớ đọc cạnh xuống hiện tại. Phát xác nhận 09/11: lõi đã chịu được trễ này theo I-09, không phải sửa thêm. Ở cổng lệnh uncore giữ `instr_stall = 1` trong chu kỳ chờ `Q`, ở cổng dữ liệu giữ `bus_stall = 1`. Phần còn lại thuộc uncore: wrapper byte enable cho RAM, và với ROM hai cổng thì chọn hai macro cùng nội dung hoặc một macro chia thời gian (lõi chờ bằng `instr_stall` khi cổng AXI đang đọc, Boot_Verifier đã gỡ 01/12).
 
 ## Chạy Genus trên server trường (P-20)
 

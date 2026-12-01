@@ -1,16 +1,19 @@
-/* Secure Boot (P-13) unit test on the host: secure_boot_run() against models of the App ROM,
- * the Boot ROM golden slot, SYSCSR, UART0, GPIO0 (sb_mock.c) and SHA-256 (sha256_mock.c).
- * Covers the paths that are hard to reach on the RTL: bus error while hashing, broken SHA core,
- * Boot Guard that never finishes, SHA-256 that stops while hashing the App ROM,
- * the relay of the App's Mailbox words to UART0 after a release (P-16), since 04/11 the WDT and
- * Boot Guard LOCK on every failure path, and APP_RUN read back after the release.
- * Boot_Verifier is no longer used (P-25, 30/11): sb_mock.c counts any access to it as a bad access.
+/* Secure Boot (P-13, P-25) unit test on the host: secure_boot_run() against models of the App ROM,
+ * the IMEM, SYSCSR, UART0, GPIO0 (sb_mock.c) and SHA-256 (sha256_mock.c).
+ * Since 01/12 the App ROM holds the signed image of fw_image.h. The test signs it with a reference
+ * HMAC built on sha256_ref, independent of hmac_sha256.c, and checks the header, tag, version and
+ * data section paths, plus the paths that are hard to reach on the RTL: bus errors, broken SHA core,
+ * Boot Guard that never finishes, SHA-256 that stops during the HMAC, the relay of the App's Mailbox
+ * words to UART0 after a release (P-16), the WDT and APP_RUN read back after the release.
+ * Any access outside the models (Boot_Verifier, Secure DMA, golden slot...) counts as a bad access.
  * Prints "SB RESULT: PASS|FAIL". */
 #include "secure_boot.h"
 #include "sb_mock.h"
 #include "sha256_mock.h"
 #include "sha256_ref.h"
 #include "soc_map.h"
+#include "fw_image.h"
+#include "fw_key.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -29,17 +32,46 @@ static int g_pass = 0;
         }                                                   \
     } while (0)
 
-/* A 4 KB App image with some code-like words, the rest zero (like a real App ROM) */
-static void make_image(void)
+#define CODE_LEN  16u                 /* the default image: 4 code words, no data */
+
+static uint32_t g_tag_off;            /* where the tag of the image under test starts */
+
+/* Reference HMAC-SHA256 with a 32-byte key, built on sha256_ref (RFC 2104) */
+static void ref_hmac(const uint8_t key[32], const uint8_t *msg, uint32_t len, uint8_t out[32])
 {
-    static const uint32_t words[] = { 0x02a00093u, 0x00102023u, 0x0000006fu, 0x12345678u };
+    static uint8_t buf[64 + 4096];
+    uint8_t inner[32];
+    uint32_t i;
+
+    for (i = 0; i < 64u; i++)
+        buf[i] = (uint8_t)((i < 32u ? key[i] : 0u) ^ 0x36u);
+    memcpy(&buf[64], msg, len);
+    sha256_ref(buf, 64u + len, inner);
+    for (i = 0; i < 64u; i++)
+        buf[i] = (uint8_t)((i < 32u ? key[i] : 0u) ^ 0x5Cu);
+    memcpy(&buf[64], inner, 32);
+    sha256_ref(buf, 96u, out);
+}
+
+/* Signed image in the App ROM: header || code || data || tag, the rest of the 4 KB zero */
+static void build_image(uint32_t version, uint32_t data_len, const uint8_t *key)
+{
+    static const uint32_t code[] = { 0x02a00093u, 0x00102023u, 0x0000006fu, 0x12345678u };
+    uint32_t hdr[8] = { FW_IMAGE_MAGIC, FW_IMAGE_FORMAT, version, CODE_LEN, data_len, 0u, 0u, 0u };
     uint32_t i;
 
     memset(g_sb.app_rom, 0, sizeof g_sb.app_rom);
-    for (i = 0; i < 4; i++)
-        memcpy(&g_sb.app_rom[4 * i], &words[i], 4);
-    g_sb.app_rom[SB_APP_VER_OFF] = 1u;                              /* APP_VER = 1 in the last word (I-04) */
-    sha256_ref(g_sb.app_rom, sizeof g_sb.app_rom, g_sb.golden);     /* golden = sha256sum of the .bin */
+    memcpy(g_sb.app_rom, hdr, sizeof hdr);
+    memcpy(&g_sb.app_rom[FW_IMAGE_HDR_SIZE], code, CODE_LEN);
+    for (i = 0; i < data_len; i++)
+        g_sb.app_rom[FW_IMAGE_HDR_SIZE + CODE_LEN + i] = (uint8_t)(0xD0u + i);
+    g_tag_off = FW_IMAGE_HDR_SIZE + CODE_LEN + data_len;
+    ref_hmac(key, g_sb.app_rom, g_tag_off, &g_sb.app_rom[g_tag_off]);
+}
+
+static void make_image(void)
+{
+    build_image(1u, 0u, fw_key);
 }
 
 static void reset_all(void)
@@ -50,12 +82,33 @@ static void reset_all(void)
     make_image();
 }
 
-/* The CPU read every App ROM word once and hashed its copy: 64 data blocks plus the padding block after
- * the 4 self-test blocks */
+/* SHA-256 blocks of a message of n bytes, padding included */
+static uint32_t blocks(uint32_t n)
+{
+    return (n + 9u + 63u) / 64u;
+}
+
+/* The CPU read every App ROM word once, then the HMAC ran on the copy: the inner hash over
+ * key block || header || code, the outer hash over key block || inner digest, after the 4 self-test blocks */
 static void check_cpu_hash(void)
 {
+    uint32_t want = 4u + blocks(64u + g_tag_off) + blocks(64u + 32u);
+
     CHECK(g_sb.rom_reads == 1024u, "CPU read %u App ROM words, expected 1024", g_sb.rom_reads);
-    CHECK(g_mock.n_start == 4u + 65u, "SHA-256 started %u times (4 self-test + 65 App ROM)", g_mock.n_start);
+    CHECK(g_mock.n_start == want, "SHA-256 started %u times, expected %u", g_mock.n_start, want);
+}
+
+/* IMEM after a release: the code of the image from address 0, every other word zero */
+static int imem_holds_code(const uint8_t *image)
+{
+    uint32_t i;
+
+    if (memcmp(g_sb.imem, &image[FW_IMAGE_HDR_SIZE], CODE_LEN) != 0)
+        return 0;
+    for (i = CODE_LEN; i < sizeof g_sb.imem; i++)
+        if (g_sb.imem[i] != 0u)
+            return 0;
+    return 1;
 }
 
 static void hex_of(const uint8_t *d, char *o)
@@ -64,7 +117,7 @@ static void hex_of(const uint8_t *d, char *o)
         sprintf(o + 2 * i, "%02x", d[i]);
 }
 
-/* S1: good image -> App released, hash printed, nothing locked */
+/* S1: good image -> App released, tag printed, code in the IMEM, nothing locked */
 static void t_good(void)
 {
     char hex[65];
@@ -78,26 +131,26 @@ static void t_good(void)
     CHECK(g_sb.wdt_kicks >= 1u && g_sb.wdt_bad_key == 0u, "WDT kicks=%u bad keys=%u", g_sb.wdt_kicks, g_sb.wdt_bad_key);
     CHECK(strstr(g_sb.log, "App version 00000001\r\nApp released\r\n") != NULL, "log: %s", g_sb.log);
     CHECK(strstr(g_sb.log, "App released\r\n") != NULL, "log: %s", g_sb.log);
-    hex_of(g_sb.golden, hex);
-    snprintf(line, sizeof line, "App ROM hash %s\r\n", hex);
-    CHECK(strstr(g_sb.log, line) != NULL, "hash line missing, log: %s", g_sb.log);
+    hex_of(&g_sb.app_rom[g_tag_off], hex);
+    snprintf(line, sizeof line, "App tag %s\r\n", hex);
+    CHECK(strstr(g_sb.log, line) != NULL, "tag line missing, log: %s", g_sb.log);
     check_cpu_hash();
-    CHECK(g_sb.imem_writes == 1024u && memcmp(g_sb.imem, g_sb.app_rom, sizeof g_sb.imem) == 0,
-          "IMEM writes=%u, or IMEM differs from the image", g_sb.imem_writes);
+    CHECK(g_sb.imem_writes == 1024u && imem_holds_code(g_sb.app_rom),
+          "IMEM writes=%u, or IMEM is not the code followed by zeros", g_sb.imem_writes);
     CHECK(g_sb.baud_div == 26u, "BAUD_DIV=%u", g_sb.baud_div);
     CHECK(g_sb.bad_access == 0u, "%u accesses outside the models", g_sb.bad_access);
 }
 
-/* S2: one bit flipped in the App ROM -> Boot Guard LOCK, App never released */
+/* S2: one bit flipped in the code -> tag mismatch, Boot Guard LOCK, App never released */
 static void t_tamper(void)
 {
     printf("[S2] tampered image\n");
     reset_all();
-    g_sb.app_rom[4000] ^= 0x10u;
+    g_sb.app_rom[FW_IMAGE_HDR_SIZE + 5u] ^= 0x10u;
     CHECK(secure_boot_run() == SB_LOCKED, "result");
     CHECK(g_sb.app_ctrl == 0u && g_sb.lock == 1u, "app_ctrl=%u lock=%u", g_sb.app_ctrl, g_sb.lock);
     CHECK(g_sb.led == SB_LOCKED, "LED=%02x", g_sb.led);
-    CHECK(strstr(g_sb.log, "Hash mismatch, App locked out\r\n") != NULL, "log: %s", g_sb.log);
+    CHECK(strstr(g_sb.log, "Tag mismatch, App locked out\r\n") != NULL, "log: %s", g_sb.log);
     CHECK(g_sb.guard_polls >= 4u, "did not wait for ZERO_DONE");
     CHECK(g_sb.imem_writes == 0u, "a rejected image reached the IMEM (%u writes)", g_sb.imem_writes);
     check_cpu_hash();
@@ -106,7 +159,7 @@ static void t_tamper(void)
 /* S3: SLVERR while the CPU reads the App ROM -> logged, App locked out, BUS_ERR cleared (N-36) */
 static void t_bus_error(void)
 {
-    printf("[S3] bus error while hashing\n");
+    printf("[S3] bus error while reading the App ROM\n");
     reset_all();
     g_sb.bus_err_word = 300;
     CHECK(secure_boot_run() == SB_BUS_ERROR, "result");
@@ -121,7 +174,7 @@ static void t_bus_error(void)
 /* S4: an old BUS_ERR from before the boot is cleared first and does not block a good image */
 static void t_stale_bus_error(void)
 {
-    printf("[S4] stale BUS_ERR before hashing\n");
+    printf("[S4] stale BUS_ERR before the copy\n");
     reset_all();
     g_sb.bus_err = BUS_ERR_VALID | (3u << 2);
     g_sb.bus_err_addr = 0x70000000u;
@@ -137,7 +190,7 @@ static void t_selftest(void)
     g_mock.corrupt_hash = 1;
     CHECK(secure_boot_run() == SB_SELFTEST_FAIL, "result");
     CHECK(g_sb.app_ctrl == 0u && g_sb.lock == 1u, "app_ctrl=%u lock=%u", g_sb.app_ctrl, g_sb.lock);
-    CHECK(g_sb.rom_reads == 0u, "App ROM hashed after a failed self-test");
+    CHECK(g_sb.rom_reads == 0u, "App ROM read after a failed self-test");
     CHECK(strstr(g_sb.log, "SHA-256 self-test failed, App locked out\r\n") != NULL, "log: %s", g_sb.log);
     CHECK(g_sb.led == SB_SELFTEST_FAIL, "LED=%02x", g_sb.led);
     CHECK(g_sb.bad_access == 0u, "%u accesses outside the models", g_sb.bad_access);
@@ -165,33 +218,26 @@ static void t_guard_stuck(void)
     CHECK(strstr(g_sb.log, "LOCK did not finish") != NULL, "log: %s", g_sb.log);
 }
 
-/* S8: golden stored in the old order (little-endian words, before 04/11) must not pass */
-static void t_golden_order(void)
+/* S8: one bit flipped in the stored tag -> tag mismatch */
+static void t_tag_tamper(void)
 {
-    uint8_t t;
-    printf("[S8] golden stored in the wrong byte order\n");
+    printf("[S8] stored tag changed\n");
     reset_all();
-    for (int i = 0; i < 32; i += 4) {
-        t = g_sb.golden[i];
-        g_sb.golden[i] = g_sb.golden[i + 3];
-        g_sb.golden[i + 3] = t;
-        t = g_sb.golden[i + 1];
-        g_sb.golden[i + 1] = g_sb.golden[i + 2];
-        g_sb.golden[i + 2] = t;
-    }
+    g_sb.app_rom[g_tag_off + 31u] ^= 0x80u;
     CHECK(secure_boot_run() == SB_LOCKED, "result");
+    CHECK(strstr(g_sb.log, "Tag mismatch, App locked out\r\n") != NULL, "log: %s", g_sb.log);
+    CHECK(g_sb.imem_writes == 0u, "IMEM written %u times", g_sb.imem_writes);
 }
 
-/* S9: SHA-256 stops answering after the self-test, while it hashes the App ROM -> bounded wait,
- * App locked out */
+/* S9: SHA-256 stops answering after the self-test, during the HMAC -> bounded wait, App locked out */
 static void t_hash_timeout(void)
 {
-    printf("[S9] SHA-256 never DONE while hashing the App ROM\n");
+    printf("[S9] SHA-256 never DONE during the HMAC\n");
     reset_all();
     g_mock.never_done_from = 5u;                                    /* the 4 self-test blocks finish */
     CHECK(secure_boot_run() == SB_HW_ERROR, "result");
     CHECK(g_sb.app_ctrl == 0u && g_sb.lock == 1u, "app_ctrl=%u lock=%u", g_sb.app_ctrl, g_sb.lock);
-    CHECK(strstr(g_sb.log, "SHA-256 error while hashing, App locked out\r\n") != NULL, "log: %s", g_sb.log);
+    CHECK(strstr(g_sb.log, "SHA-256 error while checking the tag, App locked out\r\n") != NULL, "log: %s", g_sb.log);
     CHECK(g_sb.led == SB_HW_ERROR, "LED=%02x", g_sb.led);
 }
 
@@ -217,17 +263,17 @@ static void t_relay(void)
     CHECK(g_sb.bad_access == 0u, "%u accesses outside the models", g_sb.bad_access);
 }
 
-/* S14: bus error while reading the golden hash -> not trusted, App locked out (Nguyen's note, 04/11) */
-static void t_golden_bus_error(void)
+/* S14: header that is not an image -> refused before any HMAC */
+static void t_bad_header(void)
 {
-    printf("[S14] bus error while reading the golden hash\n");
+    printf("[S14] bad image header\n");
     reset_all();
-    g_sb.golden_bus_err = 1;
-    CHECK(secure_boot_run() == SB_BUS_ERROR, "result");
+    g_sb.app_rom[0] ^= 0x01u;                                       /* magic */
+    CHECK(secure_boot_run() == SB_LOCKED, "result");
     CHECK(g_sb.app_ctrl == 0u && g_sb.lock == 1u, "app_ctrl=%u lock=%u", g_sb.app_ctrl, g_sb.lock);
-    CHECK(strstr(g_sb.log, "Bus error at 00000fe0\r\nBus error while reading the golden hash, App locked out\r\n")
-          != NULL, "log: %s", g_sb.log);
-    CHECK(g_sb.bus_err == 0u && g_sb.led == SB_BUS_ERROR, "BUS_ERR=%x LED=%02x", g_sb.bus_err, g_sb.led);
+    CHECK(strstr(g_sb.log, "Bad image header, App locked out\r\n") != NULL, "log: %s", g_sb.log);
+    CHECK(g_mock.n_start == 4u && g_sb.imem_writes == 0u, "SHA-256 starts=%u IMEM writes=%u", g_mock.n_start,
+          g_sb.imem_writes);
 }
 
 /* S15: a failure whose LOCK does not finish either -> SB_HW_ERROR, App still held, WDT kept alive */
@@ -246,7 +292,7 @@ static void t_fail_lock_stuck(void)
     CHECK(g_sb.wdt_en == 1u && kicks >= 2u, "WDT en=%u kicks=%u (fail and finish both kick)", g_sb.wdt_en, kicks);
 }
 
-/* S16: hash matches but APP_RUN does not stick -> reported, App locked out */
+/* S16: image accepted but APP_RUN does not stick -> reported, App locked out */
 static void t_app_run_stuck(void)
 {
     printf("[S16] APP_RUN does not stick\n");
@@ -267,7 +313,7 @@ static void t_rom_swap(void)
     memcpy(verified, g_sb.app_rom, sizeof verified);
     g_sb.swap_rom_after_copy = 1;
     CHECK(secure_boot_run() == SB_RELEASED, "result");
-    CHECK(memcmp(g_sb.imem, verified, sizeof verified) == 0, "IMEM does not hold the verified image");
+    CHECK(imem_holds_code(verified), "IMEM does not hold the verified code");
     CHECK(g_sb.rom_reads == 1024u, "App ROM read %u times", g_sb.rom_reads);
 }
 
@@ -294,6 +340,64 @@ static void t_trap(void)
     CHECK(g_sb.led == SB_TRAP && g_sb.wdt_kicks >= 1u, "LED=%02x kicks=%u", g_sb.led, g_sb.wdt_kicks);
 }
 
+/* S20: valid tag but a version below FW_IMAGE_MIN_VERSION -> refused (anti-rollback) */
+static void t_old_version(void)
+{
+    printf("[S20] version below the floor\n");
+    reset_all();
+    build_image(FW_IMAGE_MIN_VERSION - 1u, 0u, fw_key);
+    CHECK(secure_boot_run() == SB_LOCKED, "result");
+    CHECK(strstr(g_sb.log, "App version 00000000\r\nVersion below the floor, App locked out\r\n") != NULL,
+          "log: %s", g_sb.log);
+    CHECK(g_sb.imem_writes == 0u && g_sb.app_ctrl == 0u, "IMEM writes=%u app_ctrl=%u", g_sb.imem_writes,
+          g_sb.app_ctrl);
+}
+
+/* S21: valid tag with a data section -> refused until the Secure core can write the Normal RAM (N-42) */
+static void t_data_section(void)
+{
+    printf("[S21] image with a data section\n");
+    reset_all();
+    build_image(1u, 8u, fw_key);
+    CHECK(secure_boot_run() == SB_LOCKED, "result");
+    CHECK(strstr(g_sb.log, "Data section not supported yet, App locked out\r\n") != NULL, "log: %s", g_sb.log);
+    CHECK(g_sb.imem_writes == 0u, "IMEM writes=%u", g_sb.imem_writes);
+    check_cpu_hash();
+}
+
+/* S22: image signed with another key -> tag mismatch */
+static void t_wrong_key(void)
+{
+    uint8_t other[32];
+
+    printf("[S22] image signed with another key\n");
+    reset_all();
+    memcpy(other, fw_key, sizeof other);
+    other[0] ^= 0x01u;
+    build_image(1u, 0u, other);
+    CHECK(secure_boot_run() == SB_LOCKED, "result");
+    CHECK(strstr(g_sb.log, "Tag mismatch, App locked out\r\n") != NULL, "log: %s", g_sb.log);
+}
+
+/* S23: lengths that put the tag past the 4 KB, or no code at all -> bad header, no HMAC */
+static void t_bad_lengths(void)
+{
+    uint32_t len;
+
+    printf("[S23] code length out of range\n");
+    reset_all();
+    len = SB_APP_ROM_SIZE - FW_IMAGE_HDR_SIZE - FW_IMAGE_TAG_SIZE + 4u;     /* tag would end past 4 KB */
+    memcpy(&g_sb.app_rom[12], &len, 4);
+    CHECK(secure_boot_run() == SB_LOCKED, "result (code_len %u)", len);
+    CHECK(strstr(g_sb.log, "Bad image header, App locked out\r\n") != NULL, "log: %s", g_sb.log);
+    CHECK(g_mock.n_start == 4u, "SHA-256 started %u times", g_mock.n_start);
+    reset_all();
+    len = 0u;
+    memcpy(&g_sb.app_rom[12], &len, 4);
+    CHECK(secure_boot_run() == SB_LOCKED, "result (code_len 0)");
+    CHECK(strstr(g_sb.log, "Bad image header, App locked out\r\n") != NULL, "log: %s", g_sb.log);
+}
+
 int main(void)
 {
     t_good();
@@ -303,15 +407,19 @@ int main(void)
     t_selftest();
     t_sha_timeout();
     t_guard_stuck();
-    t_golden_order();
+    t_tag_tamper();
     t_hash_timeout();
     t_relay();
-    t_golden_bus_error();
+    t_bad_header();
     t_fail_lock_stuck();
     t_app_run_stuck();
     t_trap();
     t_rom_swap();
     t_imem_bus_error();
+    t_old_version();
+    t_data_section();
+    t_wrong_key();
+    t_bad_lengths();
     printf("\nSUMMARY SB: PASS = %d | FAIL = %d\n", g_pass, g_fail);
     printf("SB RESULT: %s\n", g_fail ? "FAIL" : "PASS");
     return g_fail != 0;

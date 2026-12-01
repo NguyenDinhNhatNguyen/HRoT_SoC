@@ -9,8 +9,8 @@ Bus này chỉ có một master là lõi Master.
 
 | Địa chỉ | Khối | Ghi chú |
 | --- | --- | --- |
-| `0x0000_0000` 8 KB | Boot ROM | cổng A: fetch lệnh. Cổng B: lệnh `lw` đọc được ROM, chỉ đọc, ghi → `SLVERR` (để đặt `.rodata` và golden hash trong ROM, I-03). Địa chỉ từ `0x0000_2000` trở lên → `DECERR`, không alias. Nạp từ `firmware_imem.hex`. Firmware hiện đặt golden ở `0xFE0`–`0xFFF` (P-13), linker còn giới hạn firmware trong 4 KB đầu |
-| `0x1000_0000` 8 KB | RAM Master | `.rodata/.data/.bss`, stack (`firmware_dmem.hex`). Địa chỉ từ `0x1000_2000` trở lên → `DECERR`. Linker hiện còn dùng 4 KB đầu |
+| `0x0000_0000` 8 KB | Boot ROM | cổng A: fetch lệnh. Cổng B: lệnh `lw` đọc được ROM, chỉ đọc, ghi → `SLVERR` (để đặt `.rodata` và khóa HMAC trong ROM, I-03). Địa chỉ từ `0x0000_2000` trở lên → `DECERR`, không alias. Nạp từ `firmware_imem.hex`. Từ 01/12 firmware dùng đủ 8 KB, không còn golden hash: gói firmware mang tag HMAC riêng, khóa là hằng số của firmware (`fw/secure_boot/fw_key.h`, khóa thử) (P-25) |
+| `0x1000_0000` 8 KB | RAM Master | `.rodata/.data/.bss`, stack (`firmware_dmem.hex`). Địa chỉ từ `0x1000_2000` trở lên → `DECERR`. Linker dùng đủ 8 KB |
 | `0x4000_0000` 64 KB | Cầu AXI→APB | bus ngoại vi, mỗi slave 4 KB (bảng dưới) |
 | `0x5000_0000` 64 KB | SHA-256 | thanh ghi ở `0x00`–`0x6C`, xem `SHA256_Register_Map.md`. Offset `0x100`–`0xFFFF`: đọc 0, ghi bỏ qua (không alias) |
 | `0x6000_0000` 4 KB | ROM App, cổng B | chỉ đọc, ghi → `SLVERR`. Từ `0x6000_1000` trở lên → `DECERR` |
@@ -182,7 +182,7 @@ Bỏ GPIO0 và TIMER0 ở phía Secure.
 
 Lõi Secure đọc gói firmware từ ROM (SPI) vào Secure RAM, kiểm HMAC-SHA256 với KEY và kiểm số phiên bản, chép lệnh vào IMEM và dữ liệu vào RAM Normal, rồi nhả lõi Main. Kiểm sai thì giữ lõi Main trong reset. Định dạng gói ở `fw/hal/fw_image.h`.
 
-Hiện tại (M1): ROM App đóng vai flash. Firmware chép cả 4 KB vào Secure RAM, băm bản chép, so golden hash, ghi đúng bản đó vào IMEM rồi nhả lõi App. HMAC, SPI và đoạn dữ liệu chưa làm.
+Hiện tại (01/12): ROM App 4 KB đóng vai flash và chứa gói firmware đã ký (header, lệnh, tag). Firmware chép cả 4 KB vào Secure RAM, kiểm header, tính HMAC-SHA256 trên bản chép và so với tag, kiểm phiên bản với `FW_IMAGE_MIN_VERSION`, chép đoạn lệnh vào IMEM (phần còn lại của IMEM ghi 0) rồi nhả lõi App. Gói có đoạn dữ liệu thì bị từ chối tới khi có Firewall (N-42). SPI chưa làm.
 
 ### Mã hóa dữ liệu qua mailbox
 

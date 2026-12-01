@@ -1,17 +1,21 @@
 `timescale 1ns/1ps
 // SoC_Fw_tb: the real Secure Boot firmware (fw/secure_boot, P-13) on the whole SoC.
-//  - The firmware reads each App ROM word once into Secure RAM, hashes that copy and writes the same copy
-//    to the IMEM. The testbench changes the App ROM right after the last read: the IMEM must not change
-//  - Boot ROM = fw/build/firmware_imem.hex (make fw), RAM = firmware_dmem.hex, App ROM = sim/app.hex
-//    (dv/sw/mkhex.py), golden hash = sim/fw_golden.hex (fw/tools/golden.py app.hex) written into the
-//    Boot ROM slot at SB_GOLDEN_ADDR (0xFE0) right after the ROM loads its image
-//  - default run : good image, the firmware must print the right hash, release the App, and the App must run
-//  - +TAMPER     : one App ROM bit flipped, the firmware must lock the App out (Boot Guard) and clear its RAM
+//  - The firmware reads each App ROM word once into Secure RAM, checks the HMAC tag of that copy and writes
+//    its code to the IMEM. The testbench changes the App ROM right after the last read: the IMEM must not change
+//  - Boot ROM = fw/build/firmware_imem.hex (make fw), RAM = firmware_dmem.hex, App ROM = sim/fw_app.hex: the
+//    3-word App of dv/sw/mkhex.py signed by fw/tools/rom_image.py pack-hex (header, code, tag, P-25)
+//  - default run : good image, the tag the firmware prints must be the stored tag, the IMEM must hold the code
+//    then zeros, the App must be released and run
+//  - +TAMPER     : one code bit flipped, the printed tag must differ, the firmware must lock the App out
+//    (Boot Guard), clear its RAM and leave the IMEM empty
 //  - UART0 log is taken from the APB writes to TXDATA (the firmware waits for room, so nothing is dropped)
 //  - The Master must never trap (mcause stays 0) and the Master AXI bus must see no error response
 //  - Since 04/11 the firmware runs the WDT (1 s): it must be on, kicked, and never have fired
 //  - The release is the Secure firmware's decision (P-25, 30/11)
-//  - +FAULT      : good image, but the CPU's load of the last App ROM word (0x6000_0FFC, APP_VER) gets an access
+//  - +HEADER     : the version word of the header raised from 1 to 2 with the tag left as built (an attacker
+//    relabelling an image): the tag covers the header, so the firmware must report "Tag mismatch" and lock the
+//    App out like +TAMPER (P-25, attack case for P-32)
+//  - +FAULT      : good image, but the CPU's load of the last App ROM word (0x6000_0FFC, the last copy read) gets an access
 //    fault: data_err is forced for that response (the real bus answers OKAY there), the trap handler must
 //    lock the App out
 // Run from sim/ (sim/run_fw.do). Ends with "SoC_Fw_tb RESULT: PASS|FAIL".
@@ -25,7 +29,7 @@
 module SoC_Fw_tb;
 
     localparam MAXC      = 2000000;     // cycle limit: about 110 log characters at 115200 baud dominate
-    localparam GOLD_WORD = 1016;        // 0xFE0 / 4
+    localparam HDR_WORDS = 8;           // fw_image.h header, 32 bytes
 
     reg clk = 0;
     reg rst = 1;
@@ -37,7 +41,7 @@ module SoC_Fw_tb;
     wire       uart1_tx;
 
     SoC_Top #(.BOOT_HEX("../fw/build/firmware_imem.hex"), .RAM_HEX("../fw/build/firmware_dmem.hex"),
-              .APP_HEX("app.hex")) dut(
+              .APP_HEX("fw_app.hex")) dut(
         .clk(clk), .reset_system(rst), .app_running(),
         .uart0_tx(uart0_tx), .uart0_rx(1'b1), .gpio0_o(led), .gpio0_i(8'h00), .boot_strap(4'h0),
         .uart1_tx(uart1_tx), .uart1_rx(1'b1), .gpio1_o(gpio1_o), .gpio1_i(8'h00));
@@ -53,19 +57,20 @@ module SoC_Fw_tb;
         end
     end
 
-    // Golden hash into the Boot ROM, +TAMPER after that (the ROMs load their images at time 0)
-    reg [31:0] golden [0:7];
+    // +TAMPER: one bit of the first code word. +HEADER: version word 2 of the header set to 2.
+    // Both after the ROMs load their images at time 0
     integer    tamper = 0;
-    integer    k;
+    integer    header = 0;
     initial begin
         if ($test$plusargs("TAMPER"))
             tamper = 1;
-        $readmemh("fw_golden.hex", golden);
+        if ($test$plusargs("HEADER"))
+            header = 1;
         #1;
-        for (k = 0; k < 8; k = k + 1)
-            dut.boot_rom.rom[GOLD_WORD + k] = golden[k];
         if (tamper)
-            dut.app_rom.rom[0] = dut.app_rom.rom[0] ^ 32'h1;
+            dut.app_rom.rom[HDR_WORDS] = dut.app_rom.rom[HDR_WORDS] ^ 32'h1;
+        if (header)
+            dut.app_rom.rom[2] = 32'd2;
     end
 
     // UART0 log from the APB writes to TXDATA, plus a sliding window to spot the result lines
@@ -78,6 +83,7 @@ module SoC_Fw_tb;
     reg            seen_locked = 0;
     reg            seen_hash = 0;
     reg            seen_trap = 0;
+    reg            seen_mismatch = 0;
     reg      [7:0] ch;
     always @(posedge clk) begin
         if (dut.uart0.PSEL && dut.uart0.PENABLE && dut.uart0.PWRITE && dut.uart0.PADDR == 12'h000) begin
@@ -90,7 +96,7 @@ module SoC_Fw_tb;
             end
             if (win[8*16-1:0] == "HRoT secure boot")
                 seen_start = 1;
-            if (win[8*13-1:0] == "App ROM hash ") begin
+            if (win[8*8-1:0] == "App tag ") begin
                 seen_hash = 1;
                 hash_left = 64;
             end
@@ -100,6 +106,8 @@ module SoC_Fw_tb;
                 seen_locked = 1;
             if (win[8*20-1:0] == "Trap mcause 00000005")
                 seen_trap = 1;
+            if (win[8*12-1:0] == "Tag mismatch")
+                seen_mismatch = 1;
         end
     end
 
@@ -135,21 +143,24 @@ module SoC_Fw_tb;
             bus_errs = bus_errs + 1;
     end
 
-    // Golden words as the hex text the firmware prints: big-endian words H0..H7 (I-03), so word by word
-    function [8*64-1:0] golden_text(input integer dummy);
+    // Stored tag as the hex text the firmware prints for the tag it computed: the tag bytes in memory order,
+    // so the bytes of each little-endian word from bits [7:0] up
+    function [8*64-1:0] tag_text(input integer dummy);
         integer w;
         integer b;
         integer n;
+        integer base;
         reg [7:0] byte_v;
         reg [3:0] nib;
         begin
-            golden_text = 0;
+            tag_text = 0;
+            base = HDR_WORDS + image[3] / 4;
             for (w = 0; w < 8; w = w + 1) begin
-                for (b = 3; b >= 0; b = b - 1) begin
-                    byte_v = golden[w] >> (8 * b);
+                for (b = 0; b < 4; b = b + 1) begin
+                    byte_v = image[base + w] >> (8 * b);
                     for (n = 1; n >= 0; n = n - 1) begin
                         nib = byte_v >> (4 * n);
-                        golden_text = {golden_text[8*63-1:0], (nib < 10) ? (8'd48 + nib) : (8'd87 + nib)};
+                        tag_text = {tag_text[8*63-1:0], (nib < 10) ? (8'd48 + nib) : (8'd87 + nib)};
                     end
                 end
             end
@@ -176,13 +187,14 @@ module SoC_Fw_tb;
                 zeros = zeros + 1;
             if (`IMEM[i] === 32'b0)
                 izeros = izeros + 1;
-            if (`IMEM[i] === image[i])
+            if (`IMEM[i] === (i < image[3] / 4 ? image[HDR_WORDS + i] : 32'b0))
                 isame = isame + 1;
         end
-        $display("IMEM words equal to the verified image=%0d, zeroed=%0d", isame, izeros);
-        $display("%s run: firmware finished after %0d cycles, LED=%h", fault ? "Fault" : tamper ? "Tampered" : "Good", cyc, led);
-        $display("UART0 %0d chars, hash printed: %0s", nchar, seen_hash ? hash_txt : "(none)");
-        $display("golden                 : %0s", golden_text(0));
+        $display("IMEM words equal to the verified code then zeros=%0d, zeroed=%0d", isame, izeros);
+        $display("%s run: firmware finished after %0d cycles, LED=%h", fault ? "Fault" : tamper ? "Tampered" : header ? "Header" : "Good", cyc,
+                 led);
+        $display("UART0 %0d chars, tag printed: %0s", nchar, seen_hash ? hash_txt : "(none)");
+        $display("stored tag            : %0s", tag_text(0));
         $display("app_core_reset_n=%b lock=%b zero_done=%b app_ram[0]=%0d zeroed words=%0d mcause=%h bus errors=%0d",
                  dut.app_core_reset_n, dut.syscsr.lock_q, dut.syscsr.zero_done, `APP_RAM[0], zeros,
                  dut.master_core.u_CSR_Unit.mcause, bus_errs);
@@ -197,13 +209,13 @@ module SoC_Fw_tb;
             ok = ok && led == 8'hAF && seen_trap && seen_locked && !seen_released && dut.app_core_reset_n === 1'b0
                     && dut.syscsr.lock_q === 1'b1 && dut.syscsr.zero_done === 1'b1 && izeros == 1024
                     && dut.master_core.u_CSR_Unit.mtval === 32'h6000_0FFC;
-        else if (tamper)
-            ok = ok && led == 8'hEE && seen_locked && !seen_released && dut.app_core_reset_n === 1'b0
+        else if (tamper || header)
+            ok = ok && led == 8'hEE && seen_mismatch && seen_locked && !seen_released && dut.app_core_reset_n === 1'b0
                     && dut.syscsr.lock_q === 1'b1 && dut.syscsr.zero_done === 1'b1 && zeros == 1024
-                    && izeros == 1024 && hash_txt != golden_text(0);
+                    && izeros == 1024 && hash_txt != tag_text(0);
         else
             ok = ok && led == 8'h01 && seen_released && !seen_locked && dut.app_core_reset_n === 1'b1
-                    && dut.syscsr.lock_q === 1'b0 && `APP_RAM[0] === 42 && hash_txt == golden_text(0)
+                    && dut.syscsr.lock_q === 1'b0 && `APP_RAM[0] === 42 && hash_txt == tag_text(0)
                     && isame == 1024;
         $display("SoC_Fw_tb RESULT: %s", ok ? "PASS" : "FAIL");
         $finish;

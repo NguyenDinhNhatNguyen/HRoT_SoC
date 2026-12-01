@@ -15,13 +15,11 @@
 #define SOC_WDT_BASE         (SOC_APB_BASE + 0x4000u)
 #define SOC_PLIC_BASE        (SOC_APB_BASE + 0x5000u)
 #define SOC_MAILBOX_BASE     (SOC_APB_BASE + 0x6000u)
-#define SOC_DMA_BASE         (SOC_APB_BASE + 0x7000u)
-#define SOC_BV_BASE          (SOC_APB_BASE + 0x8000u)  /* Boot_Verifier (N-37, I-08) */
 #define SOC_SHA256_BASE      0x50000000u
 #define SOC_APP_ROM_BASE     0x60000000u
 #define SOC_IMEM_BASE        0x20000000u        /* App Core instruction memory, 4 KB, writable while it is held */
-#define SOC_MEM_SIZE         0x1000u          /* boot ROM, RAM and App ROM are 4 KB each */
-/* Loads from 0x0000_xxxx read the Boot ROM (read-only), so .rodata and the golden hash can live in ROM (I-03) */
+#define SOC_MEM_SIZE         0x1000u          /* App ROM and IMEM are 4 KB each, Boot ROM and RAM 8 KB since 01/12 (N-51) */
+/* Loads from 0x0000_xxxx read the Boot ROM (read-only), so .rodata (the HMAC key among it) can live in ROM (I-03) */
 
 #define SOC_REG(base, off)   (*(volatile uint32_t *)((uintptr_t)(base) + (uintptr_t)(off)))
 
@@ -87,7 +85,6 @@
 #define PLIC_CLAIM           0x08u            /* 1 + index of the lowest pending and enabled source, 0 if none */
 #define PLIC_SRC_UART0       (1u << 0)
 #define PLIC_SRC_GPIO0       (1u << 1)
-#define PLIC_SRC_DMA         (1u << 2)
 #define PLIC_SRC_MAILBOX     (1u << 3)
 
 /* Mailbox, same layout on both sides (Secure base SOC_MAILBOX_BASE, App base APP_MAILBOX_BASE) */
@@ -97,36 +94,6 @@
 #define MBOX_IRQ_EN          0x0Cu            /* bit0: interrupt while IN_FULL */
 #define MBOX_ST_IN_FULL      (1u << 0)
 #define MBOX_ST_OUT_FULL     (1u << 1)
-
-/* Secure DMA: streams the App ROM into SHA-256. It owns the SHA-256 block while BUSY */
-#define DMA_SRC              0x00u            /* reset 0x6000_0000, must stay inside the App ROM */
-#define DMA_NBLK             0x04u            /* 64-byte blocks, reset 64 = the whole 4 KB */
-#define DMA_CTRL             0x08u
-#define DMA_STATUS           0x0Cu            /* DONE, ERR_FW, ERR_BUS are W1C */
-#define DMA_CTRL_START       (1u << 0)
-#define DMA_CTRL_SWAP        (1u << 1)        /* byte-swap each word: digest = sha256 of the little-endian image */
-#define DMA_CTRL_PAD         (1u << 2)        /* hash the padding block after the data */
-#define DMA_CTRL_IRQ_EN      (1u << 3)
-#define DMA_ST_BUSY          (1u << 0)
-#define DMA_ST_DONE          (1u << 1)
-#define DMA_ST_ERR_FW        (1u << 2)        /* the firewall blocked a request */
-#define DMA_ST_ERR_BUS       (1u << 3)
-
-/* Boot_Verifier (N-37, I-08): compares the SHA-256 result with the golden hash it fetches from the Boot ROM
- * itself. With SoC_Top VERIFY_GATE = 1, SYSCSR ignores APP_RUN until VERIFIED. Full 32-bit writes only */
-#define BV_CTRL              0x00u            /* WO: CHECK (once per reset), KEY_LOCK (sticky until POR), MODE */
-#define BV_STATUS            0x04u
-#define BV_MIN_VER           0x08u            /* anti-rollback floor, a write only raises it, cleared by POR */
-#define BV_APP_VER           0x0Cu            /* version of the App image, written before CHECK */
-#define BV_KEY(i)            (0x40u + 4u * (uint32_t)(i))   /* HMAC key, i = 0..7, reads 0 after KEY_LOCK */
-#define BV_CTRL_CHECK        (1u << 0)
-#define BV_CTRL_KEY_LOCK     (1u << 1)
-#define BV_CTRL_MODE_TAG     (1u << 2)        /* with CHECK: compare with the HMAC tag instead of the golden hash */
-#define BV_ST_VERIFIED       (1u << 0)
-#define BV_ST_FAIL           (1u << 1)
-#define BV_ST_KEY_LOCKED     (1u << 2)
-#define BV_ST_CHECKED        (1u << 3)        /* set as soon as CHECK is taken, the verdict follows */
-#define BV_ST_BUSY           (1u << 4)        /* fetching the 8 golden words from the Boot ROM */
 
 /* App world: addresses seen by the App Core only. UART, GPIO and TIMER use the same register layouts as above */
 #define APP_APB_BASE         0x40000000u

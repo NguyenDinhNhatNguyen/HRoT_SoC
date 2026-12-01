@@ -14,7 +14,7 @@ void sb_mock_reset(void)
 }
 
 /* App ROM port B read by the CPU: one aligned 32-bit word, little-endian like the RISC-V core sees it.
- * sha256_digest_mem() of the Secure Boot hash reads the App ROM through here */
+ * The Secure Boot copy loop reads the App ROM through here (via hal_host_mmio_read32) */
 uint32_t hal_host_memread32(uintptr_t addr)
 {
     uint32_t off = (uint32_t)(addr - SOC_APP_ROM_BASE);
@@ -37,22 +37,8 @@ uint32_t hal_host_memread32(uintptr_t addr)
 
 uint32_t hal_host_mmio_read32(uintptr_t addr)
 {
-    uint32_t w;
-
     if (addr >= SOC_APP_ROM_BASE && addr < SOC_APP_ROM_BASE + sizeof g_sb.app_rom)
         return hal_host_memread32(addr);
-    if (addr >= SB_GOLDEN_ADDR && addr < SB_GOLDEN_ADDR + 32u) {
-        if (g_sb.golden_bus_err && !(g_sb.bus_err & BUS_ERR_VALID)) {
-            g_sb.bus_err = BUS_ERR_VALID | (2u << 2);       /* SLVERR on a read */
-            g_sb.bus_err_addr = (uint32_t)addr;
-        }
-        /* big-endian words H0..H7 (I-03): the top byte of word i is digest byte 4i */
-        {
-            const uint8_t *g = &g_sb.golden[(addr - SB_GOLDEN_ADDR) & ~3u];
-            w = ((uint32_t)g[0] << 24) | ((uint32_t)g[1] << 16) | ((uint32_t)g[2] << 8) | (uint32_t)g[3];
-        }
-        return w;
-    }
     switch (addr) {
     case SOC_MAILBOX_BASE + MBOX_STATUS:
         return g_sb.mbox_in_full ? MBOX_ST_IN_FULL : 0u;

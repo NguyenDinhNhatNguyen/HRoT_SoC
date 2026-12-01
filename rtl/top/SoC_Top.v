@@ -4,7 +4,7 @@
 // SoC top: two isolated worlds
 //  - Master (Secure): Master Core + its own boot ROM + its own AXI4-Lite bus
 //      0x0000_0000 : Boot ROM. The core fetches from it, and port B also serves loads (read-only),
-//                    so constants such as the golden hash can live in ROM. Writes -> SLVERR
+//                    so constants such as the HMAC key can live in ROM. Writes -> SLVERR
 //      0x1000_0000 : Master RAM (secure boot stack and data)
 //      0x4000_0000 : AXI-to-APB bridge, one 4 KB window per peripheral:
 //                    0x4000_0000 SYSCSR (APP_CTRL at offset 0: write 1 to release the App Core)

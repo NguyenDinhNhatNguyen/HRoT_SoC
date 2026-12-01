@@ -7,11 +7,11 @@
 | Thư mục | Nội dung | Phụ trách |
 | --- | --- | --- |
 | `rtl/core/`, `rtl/top/RISCV_Core.v` | Lõi RV32I 5 tầng (forwarding, load-use stall, flush ở EX, load/store byte/half) | Phát |
-| `rtl/bus/`, `rtl/periph/`, `rtl/mem/`, `rtl/crypto/`, `rtl/top/SoC_Top.v` | AXI4-Lite master dùng chung (CPU và Secure DMA) + interconnect, cầu AXI→APB, SYSCSR (BUS_ERR, Boot Guard), UART, GPIO, TIMER, WDT, PLIC-lite, Mailbox, Secure DMA + tường lửa, SHA-256, bộ nhớ, bus APB thế giới App | Nguyên |
+| `rtl/bus/`, `rtl/periph/`, `rtl/mem/`, `rtl/crypto/`, `rtl/top/SoC_Top.v` | AXI4-Lite master + interconnect, cầu AXI→APB, SYSCSR (BUS_ERR, Boot Guard), UART, GPIO, TIMER, WDT, PLIC-lite, Mailbox, SHA-256, bộ nhớ (cả IMEM), bus APB thế giới App | Nguyên |
 | `dv/tb/` · `dv/tb/soc/` | TB đơn vị, TB lõi (`RISCV_Core_tb`, `RISCV_Core_prog_tb`, `RISCV_Core_hazard_tb`), chỉ TB trực tiếp · `APB_Periph_tb`, `SoC_Top_tb` | Phát (lõi) · Nguyên (IP, SoC) |
 | `dv/agents`, `dv/env`, `dv/tests`, `dv/hrot_dv_pkg.sv` | Môi trường UVM AXI4-Lite, SHA-256 và APB. Từ 26/10 (P-10) slave mô hình nằm ở `dv/agents`, các top UVM (`tb_top.sv`, `tb_sha256_top.sv`, `tb_apb_top.sv`) nằm ở `dv/env`. Từ 30/10 (P-17) có agent APB, scoreboard APB và scoreboard SHA-256 dùng golden C qua DPI | Phát |
 | `dv/tests/asm/` · `dv/sw/mkhex.py` | Chương trình tự kiểm tra cho lõi (`core_isa_test`, `core_trap_test`) · firmware thử viết tay cho `SoC_Top_tb` | Phát · Nguyên |
-| `fw/` | HAL SHA-256, HMAC-SHA256 (`hmac_sha256.h`, P-35), định dạng gói firmware (`fw_image.h`, P-35), driver UART/GPIO (`uart.h`, `gpio.h`, P-11), driver Secure DMA (`dma.h`, P-15, firmware không dùng từ 30/11, chờ gỡ cùng RTL), driver Mailbox (`mailbox.h`, P-16), driver WDT (`wdt.h`), driver Boot_Verifier (`boot_verifier.h`, I-08, firmware không dùng từ 30/11, chờ gỡ cùng RTL), crt0, linker script, Secure Boot (`fw/secure_boot`, P-13), firmware App demo (`fw/app`, P-16), `fw/tools/golden.py`, `fw/tools/rom_image.py` | Phát |
+| `fw/` | HAL SHA-256, HMAC-SHA256 (`hmac_sha256.h`, P-35), định dạng gói firmware (`fw_image.h`, P-35), driver UART/GPIO (`uart.h`, `gpio.h`, P-11), driver Mailbox (`mailbox.h`, P-16), driver WDT (`wdt.h`), crt0, linker script, Secure Boot (`fw/secure_boot`, P-13), firmware App demo (`fw/app`, P-16), `fw/tools/golden.py`, `fw/tools/rom_image.py` | Phát |
 | `vp/` | Virtual Platform SystemC/TLM-2.0 (chạy HAL thật) | Nguyên |
 | `fpga/` (`intel/de2`, `xilinx/artix7`, `xilinx/kv260`, `reports`) · `asic/`, `pd/` | Tổng hợp FPGA và báo cáo · luồng ASIC (`asic/`: SDC, `ASIC_Top`, luồng thử Yosys, luồng Genus cho server trường, xem `asic/README.md`) | Nguyên · Phát |
 
@@ -32,14 +32,15 @@ Nguồn chính thức: `docs/spec/SoC_Memory_Map.md`. Tóm tắt:
 
 | Địa chỉ | Vùng | Ghi chú |
 | --- | --- | --- |
-| `0x0000_0000` 4 KB | Boot ROM | cổng A fetch lệnh (`.text`), cổng B cho `lw` đọc dữ liệu chỉ-đọc (`.rodata`, golden hash). Ghi → `SLVERR`. Nạp `firmware_imem.hex`. Khi Boot_Verifier chạy `CHECK` (khoảng 9 chu kỳ) nó mượn cổng B, firmware đừng `lw` từ Boot ROM lúc đó |
-| `0x1000_0000` 4 KB | RAM Master | nạp `firmware_dmem.hex` (`.rodata/.data`), `.bss` + stack |
-| `0x4000_0000` | Cầu AXI→APB | SYSCSR `0x4000_0000` (APP_CTRL ở offset 0), UART0 `+0x1000`, GPIO0 `+0x2000`, TIMER0 `+0x3000`, WDT `+0x4000`, PLIC-lite `+0x5000`, Mailbox `+0x6000`, Secure DMA `+0x7000`, Boot_Verifier `+0x8000` (cổng nhả App bằng phần cứng, xem `SoC_Memory_Map.md`) |
+| `0x0000_0000` 8 KB | Boot ROM | cổng A fetch lệnh (`.text`), cổng B cho `lw` đọc dữ liệu chỉ-đọc (`.rodata`, khóa HMAC). Ghi → `SLVERR`. Nạp `firmware_imem.hex` |
+| `0x1000_0000` 8 KB | RAM Master | nạp `firmware_dmem.hex` (`.rodata/.data`), `.bss` + stack |
+| `0x4000_0000` | Cầu AXI→APB | SYSCSR `0x4000_0000` (APP_CTRL ở offset 0), UART0 `+0x1000`, GPIO0 `+0x2000`, TIMER0 `+0x3000`, WDT `+0x4000`, PLIC-lite `+0x5000`, Mailbox `+0x6000`. Từ `+0x7000` trở đi `SLVERR` (Secure DMA và Boot_Verifier đã gỡ 01/12) |
 | `0x5000_0000` | SHA-256 | `docs/spec/SHA256_Register_Map.md`, `fw/hal/sha256_regs.h`, 66 chu kỳ START→DONE. Offset `0x100`–`0xFFFF` đọc 0 |
-| `0x6000_0000` 4 KB | ROM App, cổng B | chỉ đọc (để băm), ghi → `SLVERR` |
-| còn lại | default slave | `DECERR`, không treo bus. Từ 04/11 ba bộ nhớ 4 KB giải mã đúng 4 KB: đọc hay ghi ngoài vùng ra `DECERR`, không còn lặp về đầu bộ nhớ |
+| `0x2000_0000` 4 KB | IMEM | bộ nhớ lệnh của lõi App, lõi Master ghi khi lõi App còn reset, đã nhả thì `SLVERR` |
+| `0x6000_0000` 4 KB | ROM App, cổng B | chỉ đọc, chứa gói firmware đã ký (P-25), ghi → `SLVERR` |
+| còn lại | default slave | `DECERR`, không treo bus. Từ 04/11 mỗi bộ nhớ giải mã đúng kích thước của nó: đọc hay ghi ngoài vùng ra `DECERR`, không còn lặp về đầu bộ nhớ |
 
-Lõi là Harvard nhưng Boot ROM có cổng đọc dữ liệu: `lw` từ `0x0000_xxxx` đọc được ROM nên `.rodata` và golden hash đặt được trong ROM (N-21). Từ 27/10 `linker.ld` đặt `.text` và `.rodata` trong ROM. Từ 04/11 code dùng tới `0xFBF`, 64 byte cuối để dành: tag HMAC ở `0xFC0` (chưa dùng), golden hash ở `0xFE0` dưới dạng 8 word big-endian H0..H7, khớp cách Boot_Verifier so (I-03). Thế giới App có bản đồ riêng (UART1, GPIO1, TIMER1, Mailbox ở `0x4000_xxxx`, địa chỉ khác là RAM App), xem `docs/spec/SoC_Memory_Map.md`. Lõi App không đọc được ROM của nó như dữ liệu và RAM App không nạp sẵn, nên firmware App không được có `.rodata` hay `.data` (`fw/app/app.ld` báo lỗi khi build), chữ in ra phải gửi từng ký tự (P-16).
+Lõi là Harvard nhưng Boot ROM có cổng đọc dữ liệu: `lw` từ `0x0000_xxxx` đọc được ROM nên `.rodata` đặt được trong ROM (N-21). Từ 27/10 `linker.ld` đặt `.text` và `.rodata` trong ROM. Từ 01/12 Boot ROM 8 KB, firmware dùng đủ 8 KB, không còn golden hash: gói firmware Normal (`fw/hal/fw_image.h`) mang tag HMAC-SHA256, khóa thử nằm trong `fw/secure_boot/fw_key.h` (P-25). Thế giới App có bản đồ riêng (UART1, GPIO1, TIMER1, Mailbox ở `0x4000_xxxx`, địa chỉ khác là RAM App), xem `docs/spec/SoC_Memory_Map.md`. Lõi App chạy từ IMEM, không đọc được lệnh của nó như dữ liệu, và lõi Secure chưa ghi được RAM App (Firewall, N-42), nên firmware App không được có `.rodata` hay `.data` (`fw/app/app.ld` báo lỗi khi build), chữ in ra phải gửi từng ký tự (P-16).
 
 ## 4. Chạy kiểm tra
 
@@ -47,15 +48,15 @@ Lõi là Harvard nhưng Boot ROM có cổng đọc dữ liệu: `lw` từ `0x000
 
 | Lệnh (thư mục gốc repo) | Việc |
 | --- | --- |
-| `make test` | Regression toàn bộ (`sim/regress.sh`): 11 TB đơn vị, chương trình ISA, `RISCV_Core_tb`, hazard, UVM (full + reset giữa giao dịch, SHA-256, APB), HAL host, APB, Boot_Verifier, SoC secure boot (firmware hợp lệ và firmware bị sửa `+TAMPER`, cổng nhả App bật), firmware thật của hai lõi, ngắt, access fault, `ASIC_Top_tb` (bộ đồng bộ reset của top ASIC, từ 11/11), VP. Log ở `build/logs/`. Bước bị SKIP (thiếu gcc hoặc toolchain) làm regression FAIL, `ALLOW_SKIP=1 make test` để chấp nhận. `SEED=<n> make test` đổi seed của các test UVM ngẫu nhiên |
+| `make test` | Regression toàn bộ (`sim/regress.sh`): 11 TB đơn vị, chương trình ISA, `RISCV_Core_tb`, hazard, UVM (full + reset giữa giao dịch, SHA-256, APB), HAL host, APB, wrapper SRAM, IMEM, SoC secure boot (firmware hợp lệ và firmware bị sửa `+TAMPER`), firmware thật của hai lõi, ngắt, access fault, `ASIC_Top_tb` (bộ đồng bộ reset của top ASIC, từ 11/11), VP. Log ở `build/logs/`. Bước bị SKIP (thiếu gcc hoặc toolchain) làm regression FAIL, `ALLOW_SKIP=1 make test` để chấp nhận. `SEED=<n> make test` đổi seed của các test UVM ngẫu nhiên |
 | `make cov` | Coverage (P-19, `sim/cov.sh`): test lõi, SHA-256 và APB trên Questa với code coverage (`+cover`) và covergroup (`+define+HROT_COV`), gộp UCDB, báo cáo ở `build/cov/` (`summary.txt`, `cvg.txt`, `code.txt`, `html/`). Mã 0 khi mọi lần chạy PASS và đạt mục tiêu của test plan SHA-256 mục 6. Không nằm trong `make test` |
 | `make sim-unit` | 11 TB đơn vị (`sim/run_unit.do`), mỗi TB in `SUMMARY <TÊN>: PASS = x \| FAIL = y` |
 | `make sim-core TB=<tb>` | `RISCV_Core_prog_tb` (mặc định, chạy `core_isa_test` và `core_trap_test`) \| `RISCV_Core_tb` \| `RISCV_Core_hazard_tb` |
 | `make sim-uvm TEST=<test> SEED=<n>` | UVM: `base_test` \| `axi4_lite_wstrb_test` \| `axi4_lite_rand_test` \| `axi4_lite_full_test`, thêm `+RESET_AT_NS=<t>` qua `PLUSARGS` trong `run_uvm.do`. SHA-256 thật: `set DUT sha256` (test `sha256_*`). Ngoại vi APB thật: `set DUT apb` (test `apb_reg_test`, `apb_periph_test`, `apb_full_test`) |
-| `make sim-ip` / `make sim-bv` / `make sim-soc` / `make vp` | APB (SYSCSR, GPIO, UART, TIMER, WDT, PLIC-lite, Mailbox) / Boot_Verifier và cổng nhả App (`Boot_Verifier_tb`, 30 check) / toàn SoC (thêm tham số `set PLUSARGS +TAMPER` trong `sim/run_soc.do` để chạy firmware bị sửa) / Virtual Platform |
-| `make fw` | `fw/build/firmware_imem.hex` (Boot ROM, đã có golden ở `0xFE0`), `firmware_dmem.hex`, `app_firmware.hex` và `app_firmware.bin` (ROM App đủ 4 KB, APP_VER ở word `0xFFC` lấy từ biến CMake `APP_VERSION`, `sha256sum` của `.bin` = golden, I-04), `.dis`, `.map` |
-| `make -C fw/hal/test test` · `crosscheck` · `rv32` | Driver UART/GPIO/Mailbox, Secure Boot (`sb_host_test`), bước ghép golden (`rom_image_test.py`) rồi HAL SHA-256 trên host · so với `sha256sum` · build rv32i cả HAL và các driver |
-| `vsim -c -do "set TB SoC_Fw_tb; do run_fw.do"` (trong `sim/`) | Firmware Secure Boot thật trên toàn SoC (cần `make fw` trước), thêm `set PLUSARGS +TAMPER` để chạy firmware bị sửa. `set TB SoC_Irq_tb` chạy test ngắt hai lõi (P-14). `set TB SoC_App_tb` chạy firmware thật của cả hai lõi với golden lấy từ build (P-16), có `+TAMPER` |
+| `make sim-ip` / `make sim-soc` / `make vp` | APB (SYSCSR, GPIO, UART, TIMER, WDT, PLIC-lite, Mailbox) / toàn SoC (thêm tham số `set PLUSARGS +TAMPER` trong `sim/run_soc.do` để chạy firmware bị sửa) / Virtual Platform |
+| `make fw` | `fw/build/firmware_imem.hex` (Boot ROM 8 KB), `firmware_dmem.hex`, `app_firmware.hex` và `app_firmware.bin` (ROM App 4 KB chứa gói đã ký: header, lệnh, tag HMAC, phiên bản lấy từ biến CMake `APP_VERSION`, P-25), `.dis`, `.map`. Ngưỡng phiên bản của firmware Secure là biến CMake `FW_MIN_VERSION` (mặc định 1). Đổi `fw/secure_boot/fw_key.h` thì gói App tự ký lại |
+| `make -C fw/hal/test test` · `crosscheck` · `rv32` | Driver UART/GPIO/Mailbox, Secure Boot (`sb_host_test`), HMAC (`hmac_host_test`), bước ký gói và ảnh Boot ROM (`rom_image_test.py`) rồi HAL SHA-256 trên host · so với `sha256sum` · build rv32i cả HAL và các driver |
+| `vsim -c -do "set TB SoC_Fw_tb; do run_fw.do"` (trong `sim/`) | Firmware Secure Boot thật trên toàn SoC (cần `make fw` trước), thêm `set PLUSARGS +TAMPER` để chạy firmware bị sửa lệnh, `+HEADER` để sửa phiên bản trong header mà giữ tag (P-25). `set TB SoC_Irq_tb` chạy test ngắt hai lõi (P-14). `set TB SoC_App_tb` chạy firmware thật của cả hai lõi với gói App do build ký (P-16, P-25), có `+TAMPER` |
 | Tạo lại hex test lõi | lệnh ở đầu `dv/tests/asm/core_isa_test.S` và `core_trap_test.S` (test trap cần `-march=rv32i_zicsr_zifencei` từ P-19 vì có FENCE.I) |
 | `make de2` / `make xilinx PART=<part>` / `make kv260` | Quartus / Vivado (Artix-7 thử) / Vivado (KV260), kết quả ở `fpga/<hãng>/<kit>/build/`, báo cáo đã lưu ở `fpga/reports/` |
 
