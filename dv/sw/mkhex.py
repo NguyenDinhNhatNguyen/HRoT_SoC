@@ -186,6 +186,16 @@ emit(ADDI(22, 0, 12))
 br('b', 1, 19, 22, 'fail')
 emit(ADDI(22, 0, 1), SW(22, 20, 0x18))
 
+# ---- Firewall 0x2001_0000: the App RAM, open to the Secure core while the App Core is held ----
+emit(LUI(9, 0x20010), *LI(15, 0x11223344), SW(15, 9, 0x200), ADDI(16, 0, 0xAA), S(16, 9, 0x201, f3=0))
+emit(LW(17, 9, 0x200), *LI(18, 0x1122AA44))
+br('b', 1, 17, 18, 'fail')
+emit(LUI(14, 0x20011), ADDI(13, 0, 0), LW(13, 14, 0))           # one word past the window: DECERR
+br('b', 1, 13, 0, 'fail')
+emit(ADDI(22, 0, 13))
+br('b', 1, 19, 22, 'fail')
+emit(ADDI(22, 0, 1), SW(22, 20, 0x18))
+
 # ---- Secure boot: hash the whole 4 KB App ROM and compare it with the golden hash in the Boot ROM ----
 # 1) The CPU copies 64 blocks of 16 words from the App ROM into the SHA-256 block registers
 emit(LUI(1, 0x50000), LUI(2, 0x60000), ADDI(3, 0, 64), ADDI(7, 0, 3))   # x7 = CTRL: START | INIT, then START only
@@ -213,9 +223,13 @@ br('b', 1, 21, 0, 'fail')
 emit(LUI(6, 0x40000), ADDI(7, 0, 1), SW(7, 6, 0), LW(21, 6, 0))
 br('b', 1, 21, 7, 'fail')
 # The App runs now: the Secure side can neither read nor write the IMEM (SLVERR, reads return 0)
-emit(LUI(9, 0x20000), ADDI(8, 0, 0), LW(8, 9, 0), SW(0, 9, 0), ADDI(22, 0, 14))
+emit(LUI(9, 0x20000), ADDI(8, 0, 0), LW(8, 9, 0), SW(0, 9, 0), ADDI(22, 0, 15))
 br('b', 1, 19, 22, 'fail')
 br('b', 1, 8, 0, 'fail')
+# and the Firewall is closed: no read, no write of the App RAM
+emit(LUI(9, 0x20010), ADDI(10, 0, 0), LW(10, 9, 0x200), SW(0, 9, 0x200), ADDI(22, 0, 17))
+br('b', 1, 19, 22, 'fail')
+br('b', 1, 10, 0, 'fail')
 labels['pass'] = here()
 emit(JAL(0, 0))
 

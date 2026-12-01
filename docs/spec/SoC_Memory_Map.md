@@ -15,6 +15,7 @@ Bus này chỉ có một master là lõi Master.
 | `0x5000_0000` 64 KB | SHA-256 | thanh ghi ở `0x00`–`0x6C`, xem `SHA256_Register_Map.md`. Offset `0x100`–`0xFFFF`: đọc 0, ghi bỏ qua (không alias) |
 | `0x6000_0000` 4 KB | ROM App, cổng B | chỉ đọc, ghi → `SLVERR`. Từ `0x6000_1000` trở lên → `DECERR` |
 | `0x2000_0000` 4 KB | IMEM | bộ nhớ lệnh của lõi App. Lõi Master ghi cả từ và đọc được khi lõi App còn reset. Đã nhả: `SLVERR`, đọc ra 0. Ghi byte hoặc nửa từ: `SLVERR`. Từ `0x2000_1000` trở lên → `DECERR` |
+| `0x2001_0000` 4 KB | Firewall tới RAM App | lõi Master đọc, ghi (cả theo byte) RAM App khi lõi App còn reset. Đã nhả hoặc Boot Guard đang xóa: `SLVERR`, đọc ra 0. Từ `0x2001_1000` trở lên → `DECERR` |
 | còn lại | default slave | `DECERR`, không treo bus |
 
 ## Bus ngoại vi APB (`0x4000_0000`)
@@ -149,7 +150,7 @@ Các bảng ở trên mô tả RTL hiện tại. Mục này là đặc tả cho 
 | Normal | AXI4-Lite | Lõi Main, RAM Normal, ROM (SPI), UART1, GPIO1, TIMER1 |
 | Ranh giới | | Firewall, Mailbox |
 
-Firewall cho lõi Secure ghi thanh ghi khối SPI, đọc ROM (SPI), ghi IMEM và RAM Normal, chỉ khi lõi Main còn bị giữ reset. Lõi Main không có đường vào bus Secure. Địa chỉ của Firewall và SPI nhìn từ phía Secure: TBD.
+Firewall (`rtl/bus/Firewall.v`, từ M3) chọn chủ ở cổng thanh ghi của khối đích, không phải trên bus Normal, nên không có giao dịch nào bị cắt ngang. Hiện cho lõi Secure đọc, ghi RAM App khi lõi App còn bị giữ reset, IMEM tự chặn theo cùng luật. Thanh ghi SPI và đọc ROM (SPI): chưa làm (M4), địa chỉ dự kiến `0x2002_0000`. Lõi Main không có đường vào bus Secure.
 
 ### IMEM (`rtl/mem/IMEM.v`, đã nối vào `SoC_Top` từ M1)
 

@@ -44,11 +44,13 @@ int sc_main(int argc, char* argv[]) {
                                     {"to_bootrom", vp_map::BOOT_ROM, 0x2000},
                                     {"to_uart0",   vp_map::UART0,    0x1000},
                                     {"to_wdt",     vp_map::WDT,      0x1000},
-                                    {"to_imem",    vp_map::IMEM,     0x1000}});
+                                    {"to_imem",    vp_map::IMEM,     0x1000},
+                                    {"to_appram",  vp_map::APP_RAM,  0x1000}});
     SYSCSR_VP           syscsr("syscsr");
     SHA256_VP_Wrapper   sha("sha");
     Memory_VP           app_rom("app_rom", 4096, true);
     Memory_VP           imem("imem", 4096, false);      // written by the Secure firmware before the release
+    Memory_VP           app_ram("app_ram", 4096, false);    // seen by the Secure core through the Firewall
     Memory_VP           boot_rom("boot_rom", 8192, true);
     UART0_VP            uart0("uart0");
     WDT_VP              wdt("wdt");
@@ -62,6 +64,7 @@ int sc_main(int argc, char* argv[]) {
     bus.port(4).bind(uart0.target_socket);
     bus.port(5).bind(wdt.target_socket);
     bus.port(6).bind(imem.target_socket);
+    bus.port(7).bind(app_ram.target_socket);
 
     app_rom.load_hex(argv[1]);
     // Built-in scenario: "sign" the whole 4 KB ROM (unused words stay zero), before any tampering. The golden

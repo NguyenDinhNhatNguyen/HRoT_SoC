@@ -70,6 +70,9 @@ check "APB peripherals"             $LOG/ip.log        "RESULT: PASS"
 # SRAM macro wrappers of the ASIC build (P-21) against a reference array, with the home macro model
 (cd sim && "$QUESTA" -c -do run_ram.do < /dev/null)                                 > $LOG/ram.log 2>&1
 check "SRAM macro wrappers"         $LOG/ram.log       "RAM_Macro_tb RESULT: PASS"
+# Firewall of the Secure core to the App RAM (N-42)
+(cd sim && "$QUESTA" -c -do run_firewall.do < /dev/null)                            > $LOG/firewall.log 2>&1
+check "Firewall block"              $LOG/firewall.log  "Firewall_tb RESULT: PASS"
 # Shared instruction memory of the two-world design (N-41), as RTL RAM and on the SRAM macro (N-46)
 (cd sim && "$QUESTA" -c -do run_imem.do < /dev/null)                                > $LOG/imem.log 2>&1
 check "IMEM block"                  $LOG/imem.log      "IMEM_tb RESULT: PASS"

@@ -16,6 +16,7 @@
 #define SOC_SHA256_BASE      0x50000000u
 #define SOC_APP_ROM_BASE     0x60000000u
 #define SOC_IMEM_BASE        0x20000000u        /* App Core instruction memory, 4 KB, writable while it is held */
+#define SOC_APP_RAM_BASE     0x20010000u        /* Firewall: the App RAM, 4 KB, only while the App Core is held */
 #define SOC_MEM_SIZE         0x1000u          /* App ROM and IMEM are 4 KB each, Boot ROM and RAM 8 KB since 01/12 (N-51) */
 /* Loads from 0x0000_xxxx read the Boot ROM (read-only), so .rodata (the HMAC key among it) can live in ROM (I-03) */
 

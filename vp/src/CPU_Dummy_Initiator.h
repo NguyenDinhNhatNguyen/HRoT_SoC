@@ -27,6 +27,7 @@ namespace vp_map {
     const uint64_t SHA256   = 0x50000000;
     const uint64_t APP_ROM  = 0x60000000;
     const uint64_t IMEM     = 0x20000000;
+    const uint64_t APP_RAM  = 0x20010000;
     const uint64_t GOLDEN   = 0x600;       // offset of the golden hash in the Boot ROM (same as dv/sw/mkhex.py)
 }
 
