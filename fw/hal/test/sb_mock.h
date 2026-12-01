@@ -1,4 +1,4 @@
-/* Models for the Secure Boot host test: App ROM (holding the signed image), IMEM, SYSCSR, UART0, GPIO0,
+/* Models for the Secure Boot host test: App ROM (holding the signed image), IMEM, SYSCSR, UART0,
  * Secure side of the Mailbox (P-16) and WDT (04/11). SHA-256 itself is sha256_mock.c.
  * The Boot ROM golden slot was removed when the image got its own HMAC tag (P-25, 01/12).
  * The Secure DMA model was removed with the DMA (30/11), the Boot_Verifier model when the firmware stopped
@@ -28,7 +28,7 @@ typedef struct {
     uint32_t wdt_load;
     uint32_t wdt_kicks;
     uint32_t wdt_bad_key;
-    /* UART0 and GPIO0 */
+    /* UART0 and BOOT_STATUS */
     char     log[1024];
     uint32_t log_n;
     uint32_t baud_div;

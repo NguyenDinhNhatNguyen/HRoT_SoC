@@ -42,7 +42,7 @@ module SoC_Attack_tb;
     SoC_Top #(.BOOT_HEX("../fw/build/firmware_imem.hex"), .RAM_HEX("../fw/build/firmware_dmem.hex"),
               .APP_HEX("fw_attack.hex")) dut(
         .clk(clk), .reset_system(rst), .app_running(),
-        .uart0_tx(uart0_tx), .uart0_rx(1'b1), .gpio0_o(led0), .gpio0_i(8'h00), .boot_strap(4'h0),
+        .uart0_tx(uart0_tx), .uart0_rx(1'b1), .boot_status(led0), .boot_strap(4'h0),
         .uart1_tx(uart1_tx), .uart1_rx(1'b1), .gpio1_o(led1), .gpio1_i(8'h00));
 
     // The signed image as loaded, to compare the IMEM and the App ROM with at the end

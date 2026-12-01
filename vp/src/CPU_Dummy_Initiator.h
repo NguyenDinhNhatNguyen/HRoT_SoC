@@ -23,7 +23,6 @@ namespace vp_map {
     const uint64_t BOOT_ROM = 0x00000000;
     const uint64_t SYSCSR   = 0x40000000;
     const uint64_t UART0    = 0x40001000;
-    const uint64_t TIMER0   = 0x40003000;
     const uint64_t WDT      = 0x40004000;
     const uint64_t SHA256   = 0x50000000;
     const uint64_t APP_ROM  = 0x60000000;
@@ -73,10 +72,8 @@ SC_MODULE(CPU_Dummy_Initiator) {
             wr(vp_map::UART0, static_cast<uint8_t>(*s++));
     }
 
-    uint64_t mtime() {
-        uint64_t lo = rd(vp_map::TIMER0);
-        uint64_t hi = rd(vp_map::TIMER0 + 4);
-        return (hi << 32) | lo;
+    uint64_t mtime() const {            // 50 MHz ticks of the simulation time, only to report how long the hash took
+        return sc_time_stamp().value() / 20000;
     }
 
     void run_secure_boot_sequence() {

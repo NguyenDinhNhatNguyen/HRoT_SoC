@@ -32,16 +32,15 @@ module DE10_Top #(
         .app_running(app_running),
         .uart0_tx(UART_TXD),
         .uart0_rx(UART_RXD),
-        .gpio0_o(led),
-        .gpio0_i({4'b0, SW}),
+        .boot_status(led),
         .boot_strap(4'h0),
         .uart1_tx(),                      // App-world UART1 has no pins
         .uart1_rx(1'b1),
         .gpio1_o(gpio1_o),
-        .gpio1_i(8'b0)
+        .gpio1_i({4'b0, SW})
     );
 
-    // LED[4:0] result code (GPIO0), LED[6:5] App GPIO1, LED[7] on = App Core released
+    // LED[4:0] result code (BOOT_STATUS), LED[6:5] App GPIO1, LED[7] on = App Core released
     assign LED = {app_running, gpio1_o[1:0], led[4:0]};
 endmodule
 

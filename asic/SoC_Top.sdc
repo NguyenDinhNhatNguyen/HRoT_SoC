@@ -13,10 +13,10 @@ create_clock -name clk -period $CLK_PERIOD_NS [get_ports clk]
 # The FPGA constraints treat these inputs as asynchronous and synchronized in RTL
 # (fpga/intel/de2/constraints.sdc, fpga/xilinx/artix7/constraints.xdc). Check that this still
 # holds for the ASIC pad ring, reset_system included (the FPGA tops synchronize it before SoC_Top)
-set async_in [get_ports {reset_system uart0_rx uart1_rx gpio0_i[*] gpio1_i[*] boot_strap[*]}]
+set async_in [get_ports {reset_system uart0_rx uart1_rx gpio1_i[*] boot_strap[*]}]
 set_false_path -from $async_in
 
 # Outputs go to LEDs and UART lines with no board-level timing requirement in the FPGA flow.
 # Keep them constrained here until the pad timing is known
-set sync_out [get_ports {app_running uart0_tx uart1_tx gpio0_o[*] gpio1_o[*]}]
+set sync_out [get_ports {app_running uart0_tx uart1_tx boot_status[*] gpio1_o[*]}]
 set_output_delay $IO_DELAY_NS -clock clk $sync_out

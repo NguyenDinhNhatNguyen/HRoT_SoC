@@ -8,8 +8,8 @@
 //      0x1000_0000 : Master RAM (secure boot stack and data)
 //      0x4000_0000 : AXI-to-APB bridge, one 4 KB window per peripheral:
 //                    0x4000_0000 SYSCSR (APP_CTRL at offset 0: write 1 to release the App Core)
-//                    0x4000_1000 UART0, 0x4000_2000 GPIO0, 0x4000_3000 TIMER0, 0x4000_4000 WDT,
-//                    0x4000_5000 PLIC-lite, 0x4000_6000 Mailbox (Secure side), 0x4000_7000 and above unused (SLVERR)
+//                    0x4000_1000 UART0, 0x4000_4000 WDT, 0x4000_5000 PLIC-lite, 0x4000_6000 Mailbox
+//                    (Secure side). 0x4000_2000, 0x4000_3000 and 0x4000_7000 and above are unused (SLVERR)
 //      0x5000_0000 : SHA-256
 //      0x6000_0000 : App ROM port B (read-only), the firmware image the Master reads, writes -> SLVERR
 //      0x2000_0000 : IMEM, filled by the Master while the App Core is held. After the release: SLVERR
@@ -31,8 +31,7 @@ module SoC_Top #(
     // Secure-world peripherals
     output wire       uart0_tx,
     input  wire       uart0_rx,
-    output wire [7:0] gpio0_o,       // LED
-    input  wire [7:0] gpio0_i,       // switches / keys
+    output wire [7:0] boot_status,   // SYSCSR.BOOT_STATUS, to the LEDs
     input  wire [3:0] boot_strap,    // boot mode switches (read through SYSCSR)
     // App-world peripherals
     output wire       uart1_tx,
@@ -51,8 +50,7 @@ module SoC_Top #(
     wire        master_resp_valid;
     wire        master_data_err;      // CPU access got SLVERR or DECERR, assigned below
 
-    // Interrupts for the Master Core (I-01, core ports since P-09): TIMER0 -> irq_timer, PLIC-lite -> irq_ext
-    wire timer0_irq;
+    // Interrupt for the Master Core (I-01, core ports since P-09): PLIC-lite -> irq_ext. No timer
     wire plic_irq;
 
     // Stall while MEM has a request without a response yet (combinational, no extra cycle)
@@ -62,7 +60,7 @@ module SoC_Top #(
         .clk(clk),
         .rst(sys_rst),
         .bus_stall(master_bus_stall),
-        .irq_timer(timer0_irq),
+        .irq_timer(1'b0),
         .irq_ext(plic_irq),
         .data_err(master_data_err),     // P-24: SLVERR or DECERR on a CPU access traps (mcause 5 load, 7 store)
         .instr_addr(boot_addr),
@@ -277,7 +275,7 @@ module SoC_Top #(
     assign reg_rdata[6] = 32'b0;
 
     // ---------------- APB peripheral bus (Secure world) ----------------
-    // APB slaves: 0 = SYSCSR, 1 = UART0, 2 = GPIO0, 3 = TIMER0, 4 = WDT, 5 = PLIC-lite, 6 = Mailbox. Above: SLVERR
+    // APB slaves: 0 = SYSCSR, 1 = UART0, 4 = WDT, 5 = PLIC-lite, 6 = Mailbox. 2, 3 and above 6: SLVERR
     APB_Decoder #(.NUM_SLV(NUM_APB)) apb_dec (
         .PADDR(PADDR), .PSEL(PSEL), .PSEL_S(psel_s),
         .PRDATA_S(prdata_s), .PREADY_S(pready_s), .PSLVERR_S(pslverr_s),
@@ -293,12 +291,13 @@ module SoC_Top #(
         .clk(clk), .por_rst(reset_system), .wdt_rst_req(wdt_rst),
         .sys_rst(sys_rst), .app_rst(app_rst), .app_zero_en(zero_en), .app_zero_addr(zero_addr),
         .boot_strap(boot_strap),
+        .boot_status(boot_status),
         .bus_err(bus_err), .bus_err_write(bus_err_write), .bus_err_resp(bus_err_resp), .bus_err_addr(bus_err_addr),
         .PADDR(PADDR[11:0]), .PSEL(psel_s[0]), .PENABLE(PENABLE), .PWRITE(PWRITE),
         .PWDATA(PWDATA), .PSTRB(PSTRB), .PRDATA(prdata_s[31:0]), .PREADY(pready_s[0]), .PSLVERR(pslverr_s[0])
     );
 
-    wire uart0_irq, gpio0_irq, mbox_irq_s;
+    wire uart0_irq, mbox_irq_s;
 
     UART uart0 (
         .clk(clk), .reset(sys_rst), .uart_tx(uart0_tx), .uart_rx(uart0_rx), .irq(uart0_irq),
@@ -306,17 +305,10 @@ module SoC_Top #(
         .PWDATA(PWDATA), .PSTRB(PSTRB), .PRDATA(prdata_s[63:32]), .PREADY(pready_s[1]), .PSLVERR(pslverr_s[1])
     );
 
-    GPIO gpio0 (
-        .clk(clk), .reset(sys_rst), .gpio_o(gpio0_o), .gpio_i(gpio0_i), .irq(gpio0_irq),
-        .PADDR(PADDR[11:0]), .PSEL(psel_s[2]), .PENABLE(PENABLE), .PWRITE(PWRITE),
-        .PWDATA(PWDATA), .PSTRB(PSTRB), .PRDATA(prdata_s[95:64]), .PREADY(pready_s[2]), .PSLVERR(pslverr_s[2])
-    );
-
-    TIMER timer0 (
-        .clk(clk), .reset(sys_rst), .irq(timer0_irq),
-        .PADDR(PADDR[11:0]), .PSEL(psel_s[3]), .PENABLE(PENABLE), .PWRITE(PWRITE),
-        .PWDATA(PWDATA), .PSTRB(PSTRB), .PRDATA(prdata_s[127:96]), .PREADY(pready_s[3]), .PSLVERR(pslverr_s[3])
-    );
+    // APB slots 2 and 3 have no slave (GPIO0 and TIMER0 removed): SLVERR, the other windows keep their address
+    assign prdata_s[127:64] = 64'b0;
+    assign pready_s[3:2]    = 2'b11;
+    assign pslverr_s[3:2]   = 2'b11;
 
     WDT wdt (
         .clk(clk), .reset(sys_rst), .rst_req(wdt_rst),
@@ -324,9 +316,9 @@ module SoC_Top #(
         .PWDATA(PWDATA), .PSTRB(PSTRB), .PRDATA(prdata_s[159:128]), .PREADY(pready_s[4]), .PSLVERR(pslverr_s[4])
     );
 
-    // PLIC-lite sources: 0 UART0, 1 GPIO0, 2 unused, 3 Mailbox (a word from the App is waiting)
+    // PLIC-lite sources: 0 UART0, 1 and 2 unused, 3 Mailbox (a word from the App is waiting)
     PLIC plic (
-        .clk(clk), .reset(sys_rst), .src({4'b0, mbox_irq_s, 1'b0, gpio0_irq, uart0_irq}), .irq(plic_irq),
+        .clk(clk), .reset(sys_rst), .src({4'b0, mbox_irq_s, 2'b0, uart0_irq}), .irq(plic_irq),
         .PADDR(PADDR[11:0]), .PSEL(psel_s[5]), .PENABLE(PENABLE), .PWRITE(PWRITE),
         .PWDATA(PWDATA), .PSTRB(PSTRB), .PRDATA(prdata_s[191:160]), .PREADY(pready_s[5]), .PSLVERR(pslverr_s[5])
     );

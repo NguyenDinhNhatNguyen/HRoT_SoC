@@ -33,8 +33,7 @@ module KV260_Top #(
         .app_running(led_app),
         .uart0_tx(uart_tx),
         .uart0_rx(uart_rx),
-        .gpio0_o(led8),
-        .gpio0_i(8'h00),
+        .boot_status(led8),
         .boot_strap(4'h0),
         .uart1_tx(),                      // App-world UART1 and GPIO1 have no pins on the PMOD
         .uart1_rx(1'b1),

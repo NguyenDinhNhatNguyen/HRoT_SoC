@@ -35,9 +35,11 @@ module APB_Periph_tb;
     reg         be_pulse = 0, be_write = 0;               // fake Master bus error into SYSCSR
     reg  [1:0]  be_resp = 0;
     reg  [31:0] be_addr = 0;
+    wire [7:0]  boot_st;
 
     SYSCSR #(.RST_HOLD(3), .ZERO_WORDS(16)) u_sys (
         .clk(clk), .por_rst(por), .wdt_rst_req(wdt_rst), .sys_rst(sys_rst), .app_rst(app_rst), .boot_strap(4'hA),
+        .boot_status(boot_st),
         .app_zero_en(zero_en), .app_zero_addr(zero_addr),
         .bus_err(be_pulse), .bus_err_write(be_write), .bus_err_resp(be_resp), .bus_err_addr(be_addr),
         .PADDR(PADDR), .PSEL(sel == 1), .PENABLE(PENABLE), .PWRITE(PWRITE), .PWDATA(PWDATA), .PSTRB(PSTRB),
@@ -190,6 +192,11 @@ module APB_Periph_tb;
         chk(app_rst, 1, "App held in reset after POR");
         apb_wr(1, 12'h000, 32'h1);
         chk(app_rst, 0, "APP_CTRL=1 releases the App");
+        chk(boot_st, 8'h00, "BOOT_STATUS is 0 after reset");
+        apb_wr(1, 12'h028, 32'h123456AB);
+        chk(boot_st, 8'hAB, "BOOT_STATUS drives the low byte out");
+        apb_rd(1, 12'h028, r);
+        chk(r, 32'hAB, "BOOT_STATUS reads back");
         apb_wr(1, 12'h014, 32'h12345678);
         chk(sys_rst, 0, "SW_RESET with a wrong key is ignored");
         apb_wr(1, 12'h014, 32'h5A5A0001);
@@ -197,6 +204,7 @@ module APB_Periph_tb;
         wait (!sys_rst);
         @(posedge clk);
         chk(app_rst, 1, "App held in reset again after SW reset");
+        chk(boot_st, 8'h00, "BOOT_STATUS cleared by the SW reset");
         apb_rd(1, 12'h010, r);
         chk(r, 32'h5, "RST_CAUSE = POR|SW, survives SW reset");
         apb_wr(1, 12'h010, 32'h5);

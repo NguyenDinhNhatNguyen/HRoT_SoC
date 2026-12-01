@@ -12,7 +12,7 @@ Cùng một RTL trong `rtl/`, mỗi hãng chỉ khác top bọc chân và constr
 Mặc định cả hai bản nạp firmware thử từ `dv/sw/mkhex.py` (UART 115200 baud @ 50 MHz). Muốn nạp firmware thật:
 `make de2 BOOT_HEX=fw/build/firmware_imem.hex RAM_HEX=fw/build/firmware_dmem.hex APP_HEX=...`.
 
-Trên DE2, GPIO0 là `LEDR[7:0]` và `SW[7:0]`, GPIO1 của thế giới App là `LEDG[8:1]` và `SW[13:8]`, `LEDG0` sáng khi App được nhả. UART1 chưa có chân (DE2 chỉ có một cổng RS-232). Trên Artix-7 (không có board), UART1 và GPIO1 không nối chân. Trên KV260 chỉ có 8 chân Pmod, nên UART0 và 5 LED dùng chân đó, GPIO1 và UART1 không nối.
+Trên DE2, `LEDR[7:0]` là `SYSCSR.BOOT_STATUS`, GPIO1 của thế giới App là `LEDG[8:1]` và `SW[13:8]`, `LEDG0` sáng khi App được nhả. UART1 chưa có chân (DE2 chỉ có một cổng RS-232). Trên Artix-7 (không có board), UART1 và GPIO1 không nối chân. Trên KV260 chỉ có 8 chân Pmod, nên UART0 và 5 LED dùng chân đó, GPIO1 và UART1 không nối.
 
 Số đo mới nhất (07/11/2026): DE2 10.982 LE, 54,07 MHz. Artix-7 WNS +3,228 ns. KV260 WNS +5,517 ns ở 50,000 MHz. Bảng đầy đủ, kèm công suất ước tính, ở `docs/project/PPA_FPGA.md`, lịch sử các lần đo ở `docs/project/FPGA_Results.md`. Sơ đồ testbed: `docs/diagrams/png/21_fpga_testbed.png`.
 

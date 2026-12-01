@@ -1,5 +1,5 @@
 /* Secure Boot (P-13, P-25) unit test on the host: secure_boot_run() against models of the App ROM,
- * the IMEM, SYSCSR, UART0, GPIO0 (sb_mock.c) and SHA-256 (sha256_mock.c).
+ * the IMEM, SYSCSR, UART0 (sb_mock.c) and SHA-256 (sha256_mock.c).
  * Since 01/12 the App ROM holds the signed image of fw_image.h. The test signs it with a reference
  * HMAC built on sha256_ref, independent of hmac_sha256.c, and checks the header, tag, version and
  * data section paths, plus the paths that are hard to reach on the RTL: bus errors, broken SHA core,

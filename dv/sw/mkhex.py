@@ -154,20 +154,22 @@ br('b', 1, 8, 0, 'fail')
 # App ROM port B 0x6000_0000
 emit(LUI(9, 0x60000), LW(8, 9, 4), *LI(5, APP[1]))
 br('b', 1, 8, 5, 'fail')
-# APB through the bridge: SYSCSR CHIP_ID, UART0 sends "OK", GPIO0 lights the LEDs, one UART byte back -> LEDs
+# APB through the bridge: SYSCSR CHIP_ID, UART0 sends "OK", BOOT_STATUS lights the LEDs, one UART byte back -> LEDs
 emit(LUI(20, 0x40000), LW(21, 20, 4), *LI(22, 0x48524F54))
 br('b', 1, 21, 22, 'fail')
 emit(LUI(23, 0x40001), ADDI(31, 0, baud_div), SW(31, 23, 0xC))   # BAUD_DIV (0 by default for sim)
 emit(ADDI(24, 0, ord('O')), SW(24, 23, 0), ADDI(24, 0, ord('K')), SW(24, 23, 0))
-emit(LUI(25, 0x40002), ADDI(26, 0, 0xA5), SW(26, 25, 0))       # LED = 0xA5 tells the tb to send a byte on RX
+emit(LUI(25, 0x40000), ADDI(26, 0, 0xA5), SW(26, 25, 0x28))       # LED = 0xA5 tells the tb to send a byte on RX
 labels['rxwait'] = here()
 emit(LW(27, 23, 8), ANDI(27, 27, 4))
 br('b', 0, 27, 0, 'rxwait')
-emit(LW(28, 23, 4), ANDI(28, 28, 0xFF), SW(28, 25, 0))          # LED = the byte received
+emit(LW(28, 23, 4), ANDI(28, 28, 0xFF), SW(28, 25, 0x28), LW(21, 25, 0x28))   # LED = the byte received
+br('b', 1, 21, 28, 'fail')
 emit(LUI(29, 0x40009), LW(30, 29, 0))                           # window past the last APB slave -> SLVERR, no hang
 emit(LUI(29, 0x40007), LW(30, 29, 0))                           # empty APB slot 7 -> SLVERR as well
-# Eight bus errors so far: ROM write, 0x7000_0000 read and write, three reads past a 4 KB memory, these two APB reads
-emit(ADDI(22, 0, 8))
+emit(LUI(29, 0x40002), LW(30, 29, 0), LUI(29, 0x40003), LW(30, 29, 0))   # removed GPIO0 and TIMER0 -> SLVERR
+# Ten bus errors so far: ROM write, 0x7000_0000 read and write, three reads past a 4 KB memory, these four APB reads
+emit(ADDI(22, 0, 10))
 br('b', 1, 19, 22, 'fail')
 
 # ---- IMEM 0x2000_0000: the App Core fetches from it. The Master fills it while the App is held ----
@@ -180,7 +182,7 @@ emit(LUI(9, 0x20000), S(0, 9, 4, f3=0), LW(8, 9, 4), *LI(5, APP[1]))
 br('b', 1, 8, 5, 'fail')
 emit(LUI(14, 0x20001), ADDI(13, 0, 0), LW(13, 14, 0))
 br('b', 1, 13, 0, 'fail')
-emit(ADDI(22, 0, 10))
+emit(ADDI(22, 0, 12))
 br('b', 1, 19, 22, 'fail')
 emit(ADDI(22, 0, 1), SW(22, 20, 0x18))
 
@@ -211,7 +213,7 @@ br('b', 1, 21, 0, 'fail')
 emit(LUI(6, 0x40000), ADDI(7, 0, 1), SW(7, 6, 0), LW(21, 6, 0))
 br('b', 1, 21, 7, 'fail')
 # The App runs now: the Secure side can neither read nor write the IMEM (SLVERR, reads return 0)
-emit(LUI(9, 0x20000), ADDI(8, 0, 0), LW(8, 9, 0), SW(0, 9, 0), ADDI(22, 0, 12))
+emit(LUI(9, 0x20000), ADDI(8, 0, 0), LW(8, 9, 0), SW(0, 9, 0), ADDI(22, 0, 14))
 br('b', 1, 19, 22, 'fail')
 br('b', 1, 8, 0, 'fail')
 labels['pass'] = here()
@@ -222,12 +224,12 @@ labels['tamper'] = here()
 emit(LUI(24, 0x40000), ADDI(22, 0, 1), SW(22, 24, 0x20))
 poll_bit(24, 0x20, 4)                                            # GUARD.ZERO_DONE
 emit(LUI(6, 0x40000), ADDI(7, 0, 1), SW(7, 6, 0))
-emit(LUI(25, 0x40002), ADDI(26, 0, 0xEE), SW(26, 25, 0))         # LED = 0xEE
+emit(LUI(25, 0x40000), ADDI(26, 0, 0xEE), SW(26, 25, 0x28))         # LED = 0xEE
 emit(JAL(0, 0))
 
 # Any other check failed: LED = 0xFF and stop
 labels['fail'] = here()
-emit(LUI(25, 0x40002), ADDI(26, 0, 0xFF), SW(26, 25, 0))
+emit(LUI(25, 0x40000), ADDI(26, 0, 0xFF), SW(26, 25, 0x28))
 emit(JAL(0, 0))
 for idx, kind, f3, rs1, rs2, label in fix:
     prog[idx] = B(f3, rs1, rs2, labels[label] - 4 * idx)

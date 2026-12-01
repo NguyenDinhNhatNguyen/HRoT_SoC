@@ -20,7 +20,7 @@ extern "C" {
 #define SB_APP_ROM_SIZE   4096u          /* the whole App ROM is copied into Secure RAM, one read per word */
 #define SB_WDT_LOAD       50000000u      /* WDT timeout: 1 s at 50 MHz, Secure Boot takes a few ms */
 
-/* Result, also shown on the GPIO0 LEDs. Every result but SB_RELEASED comes with Boot Guard LOCK
+/* Result, also shown on the LEDs (SYSCSR.BOOT_STATUS). Every result but SB_RELEASED comes with Boot Guard LOCK
  * (App held until POR, App RAM cleared), except SB_HW_ERROR from a LOCK that did not finish */
 typedef enum {
     SB_RELEASED      = 0x01,   /* image accepted: App Core released */

@@ -46,7 +46,7 @@ module SoC_Fw_tb;
     SoC_Top #(.BOOT_HEX("../fw/build/firmware_imem.hex"), .RAM_HEX("../fw/build/firmware_dmem.hex"),
               .APP_HEX("fw_app.hex")) dut(
         .clk(clk), .reset_system(rst), .app_running(),
-        .uart0_tx(uart0_tx), .uart0_rx(1'b1), .gpio0_o(led), .gpio0_i(8'h00), .boot_strap(4'h0),
+        .uart0_tx(uart0_tx), .uart0_rx(1'b1), .boot_status(led), .boot_strap(4'h0),
         .uart1_tx(uart1_tx), .uart1_rx(1'b1), .gpio1_o(gpio1_o), .gpio1_i(8'h00));
 
     // +FAULT: access fault on the load of the last App ROM word

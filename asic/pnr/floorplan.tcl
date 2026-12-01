@@ -89,9 +89,9 @@ if {$n_mac == 0} {
 }
 
 # Pin plan, ports of asic/ASIC_Top.v. Left edge 0: inputs. Right edge 2: outputs
-editPin -pin {clk rst_pad_n uart0_rx uart1_rx gpio0_i* gpio1_i* boot_strap*} \
+editPin -pin {clk rst_pad_n uart0_rx uart1_rx gpio1_i* boot_strap*} \
         -edge 0 -spreadType CENTER -spacing 4 -layer 3
-editPin -pin {app_running uart0_tx uart1_tx gpio0_o* gpio1_o*} \
+editPin -pin {app_running uart0_tx uart1_tx boot_status* gpio1_o*} \
         -edge 2 -spreadType CENTER -spacing 4 -layer 3
 
 # Power plan

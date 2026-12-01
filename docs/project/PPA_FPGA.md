@@ -76,6 +76,18 @@ Lõi Main có bus AXI4-Lite riêng. Đo trên RTL của commit này trước khi
 | DE10-Standard | 4.580 ALM | 5.264 | 233.664 bit | Fmax 62,02 MHz, slack setup +3,809 ns | +0,186 ns |
 | DE10-Nano | 4.588 ALM | 5.273 | 233.664 bit | Fmax 52,60 MHz, slack setup +0,988 ns | +0,234 ns |
 
+## Build sau khi bỏ GPIO0, TIMER0 và thêm BOOT_STATUS (01/12/2026)
+
+Gồm cả thay đổi lõi cho WFI (P-37, commit `aeedeb7`). Công tắc của Artix-7 và DE10 giờ nối vào GPIO1.
+
+| Kit | Logic | Thanh ghi | Bộ nhớ | Tốc độ | Hold |
+| --- | --- | --- | --- | --- | --- |
+| DE2 | 10.181 LE (31%) | 4.889 | 233.472 bit | Fmax 53,95 MHz, slack setup +1,464 ns | +0,391 ns |
+| Artix-7 100T | 5.916 LUT | 4.717 FF | 5 tile BRAM | WNS +2,907 ns | +0,051 ns |
+| KV260 | 5.834 LUT | 4.680 FF | 5 tile BRAM | WNS +5,257 ns | +0,005 ns |
+| DE10-Standard | 4.487 ALM | 5.129 | 233.664 bit | Fmax 62,00 MHz, slack setup +3,102 ns | +0,208 ns |
+| DE10-Nano | 4.470 ALM | 5.186 | 233.664 bit | Fmax 53,89 MHz, slack setup +1,443 ns | +0,258 ns |
+
 ## Công suất ước tính
 
 Đây là ước tính với toggle rate mặc định, không phải số đo, độ tin cậy do chính công cụ báo là thấp. Chỉ dùng để so sánh các thiết kế với nhau, không dùng làm công suất thực của chip.

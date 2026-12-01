@@ -67,8 +67,6 @@ uint32_t hal_host_mmio_read32(uintptr_t addr)
         return UART_ST_TX_IDLE;                             /* the line drains at once */
     case SOC_UART0_BASE + UART_BAUD_DIV:
         return g_sb.baud_div;
-    case SOC_GPIO0_BASE + GPIO_DATA_OUT:
-        return g_sb.led;
     default:
         g_sb.bad_access++;
         return 0u;
@@ -129,7 +127,7 @@ void hal_host_mmio_write32(uintptr_t addr, uint32_t val)
     case SOC_UART0_BASE + UART_BAUD_DIV:
         g_sb.baud_div = val;
         return;
-    case SOC_GPIO0_BASE + GPIO_DATA_OUT:
+    case SOC_SYSCSR_BASE + SYSCSR_BOOT_STATUS:
         g_sb.led = val & 0xFFu;
         return;
     default:

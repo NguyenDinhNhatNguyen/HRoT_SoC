@@ -11,7 +11,7 @@
  * 6. A data section is refused until the Secure core can write the Normal RAM (Firewall, N-42)
  * 7. Code to the IMEM from address 0, the rest of the 4 KB IMEM cleared, then APP_CTRL.APP_RUN = 1,
  *    and APP_RUN must read back 1. The release is this firmware's decision alone
- * 8. Result on the GPIO0 LEDs, UART drained
+ * 8. Result in SYSCSR.BOOT_STATUS (the LEDs), UART drained
  * Every failure ends in Boot Guard LOCK: the App is held until POR and its RAM is cleared (fail-safe,
  * Nguyen's note on P-13, 04/11). If LOCK does not finish the result is SB_HW_ERROR. A hang anywhere is
  * caught by the WDT, and LOCK survives its reset.
@@ -26,7 +26,6 @@
 #include "fw_key.h"
 #include "mailbox.h"
 #include "uart.h"
-#include "gpio.h"
 #include "wdt.h"
 #include "hal_io.h"
 #include "soc_map.h"
@@ -55,7 +54,7 @@ static uint32_t load_be32(const uint8_t *p)
 
 static sb_result_t finish(sb_result_t r)
 {
-    gpio_write(SOC_GPIO0_BASE, (uint8_t)r);
+    HAL_WR32(SOC_SYSCSR_BASE, SYSCSR_BOOT_STATUS, (uint32_t)r);
     (void)uart_flush(SOC_UART0_BASE);
     wdt_kick();
     return r;

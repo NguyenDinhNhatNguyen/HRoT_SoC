@@ -15,6 +15,7 @@
 //   0x1C BUS_ERR_ADDR RO address of that error
 //   0x20 GUARD      RW  bit0 LOCK (write 1, cleared only by POR): holds the App Core in reset for good and
 //                   starts the zeroization of the App RAM. Reads bit0 LOCK, bit1 ZERO_BUSY, bit2 ZERO_DONE
+//   0x28 BOOT_STATUS RW [7:0] result of Secure Boot, drives the board LEDs. 0x00 after a system reset
 //   other offsets: read 0, writes ignored
 module SYSCSR #(
     parameter RST_HOLD = 4,             // cycles sys_rst stays high after a reset request
@@ -28,6 +29,7 @@ module SYSCSR #(
     output            app_zero_en,     // Boot Guard is clearing the App RAM: write zero_addr with zero data
     output     [9:0]  app_zero_addr,   // word index being cleared
     input      [3:0]  boot_strap,
+    output reg [7:0]  boot_status,      // BOOT_STATUS register, to the board LEDs
 
     // Master bus error report from AXI4_Lite_Master
     input             bus_err,         // one-cycle pulse
@@ -155,6 +157,13 @@ module SYSCSR #(
     end
     assign app_rst = sys_rst_q | ~app_run | lock_q;
 
+    always @(posedge clk) begin
+        if (sys_rst_q)
+            boot_status <= 8'h00;
+        else if (wr && PADDR == 12'h028 && PSTRB[0])
+            boot_status <= PWDATA[7:0];
+    end
+
     always @(*) begin
         case (PADDR)
             12'h000:
@@ -173,6 +182,8 @@ module SYSCSR #(
                 PRDATA = be_addr;
             12'h020:
                 PRDATA = {29'b0, zero_done, zero_busy, lock_q};
+            12'h028:
+                PRDATA = {24'b0, boot_status};
             default:
                 PRDATA = 32'b0;
         endcase

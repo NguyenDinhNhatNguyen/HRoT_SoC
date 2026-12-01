@@ -10,8 +10,6 @@
 #define SOC_APB_BASE         0x40000000u
 #define SOC_SYSCSR_BASE      (SOC_APB_BASE + 0x0000u)
 #define SOC_UART0_BASE       (SOC_APB_BASE + 0x1000u)
-#define SOC_GPIO0_BASE       (SOC_APB_BASE + 0x2000u)
-#define SOC_TIMER0_BASE      (SOC_APB_BASE + 0x3000u)
 #define SOC_WDT_BASE         (SOC_APB_BASE + 0x4000u)
 #define SOC_PLIC_BASE        (SOC_APB_BASE + 0x5000u)
 #define SOC_MAILBOX_BASE     (SOC_APB_BASE + 0x6000u)
@@ -46,6 +44,8 @@
 #define GUARD_ZERO_BUSY      (1u << 1)
 #define GUARD_ZERO_DONE      (1u << 2)
 
+#define SYSCSR_BOOT_STATUS   0x28u            /* [7:0] to the board LEDs, 0 after a system reset */
+
 /* UART0 */
 #define UART_TXDATA          0x00u
 #define UART_RXDATA          0x04u            /* bit31 = RX FIFO empty */
@@ -59,13 +59,13 @@
 #define UART_ST_RX_OVERRUN   (1u << 3)
 #define UART_ST_FRAME_ERR    (1u << 4)
 
-/* GPIO0 */
+/* GPIO (the App world's GPIO1) */
 #define GPIO_DATA_OUT        0x00u
 #define GPIO_DATA_IN         0x04u
 #define GPIO_IRQ_EN          0x08u
 #define GPIO_IRQ_STAT        0x0Cu            /* W1C */
 
-/* TIMER0 (CLINT-style, full 32-bit writes only) */
+/* TIMER (the App world's TIMER1, CLINT-style, full 32-bit writes only) */
 #define TIMER_MTIME_LO       0x00u
 #define TIMER_MTIME_HI       0x04u
 #define TIMER_MTIMECMP_LO    0x08u
@@ -84,7 +84,6 @@
 #define PLIC_ENABLE          0x04u
 #define PLIC_CLAIM           0x08u            /* 1 + index of the lowest pending and enabled source, 0 if none */
 #define PLIC_SRC_UART0       (1u << 0)
-#define PLIC_SRC_GPIO0       (1u << 1)
 #define PLIC_SRC_MAILBOX     (1u << 3)
 
 /* Mailbox, same layout on both sides (Secure base SOC_MAILBOX_BASE, App base APP_MAILBOX_BASE) */

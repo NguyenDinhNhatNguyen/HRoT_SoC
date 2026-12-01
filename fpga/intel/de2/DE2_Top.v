@@ -31,8 +31,7 @@ module DE2_Top #(
         .app_running(app_running),
         .uart0_tx(UART_TXD),
         .uart0_rx(UART_RXD),
-        .gpio0_o(led),
-        .gpio0_i(SW[7:0]),
+        .boot_status(led),
         .boot_strap(SW[17:14]),
         .uart1_tx(),                      // the DE2 has one RS-232 port, UART1 stays unconnected
         .uart1_rx(1'b1),

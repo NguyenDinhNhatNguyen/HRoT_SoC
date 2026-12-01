@@ -29,7 +29,7 @@ module ASIC_Top_tb;
                .APP_HEX("../fw/build/app_firmware.hex")) dut (
 `endif
         .clk(clk), .rst_pad_n(rst_n), .app_running(app_running),
-        .uart0_tx(), .uart0_rx(1'b1), .gpio0_o(led0), .gpio0_i(8'h00), .boot_strap(4'h0),
+        .uart0_tx(), .uart0_rx(1'b1), .boot_status(led0), .boot_strap(4'h0),
         .uart1_tx(), .uart1_rx(1'b1), .gpio1_o(), .gpio1_i(8'h00));
 
     wire reset_system = dut.soc.reset_system;

@@ -1,9 +1,9 @@
 /*
- * gpio.h -- Driver for GPIO0 (Secure world, LEDs) and GPIO1 (App world), P-11
+ * gpio.h -- Driver for the GPIO block (GPIO1 of the App world), P-11
  *
  * Register map: docs/spec/SoC_Memory_Map.md (offsets in soc_map.h). 8 outputs, 8 inputs
  * (inputs synchronised in hardware), rising-edge interrupt flags per input pin.
- * Every function takes the base address of the block (SOC_GPIO0_BASE, or APP_GPIO1_BASE
+ * Every function takes the base address of the block (APP_GPIO1_BASE
  * on the App Core). Not thread-safe: gpio_set/clear/toggle read DATA_OUT, then write it.
  */
 #ifndef GPIO_H

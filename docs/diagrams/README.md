@@ -13,7 +13,7 @@ File `HRoT_SoC_Diagrams.drawio` gồm 21 trang, mở bằng [draw.io](https://ap
 | 05 | `05_secure_dma_firewall_sha_256.png` | Secure DMA, tường lửa, SHA-256 | Khối bảo mật phần cứng | `Secure_DMA.v`, `DMA_Firewall.v`, `rtl/crypto/` |
 | 06 | `06_boot_verifier.png` | Boot_Verifier: CHECK, MIN_VER, KEY, STATUS | Khối bảo mật phần cứng | `rtl/periph/Boot_Verifier.v` |
 | 07 | `07_syscsr_and_boot_guard.png` | SYSCSR: reset, RST_CAUSE, BUS_ERR, LOCK, Zeroization | Khối bảo mật phần cứng | `rtl/periph/SYSCSR.v` |
-| 08 | `08_secure_peripherals_and_interrupts.png` | UART0, GPIO0, TIMER0, WDT, PLIC-lite, Mailbox và đường ngắt | Ngoại vi | `rtl/periph/`, `SoC_Top.v` |
+| 08 | `08_secure_peripherals_and_interrupts.png` | UART0, GPIO0, TIMER0, WDT, PLIC-lite, Mailbox và đường ngắt (thiết kế trước 01/12) | Ngoại vi | `rtl/periph/`, `SoC_Top.v` |
 | 09 | `09_app_world.png` | Thế giới App: lõi, ROM, RAM, bus APB riêng, ngắt | Cách ly hai lõi | `SoC_Top.v` |
 | 10 | `10_security_architecture.png` | Chuỗi tin cậy và các lớp bảo vệ, gắn mã SR-01..11 | Mô hình bảo mật | `docs/spec/Security_Model.md` |
 | 11 | `11_secure_boot_flow.png` | Lưu đồ Secure Boot, mọi nhánh lỗi và mã `SB_*` | Luồng khởi động an toàn | `fw/secure_boot/secure_boot.c` |

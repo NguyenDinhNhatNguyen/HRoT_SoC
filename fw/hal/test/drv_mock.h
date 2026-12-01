@@ -5,7 +5,7 @@
 
 #define MOCK_UART_A  0x40001000u        /* same as SOC_UART0_BASE */
 #define MOCK_UART_B  0x70000000u        /* a second instance at another base (like UART1 of the App world) */
-#define MOCK_GPIO_A  0x40002000u        /* same as SOC_GPIO0_BASE */
+#define MOCK_GPIO_A  0x40002000u        /* a GPIO window */
 #define MOCK_GPIO_B  0x70001000u
 #define MOCK_MBOX_A  0x40006000u        /* Secure side, same as SOC_MAILBOX_BASE */
 #define MOCK_MBOX_B  0x70003000u        /* App side */

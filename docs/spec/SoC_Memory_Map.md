@@ -23,8 +23,7 @@ Bus này chỉ có một master là lõi Master.
 | --- | --- | --- |
 | `0x4000_0000` | SYSCSR | Có (Tuần 8) |
 | `0x4000_1000` | UART0 | Có (Tuần 8) |
-| `0x4000_2000` | GPIO0 | Có (Tuần 8) |
-| `0x4000_3000` | TIMER0 | Có (Tuần 8) |
+| `0x4000_2000`, `0x4000_3000` | (trống, GPIO0 và TIMER0 đã bỏ) | `SLVERR` |
 | `0x4000_4000` | WDT | Có (Tuần 8) |
 | `0x4000_5000` | PLIC-lite | Có (Tuần 8) |
 | `0x4000_6000` | MAILBOX (phía Secure) | Có (Tuần 8) |
@@ -45,6 +44,7 @@ Cửa sổ chưa có slave trả `SLVERR`. Offset chưa dùng trong một cửa 
 | `0x18` | BUS_ERR | RW1C | Lỗi bus đầu tiên của Master kể từ lần xóa gần nhất: bit0 `VALID`, bit1 `WRITE` (1 = ghi), [3:2] `RESP` (2 = SLVERR, 3 = DECERR), bit4 `OVERFLOW` (có thêm lỗi sau lỗi đầu). Ghi 1 vào bit0 để xóa cả thanh ghi |
 | `0x1C` | BUS_ERR_ADDR | RO | Địa chỉ của lỗi đang giữ trong BUS_ERR |
 | `0x20` | GUARD | RW | Boot Guard. Ghi 1 vào bit0 `LOCK`: giữ App Core trong reset tới khi bật lại nguồn (POR), mặc kệ `APP_CTRL` và mọi SW/WDT reset, đồng thời xóa toàn bộ RAM App. Đọc: bit0 `LOCK`, bit1 `ZERO_BUSY`, bit2 `ZERO_DONE`. Không có cách mở khóa bằng phần mềm |
+| `0x28` | BOOT_STATUS | RW | [7:0] mã kết quả secure boot, ra chân `boot_status` (LED). Về `0x00` khi reset hệ thống |
 
 ## UART0 (`0x4000_1000`) — 8N1, lấy mẫu 16x, FIFO TX/RX 8 byte
 
@@ -55,27 +55,6 @@ Cửa sổ chưa có slave trả `SLVERR`. Offset chưa dùng trong một cửa 
 | `0x08` | STATUS | RO / W1C | bit0 TX_FULL, bit1 TX_IDLE, bit2 RX_VALID, bit3 RX_OVERRUN (W1C), bit4 FRAME_ERR (W1C) |
 | `0x0C` | BAUD_DIV | RW | `f_clk / (16 × baud) − 1`. Mặc định 26 = 115200 baud @ 50 MHz. Có hiệu lực ngay |
 | `0x10` | IRQ_EN | RW | bit0 ngắt khi RX_VALID, bit1 ngắt khi TX_IDLE |
-
-## GPIO0 (`0x4000_2000`) — 8 ra, 8 vào
-
-| Offset | Tên | Truy cập | Mô tả |
-| --- | --- | --- | --- |
-| `0x00` | DATA_OUT | RW | [7:0] → chân `gpio0_o` (LED) |
-| `0x04` | DATA_IN | RO | [7:0] ← chân `gpio0_i`, đã đồng bộ 2 tầng |
-| `0x08` | IRQ_EN | RW | [7:0] bật ngắt cạnh lên theo từng chân |
-| `0x0C` | IRQ_STAT | W1C | [7:0] chân đã có cạnh lên |
-
-## TIMER0 (`0x4000_3000`) — kiểu CLINT, `mtime` tăng mỗi chu kỳ clk
-
-| Offset | Tên | Truy cập | Mô tả |
-| --- | --- | --- | --- |
-| `0x00` | MTIME_LO | RW | `mtime[31:0]` |
-| `0x04` | MTIME_HI | RW | `mtime[63:32]`. Đọc 64-bit: HI → LO → HI, đọc lại nếu HI đổi |
-| `0x08` | MTIMECMP_LO | RW | `mtimecmp[31:0]` |
-| `0x0C` | MTIMECMP_HI | RW | `mtimecmp[63:32]`. Reset = toàn 1 (không ngắt sau reset) |
-
-Chỉ ghi cả word 32-bit. `timer0_irq` mức cao khi `mtime >= mtimecmp` (trễ 1 chu kỳ). Xóa ngắt bằng cách ghi `mtimecmp` mới.
-Khi đặt `mtimecmp` 64-bit, ghi `MTIMECMP_HI = 0xFFFF_FFFF` trước, rồi LO, rồi HI thật, để tránh ngắt giả giữa chừng.
 
 ## WDT (`0x4000_4000`)
 
@@ -117,22 +96,42 @@ Bus AXI4-Lite riêng, một master là lõi App (từ M2).
 | --- | --- |
 | `0x1000_0000` 4 KB | RAM App |
 | `0x4000_0000` | UART1 (cùng bố cục UART0) |
-| `0x4000_1000` | GPIO1 (cùng bố cục GPIO0) |
-| `0x4000_2000` | TIMER1 (cùng bố cục TIMER0) |
+| `0x4000_1000` | GPIO1 (mục GPIO1 bên dưới) |
+| `0x4000_2000` | TIMER1 (mục TIMER1 bên dưới) |
 | `0x4000_3000` | MAILBOX (phía App) |
 | `0x4000_4000` tới `0x4000_FFFF` | `SLVERR` |
 | địa chỉ khác | `DECERR` |
 
 Lõi App không có đường nào sang bus Secure. Load hoặc store nhận `SLVERR`, `DECERR` thì lõi App trap (`mcause` 5 hoặc 7). Không còn alias RAM. Mỗi truy cập tốn vài chu kỳ, lõi chờ bằng `bus_stall`. Cả bus được giữ reset cùng lõi App. Boot Guard xóa RAM App khi `LOCK`.
 
+## GPIO1 (App, `0x4000_1000`) — 8 ra, 8 vào
+
+| Offset | Tên | Truy cập | Mô tả |
+| --- | --- | --- | --- |
+| `0x00` | DATA_OUT | RW | [7:0] → chân `gpio1_o` (LED) |
+| `0x04` | DATA_IN | RO | [7:0] ← chân `gpio1_i`, đã đồng bộ 2 tầng |
+| `0x08` | IRQ_EN | RW | [7:0] bật ngắt cạnh lên theo từng chân |
+| `0x0C` | IRQ_STAT | W1C | [7:0] chân đã có cạnh lên |
+
+## TIMER1 (App, `0x4000_2000`) — kiểu CLINT, `mtime` tăng mỗi chu kỳ clk
+
+| Offset | Tên | Truy cập | Mô tả |
+| --- | --- | --- | --- |
+| `0x00` | MTIME_LO | RW | `mtime[31:0]` |
+| `0x04` | MTIME_HI | RW | `mtime[63:32]`. Đọc 64-bit: HI → LO → HI, đọc lại nếu HI đổi |
+| `0x08` | MTIMECMP_LO | RW | `mtimecmp[31:0]` |
+| `0x0C` | MTIMECMP_HI | RW | `mtimecmp[63:32]`. Reset = toàn 1 (không ngắt sau reset) |
+
+Chỉ ghi cả word 32-bit. `timer1_irq` mức cao khi `mtime >= mtimecmp` (trễ 1 chu kỳ). Xóa ngắt bằng cách ghi `mtimecmp` mới.
+Khi đặt `mtimecmp` 64-bit, ghi `MTIMECMP_HI = 0xFFFF_FFFF` trước, rồi LO, rồi HI thật, để tránh ngắt giả giữa chừng.
+
 ## Ngắt
 
 | Nguồn | Tín hiệu | Đích |
 | --- | --- | --- |
 | UART0 | `uart0_irq` | PLIC-lite nguồn 0 |
-| GPIO0 | `gpio0_irq` | PLIC-lite nguồn 1 |
-| Mailbox (từ App đang chờ) | `mbox_irq_s` | PLIC-lite nguồn 3 (nguồn 2 để trống) |
-| TIMER0 | `timer0_irq` | thẳng vào `irq_timer` của lõi Master (nối từ 27/10, I-01), không qua PLIC |
+| Mailbox (từ App đang chờ) | `mbox_irq_s` | PLIC-lite nguồn 3 (nguồn 1 và 2 để trống) |
+| (không có) | | `irq_timer` của lõi Master nối 0 (phía Secure không còn timer) |
 | PLIC-lite | `plic_irq` | `irq_ext` của lõi Master (nối từ 27/10, I-01) |
 | TIMER1 | `timer1_irq` | `irq_timer` của lõi App (nối từ 27/10) |
 | UART1, GPIO1, Mailbox (từ Secure đang chờ) | OR của `uart1_irq`, `gpio1_irq`, `mbox_irq_a` | `irq_ext` của lõi App (nối từ 27/10) |
@@ -173,14 +172,6 @@ IMEM rộng 4 KB, đọc ở cạnh lên, dữ liệu có sau 1 chu kỳ. Khi l�
 | Địa chỉ khác | (không có) | Lỗi bus nối vào `data_err` của lõi Main |
 
 Bốn nguồn ngắt của phía Normal nối OR như hiện tại, không thêm bộ điều khiển ngắt.
-
-### Thanh ghi dự kiến
-
-| Offset SYSCSR | Tên | Truy cập | Mô tả |
-| --- | --- | --- | --- |
-| `0x28` | BOOT_STATUS | RW | bit[7:0]: mã kết quả secure boot, đưa ra chân LED thay GPIO0. Về `0x00` khi reset hệ thống |
-
-Bỏ GPIO0 và TIMER0 ở phía Secure.
 
 ### Trình tự khởi động
 

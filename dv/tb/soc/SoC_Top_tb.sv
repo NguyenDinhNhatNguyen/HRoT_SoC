@@ -29,7 +29,7 @@ module soc_tb;
 
     SoC_Top #(.BOOT_HEX("boot.hex"), .RAM_HEX(""), .APP_HEX("app.hex")) dut(
         .clk(clk), .reset_system(rst), .app_running(),
-        .uart0_tx(uart_tx), .uart0_rx(uart_rx), .gpio0_o(led), .gpio0_i(8'h00), .boot_strap(4'h0),
+        .uart0_tx(uart_tx), .uart0_rx(uart_rx), .boot_status(led), .boot_strap(4'h0),
         .uart1_tx(uart1_tx), .uart1_rx(1'b1), .gpio1_o(gpio1_o), .gpio1_i(8'h00));
 
     // +TAMPER: flip one bit of the App ROM after its own initial block has loaded it
@@ -124,8 +124,8 @@ module soc_tb;
         $display("SLVERR=%0d SLVERR_R=%0d DECERR_W=%0d DECERR_R=%0d", slverr, slverr_r, decerr_w, decerr_r);
         $display("UART received %0d chars: \"%0s\"  LED=%h", nchar, uart_str, led);
         // Write SLVERR: App ROM, IMEM byte write, and (good image) the IMEM write after the release.
-        // Read SLVERR: two APB windows, and (good image) the IMEM read after the release
-        ok = (cyc < MAXC) && slverr == (tamper ? 2 : 3) && slverr_r == (tamper ? 2 : 3)
+        // Read SLVERR: four empty APB windows, and (good image) the IMEM read after the release
+        ok = (cyc < MAXC) && slverr == (tamper ? 2 : 3) && slverr_r == (tamper ? 4 : 5)
              && decerr_w == 1 && decerr_r == 5
              && nchar == 2 && uart_str[15:0] == "OK";
         if (tamper)
