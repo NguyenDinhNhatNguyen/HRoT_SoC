@@ -6,7 +6,7 @@
 #   PERIOD=<ns>    clock period, becomes CLK_PERIOD_NS of asic/ASIC_Top.sdc (default 11, chosen on 18/11 from
 #                  the SRAM=1 ROM=1 sweep: the smallest period with WNS at least 10% of it, see asic/README.md)
 #   CG=0|1         clock gating (default 1, CG=0 for the baseline without it)
-#   MEM_BB=unresolved|stub  how the four memories become black boxes (default unresolved):
+#   MEM_BB=unresolved|stub  how the three memories become black boxes (default unresolved):
 #                  unresolved leaves them out, as in the 12/11 run. Genus then does not know the pin
 #                  directions, reports multiple drivers on their nets and keeps 68 assign statements.
 #                  stub reads asic/yosys/mem_bb.v (empty modules with port directions). It is a
@@ -14,17 +14,17 @@
 #   SRAM=0|1       1 = the two RAMs are SRAM macro wrappers (rtl/mem/RAM_Macro_*.v, P-21) instead of
 #                  black boxes. The macro sram_2k_macro stays a library cell (its .lib is read), the two
 #                  ROMs stay black boxes unless ROM=1. Default 0 keeps the 12/11 flow
-#   ROM=0|1        1 = the two ROMs are logic (rtl/mem/ROM_Logic.v and the image generated from the firmware
+#   ROM=0|1        1 = the Boot ROM is logic (rtl/mem/ROM_Logic.v and the image generated from the firmware
 #                  hex by make rom-images) instead of black boxes. The firmware is fixed in the netlist.
 #                  SRAM=1 ROM=1 leaves no black box, which Innovus needs
 #   SYN_OUT=<dir>  output folder (default asic/out_genus, ignored by git)
 #   PDK_DIR=<dir>  Lab PDK folder (default ~/PDK_GPDK45, see config.tcl)
 #
-# The four 4 KB memories (2 Data_Memory, 2 Dual_Port_ROM) are black boxes: rtl/mem is not read,
-# so Genus leaves the four instances unresolved. Their RTL would map to about 131,000 flip-flops,
+# The three memories (2 Data_Memory, the Boot ROM as Dual_Port_ROM) are black boxes: rtl/mem is not read,
+# so Genus leaves the three instances unresolved. The App ROM left the netlist with M7: it is the flash, on the SPI pins. Their RTL would map to about 131,000 flip-flops,
 # which says nothing about the chip. The SRAM macro wrappers of the two RAMs exist since 16/11 (SRAM=1).
 # Consequences, the same as in the Yosys run: no memory area, and paths through a memory are
-# not timed. The netlist must hold exactly 4 memory instances, otherwise ERROR.
+# not timed. The netlist must hold exactly 3 memory instances, otherwise ERROR.
 #
 # Scan flops are forbidden: every scan cell of gsclib045 (SDFF*, SEDFF*, SMDFF*) gets dont_use, and
 # any of them in the netlist is an ERROR. The 12/11 run only banned SDFF* and Genus picked SMDFFHQX1
@@ -56,7 +56,7 @@ set AUDIT    $OUT/reports/audit
 set RPT      $OUT/reports/synthesis
 set SRAM     [env_or SRAM 0]
 set ROM      [env_or ROM 0]
-set N_MEM    [expr {($SRAM ? 0 : 2) + ($ROM ? 0 : 2)}]   ;# black boxes left: 2 RAMs unless SRAM=1, 2 ROMs unless ROM=1
+set N_MEM    [expr {($SRAM ? 0 : 2) + ($ROM ? 0 : 1)}]   ;# black boxes left: 2 RAMs unless SRAM=1, the Boot ROM unless ROM=1 (the App ROM is the flash, outside the chip since M7)
 set N_MACRO  [expr {$SRAM ? 4 : 0}]      ;# sram_2k_macro instances expected
 file mkdir $OUT $AUDIT $RPT
 
@@ -133,7 +133,7 @@ if {$MEM_BB eq "stub"} {
     }
 }
 
-# Pre-synthesis checks. Expected: exactly the 4 memory instances unresolved, 0 latch, 0 loop
+# Pre-synthesis checks. Expected: exactly the 3 memory instances unresolved, 0 latch, 0 loop
 check_design -unresolved > $AUDIT/pre_syn_unresolved.rpt
 check_design -all        > $AUDIT/pre_syn_design_lint.rpt
 

@@ -60,7 +60,7 @@ Cửa sổ chưa có slave trả `SLVERR`. Offset chưa dùng trong một cửa 
 
 ## SPI (Secure `0x2002_0000`, App `0x4000_4000`)
 
-Bộ điều khiển một flash, mode 0 (SCK nghỉ ở mức thấp, MOSI đổi ở cạnh xuống, MISO lấy mẫu ở cạnh lên), MSB trước, một chân chọn chip. Phần cứng dịch 1 hoặc 4 byte mỗi lần, firmware lo các byte lệnh (`fw/hal/spi.c`). Flash hiện là ROM App sau một mặt tiền nối tiếp (`rtl/mem/SPI_Flash_Model.v`, đặt trong `SoC_Top`, chưa có chân ra ngoài). Mô hình hiểu lệnh đọc `03h`, địa chỉ 24 bit, byte ra liên tục với địa chỉ tự tăng, như mục 8.2.6 của datasheet W25Q32FV Rev J. Lệnh khác thì MISO giữ 0.
+Bộ điều khiển một flash, mode 0 (SCK nghỉ ở mức thấp, MOSI đổi ở cạnh xuống, MISO lấy mẫu ở cạnh lên), MSB trước, một chân chọn chip. Phần cứng dịch 1 hoặc 4 byte mỗi lần, firmware lo các byte lệnh (`fw/hal/spi.c`). `SoC_Top` có 4 chân SPI (`spi_sck`, `spi_cs_n`, `spi_mosi`, `spi_miso`). Flash hiện là ROM App sau một mặt tiền nối tiếp (`rtl/mem/SPI_Flash_ROM.v` chứa `SPI_Flash_Model.v` và ROM), đặt ngoài `SoC_Top`, trong từng top FPGA và testbench, chưa nối flash thật trên board. Mô hình hiểu lệnh đọc `03h`, địa chỉ 24 bit, byte ra liên tục với địa chỉ tự tăng, như mục 8.2.6 của datasheet W25Q32FV Rev J. Lệnh khác thì MISO giữ 0.
 
 | Offset | Tên | Truy cập | Mô tả |
 | --- | --- | --- | --- |
@@ -202,7 +202,7 @@ Bốn nguồn ngắt của phía Normal nối OR như hiện tại, không thêm
 
 Lõi Secure đọc gói firmware từ ROM (SPI) vào Secure RAM, kiểm HMAC-SHA256 với KEY và kiểm số phiên bản, chép lệnh vào IMEM và dữ liệu vào RAM Normal, rồi nhả lõi Main. Kiểm sai thì giữ lõi Main trong reset. Định dạng gói ở `fw/hal/fw_image.h`.
 
-Hiện tại (02/12): ROM App 4 KB đóng vai flash, nằm sau `SPI_Flash_Model`, và chứa gói firmware đã ký (header, lệnh, dữ liệu, tag). Lõi Master đọc gói qua SPI (`spi_flash_read`, M4): đọc header 32 byte trước, header sai thì dừng, đúng thì đọc tiếp đúng phần lệnh, dữ liệu và tag, không đọc phần trống sau tag. Firmware tính HMAC-SHA256 trên bản chép trong Secure RAM và so với tag, kiểm phiên bản với `FW_IMAGE_MIN_VERSION`, ghi đoạn dữ liệu (`.rodata` và `.data` của App, tối đa 1 KB) vào đầu RAM App qua Firewall `0x2001_0000` (P-25), chép đoạn lệnh vào IMEM (phần còn lại của RAM App và IMEM ghi 0) rồi nhả lõi App.
+Hiện tại (02/12): ROM App 4 KB đóng vai flash, nằm sau `SPI_Flash_Model` ngoài `SoC_Top` (`SPI_Flash_ROM`), và chứa gói firmware đã ký (header, lệnh, dữ liệu, tag). Lõi Master đọc gói qua SPI (`spi_flash_read`, M4): đọc header 32 byte trước, header sai thì dừng, đúng thì đọc tiếp đúng phần lệnh, dữ liệu và tag, không đọc phần trống sau tag. Firmware tính HMAC-SHA256 trên bản chép trong Secure RAM và so với tag, kiểm phiên bản với `FW_IMAGE_MIN_VERSION`, ghi đoạn dữ liệu (`.rodata` và `.data` của App, tối đa 1 KB) vào đầu RAM App qua Firewall `0x2001_0000` (P-25), chép đoạn lệnh vào IMEM (phần còn lại của RAM App và IMEM ghi 0) rồi nhả lõi App.
 
 ### Mã hóa dữ liệu qua mailbox
 

@@ -22,15 +22,25 @@ module ASIC_Top_tb;
 
     // Gate-level simulation (make asic-gls, +define+GLS): the netlist of ASIC_Top has no parameters,
     // its memories load firmware_imem.hex, firmware_dmem.hex and app_firmware.hex from the run folder
+    wire spi_sck, spi_cs_n, spi_mosi, spi_miso;
+
 `ifdef GLS
     ASIC_Top dut (
 `else
-    ASIC_Top #(.BOOT_HEX("../fw/build/firmware_imem.hex"), .RAM_HEX("../fw/build/firmware_dmem.hex"),
-               .APP_HEX("../fw/build/app_firmware.hex")) dut (
+    ASIC_Top #(.BOOT_HEX("../fw/build/firmware_imem.hex"), .RAM_HEX("../fw/build/firmware_dmem.hex")) dut (
 `endif
         .clk(clk), .rst_pad_n(rst_n), .app_running(app_running),
         .uart0_tx(), .uart0_rx(1'b1), .boot_status(led0), .boot_strap(4'h0),
-        .uart1_tx(), .uart1_rx(1'b1), .gpio1_o(), .gpio1_i(8'h00));
+        .uart1_tx(), .uart1_rx(1'b1), .gpio1_o(), .gpio1_i(8'h00),
+        .spi_sck(spi_sck), .spi_cs_n(spi_cs_n), .spi_mosi(spi_mosi), .spi_miso(spi_miso));
+
+    // The flash outside the chip, with the signed App image
+`ifdef GLS
+    SPI_Flash_ROM #(.INIT_FILE("app_firmware.hex")) flash_rom (
+`else
+    SPI_Flash_ROM #(.INIT_FILE("../fw/build/app_firmware.hex")) flash_rom (
+`endif
+        .clk(clk), .sck(spi_sck), .cs_n(spi_cs_n), .mosi(spi_mosi), .miso(spi_miso));
 
     wire reset_system = dut.soc.reset_system;
 

@@ -27,7 +27,9 @@ module KV260_Top #(
 
     wire [7:0] led8;
 
-    SoC_Top #(.BOOT_HEX(BOOT_HEX), .RAM_HEX(RAM_HEX), .APP_HEX(APP_HEX)) soc (
+    wire spi_sck, spi_cs_n, spi_mosi, spi_miso;
+
+    SoC_Top #(.BOOT_HEX(BOOT_HEX), .RAM_HEX(RAM_HEX)) soc (
         .clk(pl_clk0),
         .reset_system(rst_sync[1]),
         .app_running(led_app),
@@ -38,7 +40,13 @@ module KV260_Top #(
         .uart1_tx(),                      // App-world UART1 and GPIO1 have no pins on the PMOD
         .uart1_rx(1'b1),
         .gpio1_o(),
-        .gpio1_i(8'b0)
+        .gpio1_i(8'b0),
+        .spi_sck(spi_sck), .spi_cs_n(spi_cs_n), .spi_mosi(spi_mosi), .spi_miso(spi_miso)
+    );
+
+    // The flash with the signed App image, outside the SoC on the SPI pins
+    SPI_Flash_ROM #(.INIT_FILE(APP_HEX)) flash_rom (
+        .clk(pl_clk0), .sck(spi_sck), .cs_n(spi_cs_n), .mosi(spi_mosi), .miso(spi_miso)
     );
 
     assign led = led8[4:0];

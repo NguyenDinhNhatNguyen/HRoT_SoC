@@ -42,11 +42,19 @@ module SoC_App_tb;
     wire       uart0_tx;
     wire       uart1_tx;
 
-    SoC_Top #(.BOOT_HEX("../fw/build/firmware_imem.hex"), .RAM_HEX("../fw/build/firmware_dmem.hex"),
-              .APP_HEX("../fw/build/app_firmware.hex"), .CORE_CLOCK_GATE(1)) dut(
+    wire spi_sck, spi_cs_n, spi_mosi, spi_miso;
+
+    SoC_Top #(.BOOT_HEX("../fw/build/firmware_imem.hex"), .RAM_HEX("../fw/build/firmware_dmem.hex"), .CORE_CLOCK_GATE(1)) dut (
         .clk(clk), .reset_system(rst), .app_running(),
         .uart0_tx(uart0_tx), .uart0_rx(1'b1), .boot_status(led0), .boot_strap(4'h0),
-        .uart1_tx(uart1_tx), .uart1_rx(1'b1), .gpio1_o(led1), .gpio1_i(8'hA5));
+        .uart1_tx(uart1_tx), .uart1_rx(1'b1), .gpio1_o(led1), .gpio1_i(8'hA5),
+        .spi_sck(spi_sck), .spi_cs_n(spi_cs_n), .spi_mosi(spi_mosi), .spi_miso(spi_miso)
+    );
+
+    // The flash with the signed App image, outside the SoC on the SPI pins
+    SPI_Flash_ROM #(.INIT_FILE("../fw/build/app_firmware.hex")) flash_rom (
+        .clk(clk), .sck(spi_sck), .cs_n(spi_cs_n), .mosi(spi_mosi), .miso(spi_miso)
+    );
 
     // P-38: cycles after the release, and those with the Master clock stopped. rel_at: cycle of the release
     integer after_rel = 0;
@@ -78,12 +86,12 @@ module SoC_App_tb;
         if ($test$plusargs("TAMPERDATA"))
             tamper = 2;
         #1;
-        code_words = dut.app_rom.rom[3] / 4;                   // header: code_len, data_len in bytes
-        data_words = dut.app_rom.rom[4] / 4;
+        code_words = flash_rom.app_rom.rom[3] / 4;                   // header: code_len, data_len in bytes
+        data_words = flash_rom.app_rom.rom[4] / 4;
         if (tamper == 1)
-            dut.app_rom.rom[8] = dut.app_rom.rom[8] ^ 32'h1;   // first code word, after the 8-word header
+            flash_rom.app_rom.rom[8] = flash_rom.app_rom.rom[8] ^ 32'h1;   // first code word, after the 8-word header
         if (tamper == 2)
-            dut.app_rom.rom[8 + code_words] = dut.app_rom.rom[8 + code_words] ^ 32'h100;   // first data word
+            flash_rom.app_rom.rom[8 + code_words] = flash_rom.app_rom.rom[8 + code_words] ^ 32'h100;   // first data word
     end
 
     // P-25: App RAM at the release = data section, then zeros (checked once, before the App runs)
@@ -99,7 +107,7 @@ module SoC_App_tb;
         if (!ram_checked && dut.app_core_reset_n === 1'b1) begin
             ram_checked = 1'b1;
             for (w = 0; w < 1024; w = w + 1)
-                if (`APP_RAM[w] !== (w < data_words ? dut.app_rom.rom[8 + code_words + w] : 32'b0))
+                if (`APP_RAM[w] !== (w < data_words ? flash_rom.app_rom.rom[8 + code_words + w] : 32'b0))
                     ram_bad = ram_bad + 1;
         end
     end

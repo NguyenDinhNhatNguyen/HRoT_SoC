@@ -25,7 +25,6 @@
 module SoC_Top #(
     parameter BOOT_HEX = "../fw/build/firmware_imem.hex",   // secure_boot .text (fw/CMakeLists.txt)
     parameter RAM_HEX  = "../fw/build/firmware_dmem.hex",   // .rodata/.data, word 0 = 0x1000_0000
-    parameter APP_HEX  = "../fw/build/app_firmware.hex",
     parameter CORE_CLOCK_GATE = 0    // 1 = stop the Secure core clock while it sleeps on WFI (P-38, ASIC_Top). 0 on FPGA
 )(
     input  wire       clk,
@@ -40,7 +39,12 @@ module SoC_Top #(
     output wire       uart1_tx,
     input  wire       uart1_rx,
     output wire [7:0] gpio1_o,
-    input  wire [7:0] gpio1_i
+    input  wire [7:0] gpio1_i,
+    // SPI to the flash that holds the signed App image (mode 0, one chip select). The flash itself is outside
+    output wire       spi_sck,
+    output wire       spi_cs_n,
+    output wire       spi_mosi,
+    input  wire       spi_miso
 );
     // sys_rst: Secure-world reset from SYSCSR (POR, SW reset or WDT)
     wire sys_rst;
@@ -612,16 +616,13 @@ module SoC_Top #(
         .rerr(imem_rerr)
     );
 
-    // ---------------- SPI: controller, owner of its registers, and the flash ----------------
+    // ---------------- SPI: controller and owner of its registers ----------------
     // The Secure core reaches the registers at 0x2002_0000 through a Firewall (open while the App Core is held),
-    // the App Core at 0x4000_4000 once it is released. The flash is the App ROM behind SPI_Flash_Model, which uses
-    // the ROM's port A. shortcut: it sits inside SoC_Top and the SPI bus has no pin, a real flash gets four pins
+    // the App Core at 0x4000_4000 once it is released. The flash is outside SoC_Top, on the four SPI pins
     wire        sp_wen;
     wire [31:0] sp_waddr, sp_wdata, sp_raddr;
     wire [3:0]  sp_wstrb;
     wire [31:0] spi_rdata;
-    wire        spi_sck, spi_cs_n, spi_mosi, spi_miso;
-    wire [31:0] flash_addr, flash_data;
 
     Firewall spi_firewall (
         .held(app_rst), .zero_busy(1'b0),
@@ -644,25 +645,6 @@ module SoC_Top #(
     assign app_prdata_s[159:128] = spi_rdata;
     assign app_pready_s[4]       = 1'b1;
     assign app_pslverr_s[4]      = 1'b0;
-
-    SPI_Flash_Model flash (
-        .clk(clk), .sck(spi_sck), .cs_n(spi_cs_n), .mosi(spi_mosi), .miso(spi_miso),
-        .rom_addr(flash_addr), .rom_data(flash_data)
-    );
-
-    // The App ROM holds the flash image for SPI_Flash_Model (port A). Port B has no user any more: the Master Core
-    // reaches the image only through SPI
-`ifdef ROM_LOGIC
-    ROM_Logic #(.IMAGE(1)) app_rom (
-`else
-    Dual_Port_ROM #(.INIT_FILE(APP_HEX)) app_rom (
-`endif
-        .clk(clk),
-        .addrA(flash_addr),
-        .dataOutA(flash_data),
-        .addrB(32'b0),
-        .dataOutB()
-    );
 
 endmodule
 

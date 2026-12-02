@@ -20,7 +20,9 @@ module Xilinx_Top #(
     reg [1:0] rst_sync;
     always @(posedge clk) rst_sync <= {rst_sync[0], btn_rst};
 
-    SoC_Top #(.BOOT_HEX(BOOT_HEX), .RAM_HEX(RAM_HEX), .APP_HEX(APP_HEX)) soc (
+    wire spi_sck, spi_cs_n, spi_mosi, spi_miso;
+
+    SoC_Top #(.BOOT_HEX(BOOT_HEX), .RAM_HEX(RAM_HEX)) soc (
         .clk(clk),
         .reset_system(rst_sync[1]),
         .app_running(led_app),
@@ -31,7 +33,13 @@ module Xilinx_Top #(
         .uart1_tx(),                      // App-world UART1 and GPIO1 have no pins until the kit is chosen
         .uart1_rx(1'b1),
         .gpio1_o(),
-        .gpio1_i(sw)
+        .gpio1_i(sw),
+        .spi_sck(spi_sck), .spi_cs_n(spi_cs_n), .spi_mosi(spi_mosi), .spi_miso(spi_miso)
+    );
+
+    // The flash with the signed App image, outside the SoC on the SPI pins
+    SPI_Flash_ROM #(.INIT_FILE(APP_HEX)) flash_rom (
+        .clk(clk), .sck(spi_sck), .cs_n(spi_cs_n), .mosi(spi_mosi), .miso(spi_miso)
     );
 endmodule
 

@@ -44,10 +44,12 @@ if [ "$n_macro" -gt 0 ]; then
     fi
 fi
 if [ "$n_bb" -gt 0 ]; then
-    for f in firmware_imem.hex firmware_dmem.hex app_firmware.hex; do
+    for f in firmware_imem.hex firmware_dmem.hex; do
         [ -f "$hex/$f" ] || { echo "ERROR: $hex/$f not found, run make fw at home and copy the three hex files to $hex"; exit 1; }
     done
 fi
+# The flash outside the chip (SPI_Flash_ROM in ASIC_Top_tb) always needs the signed App image
+[ -f "$hex/app_firmware.hex" ] || { echo "ERROR: $hex/app_firmware.hex not found, run make fw at home and copy it to $hex"; exit 1; }
 
 case "$netlist" in
     /*) netlist_abs=$netlist ;;
@@ -67,7 +69,7 @@ import re
 import sys
 
 text = open(sys.argv[1]).read()
-init = {"master_ram": "firmware_dmem.hex", "boot_rom": "firmware_imem.hex", "app_ram": "", "app_rom": "app_firmware.hex"}
+init = {"master_ram": "firmware_dmem.hex", "boot_rom": "firmware_imem.hex", "app_ram": ""}
 # The 8 KB memories of the Secure world need their size when the netlist lost the parameter
 size = {"master_ram": ("MEM_SIZE", 2048), "boot_rom": ("WORDS", 2048)}
 found = re.findall(r"^\s*((?:Data_Memory|Dual_Port_ROM)\w*)\s*(#\s*\(.*?\)\s*)?(\\?\w+)\s*\(", text, re.M | re.S)
@@ -109,12 +111,12 @@ n_macro = len(re.findall(r"^\s*sram_2k_macro\w*\s+\S+\s*\(", text, re.M))
 insts = set(i.lstrip("\\") for _, _, i in found)
 print("memory black boxes in the netlist: %d, SRAM macros: %d, wrappers written: %d, image names set from outside: %d"
       % (len(found), n_macro, len(seen), len(params)))
-# Each RAM is a black box or a macro, never both. The ROMs are both black boxes or both logic
+# Each RAM is a black box or a macro, never both. The Boot ROM is a black box or logic (the App ROM is the flash, outside the chip)
 rams = len(insts & {"master_ram", "app_ram"})
-roms = len(insts & {"boot_rom", "app_rom"})
+roms = len(insts & {"boot_rom"})
 # The IMEM is a black box next to the RAM black boxes, or the fourth macro
 imem_bb = len(re.findall(r"^\s*IMEM\w*\s+(?:#\s*\(.*?\)\s*)?imem\s*\(", text, re.M | re.S))
-if (rams, n_macro, imem_bb) not in ((2, 0, 1), (0, 4, 0)) or roms not in (0, 2) or len(found) != rams + roms:
+if (rams, n_macro, imem_bb) not in ((2, 0, 1), (0, 4, 0)) or roms not in (0, 1) or len(found) != rams + roms:
     sys.exit("unexpected memories: %d RAM black boxes, %d ROM black boxes, %d SRAM macros" % (rams, roms, n_macro))
 PY
 
@@ -125,7 +127,7 @@ grep -qE '^[[:space:]]*IMEM[A-Za-z0-9_]*[[:space:]]+imem[[:space:]]*\(' "$netlis
 (cd "$out" && rm -rf xcelium.d xrun.log &&
     "$xrun" -64bit -sv -define GLS -timescale 1ns/1ps -nospecify -notimingchecks \
         "$root/dv/tb/ASIC_Top_tb.sv" "$netlist_abs" mem_shim.v \
-        "$root/rtl/mem/Data_Memory.v" "$root/rtl/mem/Dual_Port_ROM.v" $imem $macro "$lib" \
+        "$root/rtl/mem/Data_Memory.v" "$root/rtl/mem/Dual_Port_ROM.v" "$root/rtl/mem/SPI_Flash_ROM.v"         "$root/rtl/mem/SPI_Flash_Model.v" $imem $macro "$lib" \
         -top ASIC_Top_tb -top gls_mem_params -l xrun.log > /dev/null 2>&1)
 
 {

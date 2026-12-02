@@ -47,11 +47,19 @@ module SoC_Fw_tb;
     wire       uart0_tx;
     wire       uart1_tx;
 
-    SoC_Top #(.BOOT_HEX("../fw/build/firmware_imem.hex"), .RAM_HEX("../fw/build/firmware_dmem.hex"),
-              .APP_HEX("fw_app.hex")) dut(
+    wire spi_sck, spi_cs_n, spi_mosi, spi_miso;
+
+    SoC_Top #(.BOOT_HEX("../fw/build/firmware_imem.hex"), .RAM_HEX("../fw/build/firmware_dmem.hex")) dut (
         .clk(clk), .reset_system(rst), .app_running(),
         .uart0_tx(uart0_tx), .uart0_rx(1'b1), .boot_status(led), .boot_strap(4'h0),
-        .uart1_tx(uart1_tx), .uart1_rx(1'b1), .gpio1_o(gpio1_o), .gpio1_i(8'h00));
+        .uart1_tx(uart1_tx), .uart1_rx(1'b1), .gpio1_o(gpio1_o), .gpio1_i(8'h00),
+        .spi_sck(spi_sck), .spi_cs_n(spi_cs_n), .spi_mosi(spi_mosi), .spi_miso(spi_miso)
+    );
+
+    // The flash with the signed App image, outside the SoC on the SPI pins
+    SPI_Flash_ROM #(.INIT_FILE("fw_app.hex")) flash_rom (
+        .clk(clk), .sck(spi_sck), .cs_n(spi_cs_n), .mosi(spi_mosi), .miso(spi_miso)
+    );
 
     // +FAULT: access fault on the load of the last flash word (the last SPI RXDATA read, the last tag word)
     // (the force takes a plain wire: iverilog evaluates an expression on the right of a force only once)
@@ -84,14 +92,14 @@ module SoC_Fw_tb;
             rollback = 1;
         #1;
         if (rollback)
-            $readmemh("fw_app_v0.hex", dut.app_rom.rom);
+            $readmemh("fw_app_v0.hex", flash_rom.app_rom.rom);
         if (tamper)
-            dut.app_rom.rom[HDR_WORDS] = dut.app_rom.rom[HDR_WORDS] ^ 32'h1;
+            flash_rom.app_rom.rom[HDR_WORDS] = flash_rom.app_rom.rom[HDR_WORDS] ^ 32'h1;
         if (header)
-            dut.app_rom.rom[2] = 32'd2;
-        img_words = HDR_WORDS + (dut.app_rom.rom[3] + dut.app_rom.rom[4]) / 4 + 8;
+            flash_rom.app_rom.rom[2] = 32'd2;
+        img_words = HDR_WORDS + (flash_rom.app_rom.rom[3] + flash_rom.app_rom.rom[4]) / 4 + 8;
         if (badlen) begin
-            dut.app_rom.rom[3] = 32'd4080;
+            flash_rom.app_rom.rom[3] = 32'd4080;
             img_words = HDR_WORDS;             // only the header may be read
         end
     end
@@ -150,9 +158,9 @@ module SoC_Fw_tb;
             cpu_rom_reads = cpu_rom_reads + 1;
             if (cpu_rom_reads == img_words) begin
                 for (w_i = 0; w_i < 1024; w_i = w_i + 1)
-                    image[w_i] = dut.app_rom.rom[w_i];
+                    image[w_i] = flash_rom.app_rom.rom[w_i];
                 #1;
-                dut.app_rom.rom[1] = ~dut.app_rom.rom[1];
+                flash_rom.app_rom.rom[1] = ~flash_rom.app_rom.rom[1];
             end
         end
     end

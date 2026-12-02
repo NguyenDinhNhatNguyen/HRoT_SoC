@@ -23,17 +23,17 @@ set_clock_transition 0.08 [get_clocks clk]
 # UART RX and GPIO in are asynchronous to clk and go into two-flop synchronizers inside SoC_Top.
 # They still get an input delay so the path to the first synchronizer flop is constrained and no
 # endpoint is left unconstrained
-set in_ports [get_ports {uart0_rx uart1_rx gpio1_i[*]}]
+set in_ports [get_ports {uart0_rx uart1_rx gpio1_i[*] spi_miso}]
 set_input_delay -clock clk -max [expr {0.24 * $CLK_PERIOD_NS}] $in_ports
 set_input_delay -clock clk -min 0.3 $in_ports
 
 # 4. Output delays, 20 % of the period for max and 0.2 ns for min (Lab 01 ratio)
-set out_ports [get_ports {app_running uart0_tx uart1_tx boot_status[*] gpio1_o[*]}]
+set out_ports [get_ports {app_running uart0_tx uart1_tx boot_status[*] gpio1_o[*] spi_sck spi_cs_n spi_mosi}]
 set_output_delay -clock clk -max [expr {0.20 * $CLK_PERIOD_NS}] $out_ports
 set_output_delay -clock clk -min 0.2 $out_ports
 
 # 5. Input slew and output load. No library cell is named, so the file works with any library
-set_input_transition 0.1 [get_ports {rst_pad_n uart0_rx uart1_rx gpio1_i[*] boot_strap[*]}]
+set_input_transition 0.1 [get_ports {rst_pad_n uart0_rx uart1_rx gpio1_i[*] boot_strap[*] spi_miso}]
 set_load -pin_load 0.05 $out_ports
 
 # 6. Asynchronous reset. rst_pad_n only drives the asynchronous set of the two synchronizer flops,

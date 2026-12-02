@@ -25,7 +25,9 @@ module DE2_Top #(
     wire [7:0] led;
     wire [7:0] gpio1_o;               // App-world GPIO1, shown on the green LEDs
 
-    SoC_Top #(.BOOT_HEX(BOOT_HEX), .RAM_HEX(RAM_HEX), .APP_HEX(APP_HEX)) soc (
+    wire spi_sck, spi_cs_n, spi_mosi, spi_miso;
+
+    SoC_Top #(.BOOT_HEX(BOOT_HEX), .RAM_HEX(RAM_HEX)) soc (
         .clk(CLOCK_50),
         .reset_system(rst_sync[1]),
         .app_running(app_running),
@@ -36,7 +38,13 @@ module DE2_Top #(
         .uart1_tx(),                      // the DE2 has one RS-232 port, UART1 stays unconnected
         .uart1_rx(1'b1),
         .gpio1_o(gpio1_o),
-        .gpio1_i({2'b00, SW[13:8]})
+        .gpio1_i({2'b00, SW[13:8]}),
+        .spi_sck(spi_sck), .spi_cs_n(spi_cs_n), .spi_mosi(spi_mosi), .spi_miso(spi_miso)
+    );
+
+    // The flash with the signed App image, outside the SoC on the SPI pins
+    SPI_Flash_ROM #(.INIT_FILE(APP_HEX)) flash_rom (
+        .clk(CLOCK_50), .sck(spi_sck), .cs_n(spi_cs_n), .mosi(spi_mosi), .miso(spi_miso)
     );
 
     assign LEDR = {10'b0, led};

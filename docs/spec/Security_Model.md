@@ -7,7 +7,7 @@ Tài liệu này nêu tài sản cần bảo vệ, kẻ tấn công được gi�
 | Tài sản | Vị trí | Vì sao cần bảo vệ |
 | --- | --- | --- |
 | Mã secure boot | Boot ROM `0x0000_0000` | Gốc tin cậy, chạy trước mọi mã khác |
-| Gói firmware App (header, lệnh, dữ liệu, tag HMAC) | Flash qua SPI (ROM App sau `SPI_Flash_Model`) | Thứ cần được xác minh trước khi chạy. Tag che cả header nên không đổi được phiên bản hay độ dài. Gói không bí mật: lõi App đọc được flash qua SPI của nó sau khi được nhả |
+| Gói firmware App (header, lệnh, dữ liệu, tag HMAC) | Flash ngoài `SoC_Top`, qua 4 chân SPI (ROM App sau `SPI_Flash_Model`) | Thứ cần được xác minh trước khi chạy. Tag che cả header nên không đổi được phiên bản hay độ dài. Gói không bí mật: lõi App đọc được flash qua SPI của nó sau khi được nhả |
 | Khóa HMAC | Secure ROM, `.rodata` của firmware Secure (`fw/secure_boot/fw_key.h`, khóa thử vì repo công khai) | Xác thực nguồn gốc firmware, không chỉ toàn vẹn. Lộ khóa là ký được firmware giả |
 | Ngưỡng phiên bản | Hằng trong Secure ROM (`FW_IMAGE_MIN_VERSION`, biến CMake `FW_MIN_VERSION`) | Chống chạy lại firmware cũ có lỗi |
 | RAM Secure | `0x1000_0000` | Chứa trạng thái của thế giới Secure |
@@ -72,6 +72,6 @@ SR-15 (Secure Monitor) chuyển sang hướng phát triển. Yêu cầu cũ bị
 
 | # | Giới hạn mới | Hệ quả |
 | --- | --- | --- |
-| L14 | Flash là ROM App sau mô hình SPI trong `SoC_Top`, chưa có chân SPI ra ngoài (N-44) | Tấn công vào nội dung flash được kiểm bằng cách sửa ROM trong testbench (`+TAMPER`, `+TAMPERDATA`, `+HEADER`, `+BADLEN`, sửa sau lần đọc cuối). Chưa kiểm được tấn công trên dây SPI thật |
+| L14 | Flash là ROM App sau mô hình SPI (`SPI_Flash_ROM`) đặt trong top FPGA và testbench. `SoC_Top` đã có 4 chân SPI, nhưng chưa có flash thật trên board (N-44) | Tấn công vào nội dung flash được kiểm bằng cách sửa ROM trong testbench (`+TAMPER`, `+TAMPERDATA`, `+HEADER`, `+BADLEN`, sửa sau lần đọc cuối). Chưa kiểm được tấn công trên dây SPI thật, hay flash thật bị thay hoặc bị đọc trộm trên đường dây |
 | L16 | Chưa có bộ nhớ giữ được khi mất điện cho bộ đếm nonce | Sau khi cấp nguồn lại, nonce có thể lặp với cùng khóa. Chỉ chấp nhận cho demo |
 | L17 | Không có Secure Monitor | Không phát hiện lỗi vật lý lúc chạy như lật bit |

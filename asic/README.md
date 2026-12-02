@@ -61,7 +61,7 @@ Chân của `sram_2k_macro`: `CLK`, `CEN`, `WEN`, `A[9:0]`, `D[31:0]`, `Q[31:0]`
 | Bộ nhớ của `SoC_Top` | Cổng cần | Ghép với macro |
 | --- | --- | --- |
 | `master_ram`, `app_ram` (`Data_Memory`) | 1 cổng đọc ghi, có `wstrb` | Vừa một macro, cần wrapper cho byte enable (macro không có chân tương ứng) |
-| `boot_rom`, `app_rom` (`Dual_Port_ROM`) | 2 cổng đọc cùng lúc (A: lấy lệnh, B: AXI. Boot_Verifier dùng chung cổng B tới khi gỡ 01/12) | Một macro chỉ có một cổng nên cần hai macro chứa cùng nội dung, hoặc chia thời gian truy cập (đổi thiết kế) |
+| `boot_rom` (`Dual_Port_ROM`) | 2 cổng đọc cùng lúc (A: lấy lệnh, B: AXI). ROM App không còn trong chip từ 02/12 (M7): nó là flash ngoài chip, nối qua 4 chân SPI (`spi_sck`, `spi_cs_n`, `spi_mosi`, `spi_miso`), testbench có `SPI_Flash_ROM` | Một macro chỉ có một cổng nên cần hai macro chứa cùng nội dung, hoặc chia thời gian truy cập (đổi thiết kế) |
 
 Chưa biết diện tích, thời gian truy cập và lớp kim loại chắn của macro: các số này nằm ở `.lib`, `.lef` trên server. Macro cho `Q` ra ở chu kỳ sau, khác bộ nhớ đọc cạnh xuống hiện tại. Phát xác nhận 09/11: lõi đã chịu được trễ này theo I-09, không phải sửa thêm. Ở cổng lệnh uncore giữ `instr_stall = 1` trong chu kỳ chờ `Q`, ở cổng dữ liệu giữ `bus_stall = 1`. Phần còn lại thuộc uncore: wrapper byte enable cho RAM, và với ROM hai cổng thì chọn hai macro cùng nội dung hoặc một macro chia thời gian (lõi chờ bằng `instr_stall` khi cổng AXI đang đọc, Boot_Verifier đã gỡ 01/12).
 
@@ -119,15 +119,15 @@ Tiêu chí nghiệm thu, report trong `asic/out_genus/reports/`:
 
 | Report | Đạt khi |
 | --- | --- |
-| `audit/pre_syn_unresolved.rpt` | Chỉ 4 instance chưa phân giải: `master_ram`, `app_ram`, `boot_rom`, `app_rom` (black box). Ngoài 4 cái này là lỗi |
+| `audit/pre_syn_unresolved.rpt` | Chỉ 3 instance chưa phân giải: `master_ram`, `app_ram`, `boot_rom` (black box). Ngoài 3 cái này là lỗi (từ 02/12 không còn `app_rom`, xem M7) |
 | `audit/pre_syn_design_lint.rpt` | 0 latch, 0 loop, 0 multi-driven |
-| `audit/pre_syn_timing_intent.rpt` | 0 unconstrained endpoint, trừ chân của 4 black box |
+| `audit/pre_syn_timing_intent.rpt` | 0 unconstrained endpoint, trừ chân của 3 black box |
 | `audit/post_syn_design_lint.rpt` | 0 floating input, không còn assign |
 | `synthesis/timing.rpt`, `summary.txt` (`wns_ps`) | Slack >= 0 ở 20 ns |
 | `synthesis/design_rules.rpt` | 0 max_transition, 0 max_capacitance, 0 max_fanout (cây reset đã buffer) |
 | `synthesis/clock_gating.rpt` (bản `CG=1`) | Đa số flop được gate |
 | `synthesis/power.rpt` | So hai bản `CG=0` và `CG=1` |
-| `summary.txt` | `memories_black_box=4`, `scan_flops=0`, `latches=0` |
+| `summary.txt` | `memories_black_box=3` (4 trước M7), `scan_flops=0`, `latches=0` |
 
 Lưu ý về Genus trên server: Genus đọc Verilog-2001 nên không khai báo `localparam` trong `generate` (RTL hiện tại không có). Genus không ghi đè log mà tạo `genus.log1`, `genus.log2` (`make` đã xoá log cũ). Không dùng `git add -f`.
 
@@ -165,7 +165,7 @@ Nếu Innovus dừng giữa chừng: dán 30 dòng cuối của `asic/run_innovu
 | Bước | Lệnh | Thời gian | Đạt khi |
 | --- | --- | --- | --- |
 | 1 | `git pull`, chép 3 file hex vào `fw/build/`. Nếu server không có `python3` thì chép thêm `rom_images.v` vào `build/rom/` (tạo thư mục trước). Bốn file và `SHA256SUMS.txt` nằm sẵn ở `D:\Downloads\hrot_fw_hex`, kiểm bằng `sha256sum -c SHA256SUMS.txt` trước khi chia vào hai thư mục | 5 phút | Đúng commit mới nhất, 4 file `OK` |
-| 2 | `make asic-genus` | 10 phút | `scan_flops=0`, `flops=7069`, `memories_black_box=4`, slack dương. Phải đạt mới chạy bước 3 |
+| 2 | `make asic-genus` | 10 phút | `scan_flops=0`, `memories_black_box=3` (số flop khác 7069 vì RTL đã đổi), slack dương. Phải đạt mới chạy bước 3 |
 | 3 | `make asic-genus-sweep > sweep.txt 2>&1 &` | 70 phút | Thấy chu kỳ đầu tiên có slack âm |
 | 4 | `make asic-macro-info` (trong lúc chờ bước 3) | 2 phút | Có kích thước và diện tích macro |
 | 4b | Kiểm Voltus (trong lúc chờ bước 3): `which voltus`, rồi `voltus -no_gui -log voltus_check.log`, tới dấu nhắc gõ `exit` | 3 phút | Voltus mở được tới dấu nhắc, không báo lỗi license. Ghi bản Voltus và kết quả vào tab Flow ASIC bước 10 |

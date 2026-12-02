@@ -27,10 +27,19 @@ module soc_tb;
     wire       uart1_tx;
     wire [7:0] gpio1_o;
 
-    SoC_Top #(.BOOT_HEX("boot.hex"), .RAM_HEX(""), .APP_HEX("app.hex")) dut(
+    wire spi_sck, spi_cs_n, spi_mosi, spi_miso;
+
+    SoC_Top #(.BOOT_HEX("boot.hex"), .RAM_HEX("")) dut (
         .clk(clk), .reset_system(rst), .app_running(),
         .uart0_tx(uart_tx), .uart0_rx(uart_rx), .boot_status(led), .boot_strap(4'h0),
-        .uart1_tx(uart1_tx), .uart1_rx(1'b1), .gpio1_o(gpio1_o), .gpio1_i(8'h00));
+        .uart1_tx(uart1_tx), .uart1_rx(1'b1), .gpio1_o(gpio1_o), .gpio1_i(8'h00),
+        .spi_sck(spi_sck), .spi_cs_n(spi_cs_n), .spi_mosi(spi_mosi), .spi_miso(spi_miso)
+    );
+
+    // The flash with the signed App image, outside the SoC on the SPI pins
+    SPI_Flash_ROM #(.INIT_FILE("app.hex")) flash_rom (
+        .clk(clk), .sck(spi_sck), .cs_n(spi_cs_n), .mosi(spi_mosi), .miso(spi_miso)
+    );
 
     // +TAMPER: flip one bit of the App ROM after its own initial block has loaded it
     integer tamper = 0;
@@ -39,7 +48,7 @@ module soc_tb;
             tamper = 1;
         #1;
         if (tamper)
-            dut.app_rom.rom[0] = dut.app_rom.rom[0] ^ 32'h1;
+            flash_rom.app_rom.rom[0] = flash_rom.app_rom.rom[0] ^ 32'h1;
     end
 
     // UART receiver on the tb side (BAUD_DIV = 0 -> 16 clocks per bit)
@@ -137,7 +146,7 @@ module soc_tb;
                     && `APP_RAM[128] === 32'h1122AA44
                     && `APP_RAM[3] === 1       // the App read the flash through its own SPI window
                     && dut.syscsr.lock_q === 1'b0 && led == 8'h5A
-                    && `IMEM[0] === dut.app_rom.rom[0] && `IMEM[1] === dut.app_rom.rom[1];
+                    && `IMEM[0] === flash_rom.app_rom.rom[0] && `IMEM[1] === flash_rom.app_rom.rom[1];
         $display("SoC_Top_tb RESULT: %s", ok ? "PASS" : "FAIL");
         $finish;
     end

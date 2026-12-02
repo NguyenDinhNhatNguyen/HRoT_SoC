@@ -70,7 +70,7 @@ HRoT_SoC/
 │   ├── core/       lõi RV32I 5 tầng, có Zicsr, trap máy, WFI
 │   ├── bus/        AXI4-Lite master/slave, cầu AXI→APB, bộ giải mã APB, Firewall
 │   ├── periph/     SYSCSR, UART, GPIO, TIMER, WDT, PLIC-lite, Mailbox, SPI, FIFO, cổng clock
-│   ├── mem/        Boot ROM, RAM, ROM App hai cổng, mô hình flash SPI, IMEM, wrapper SRAM và ROM logic cho ASIC
+│   ├── mem/        Boot ROM, RAM, ROM hai cổng, `SPI_Flash_ROM` (mô hình flash SPI chứa gói App, đặt ngoài `SoC_Top`), IMEM, wrapper SRAM và ROM logic cho ASIC
 │   ├── crypto/     lõi SHA-256 và vỏ AXI
 │   └── top/        RISCV_Core.v, SoC_Top.v
 ├── dv/             kiểm chứng (xem dv/README.md)

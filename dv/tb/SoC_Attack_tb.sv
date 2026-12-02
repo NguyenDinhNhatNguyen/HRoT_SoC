@@ -43,11 +43,19 @@ module SoC_Attack_tb;
     wire       uart0_tx;
     wire       uart1_tx;
 
-    SoC_Top #(.BOOT_HEX("../fw/build/firmware_imem.hex"), .RAM_HEX("../fw/build/firmware_dmem.hex"),
-              .APP_HEX("fw_attack.hex")) dut(
+    wire spi_sck, spi_cs_n, spi_mosi, spi_miso;
+
+    SoC_Top #(.BOOT_HEX("../fw/build/firmware_imem.hex"), .RAM_HEX("../fw/build/firmware_dmem.hex")) dut (
         .clk(clk), .reset_system(rst), .app_running(),
         .uart0_tx(uart0_tx), .uart0_rx(1'b1), .boot_status(led0), .boot_strap(4'h0),
-        .uart1_tx(uart1_tx), .uart1_rx(1'b1), .gpio1_o(led1), .gpio1_i(8'h00));
+        .uart1_tx(uart1_tx), .uart1_rx(1'b1), .gpio1_o(led1), .gpio1_i(8'h00),
+        .spi_sck(spi_sck), .spi_cs_n(spi_cs_n), .spi_mosi(spi_mosi), .spi_miso(spi_miso)
+    );
+
+    // The flash with the signed App image, outside the SoC on the SPI pins
+    SPI_Flash_ROM #(.INIT_FILE("fw_attack.hex")) flash_rom (
+        .clk(clk), .sck(spi_sck), .cs_n(spi_cs_n), .mosi(spi_mosi), .miso(spi_miso)
+    );
 
     // The signed image as loaded, to compare the IMEM and the App ROM with at the end
     reg [31:0] image [0:1023];
@@ -103,7 +111,7 @@ module SoC_Attack_tb;
         for (i = 0; i < 1024; i = i + 1) begin
             if (`IMEM[i] === (i < code_words ? image[HDR_WORDS + i] : 32'b0))
                 isame = isame + 1;
-            if (dut.app_rom.rom[i] === image[i])
+            if (flash_rom.app_rom.rom[i] === image[i])
                 rom_same = rom_same + 1;
         end
         ram_ok = `APP_RAM[64] === 32'hA5A5_A5A5 && `SEC_RAM[64] !== 32'hA5A5_A5A5;

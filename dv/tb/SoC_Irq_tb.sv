@@ -21,11 +21,19 @@ module SoC_Irq_tb;
     wire       uart0_tx;
     wire       uart1_tx;
 
-    SoC_Top #(.BOOT_HEX("../dv/tests/asm/soc_irq_master.hex"), .RAM_HEX(""),
-              .APP_HEX("../dv/tests/asm/soc_irq_app.hex")) dut(
+    wire spi_sck, spi_cs_n, spi_mosi, spi_miso;
+
+    SoC_Top #(.BOOT_HEX("../dv/tests/asm/soc_irq_master.hex"), .RAM_HEX("")) dut (
         .clk(clk), .reset_system(rst), .app_running(),
         .uart0_tx(uart0_tx), .uart0_rx(uart0_rx), .boot_status(led0), .boot_strap(4'h0),
-        .uart1_tx(uart1_tx), .uart1_rx(1'b1), .gpio1_o(led1), .gpio1_i(8'h00));
+        .uart1_tx(uart1_tx), .uart1_rx(1'b1), .gpio1_o(led1), .gpio1_i(8'h00),
+        .spi_sck(spi_sck), .spi_cs_n(spi_cs_n), .spi_mosi(spi_mosi), .spi_miso(spi_miso)
+    );
+
+    // The flash with the signed App image, outside the SoC on the SPI pins
+    SPI_Flash_ROM #(.INIT_FILE("../dv/tests/asm/soc_irq_app.hex")) flash_rom (
+        .clk(clk), .sck(spi_sck), .cs_n(spi_cs_n), .mosi(spi_mosi), .miso(spi_miso)
+    );
 
     initial $readmemh("../dv/tests/asm/soc_irq_app.hex", dut.imem.ram);
 
