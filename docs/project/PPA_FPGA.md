@@ -103,6 +103,32 @@ Chỉ đo DE2 và DE10-Nano (hai kit chặt timing nhất), cùng cách đo như
 
 Hai vùng đệm mailbox (2 x 32 từ, flip-flop có reset, đọc kết hợp) làm DE2 tăng 2.740 LE và 2.070 thanh ghi, DE10-Nano tăng 1.450 ALM và 2.019 thanh ghi. Nếu diện tích ASIC quá lớn thì giảm còn 16 từ (sửa chỉ số và bộ giải mã địa chỉ trong `Mailbox.v` cùng hằng `MBOX_BURST_WORDS`, hiện cố định 32), chưa chạy Genus nên chưa biết diện tích. Slack ghi theo báo cáo timing của Quartus, số của DE10-Nano không khớp công thức 20 ns trừ 1000 trên Fmax của mục trên, chưa tìm ra lý do.
 
+## PPA cuối của kiến trúc hai vùng (N-49, 02/12/2026)
+
+RTL của commit `e995287` (sau Firewall, SPI, mailbox burst, bỏ cửa sổ ROM App, flash ra khỏi `SoC_Top`). Clock 50 MHz, firmware thử của `mkhex.py`. Chưa thử trên board nào. Công suất chỉ đo lại cho DE2-115, DE0-Nano và các kit Xilinx, các kit Intel còn lại giữ số cũ ở các mục trên.
+
+Kit Intel (Quartus II 13.0sp1, model Slow chậm nhất):
+
+| Kit | Thiết bị | Logic | Thanh ghi | Bộ nhớ | Tốc độ | Hold | Công suất tổng (ước tính) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| DE2 | `EP2C35F672C6` | 13.508 LE (41%) | 7.173 | 233.472 bit | Fmax 53,64 MHz, slack setup +1,282 ns | +0,391 ns | chưa đo lại |
+| DE10-Standard | `5CSXFC6D6F31C6` | 6.186 ALM (15%) | 7.451 | 233.664 bit | Fmax 61,10 MHz, slack setup +3,633 ns | +0,217 ns | chưa đo lại |
+| DE10-Nano | `5CSEBA6U23I7` | 6.180 ALM (15%) | 7.445 | 233.664 bit | Fmax 55,79 MHz, slack setup +2,076 ns | +0,253 ns | chưa đo lại |
+| DE2-115 | `EP4CE115F29C7` | 13.812 LE (12%) | 7.269 | 233.472 bit (6%) | Fmax 53,66 MHz, slack setup +1,365 ns | +0,391 ns | 254,95 mW |
+| DE0-Nano | `EP4CE22F17C6` | 13.818 LE (62%) | 7.269 | 233.472 bit (38%) | Fmax 56,58 MHz, slack setup +2,327 ns | +0,357 ns | 222,04 mW |
+
+Kit Xilinx (Vivado 2025.2):
+
+| Kit | Thiết bị | Logic | Thanh ghi | Bộ nhớ | Tốc độ | Hold | Công suất tổng (ước tính) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Artix-7 100T | `xc7a100tcsg324-1` | 7.270 LUT (11,47%) | 7.062 FF | 5 tile BRAM | WNS +2,514 ns | +0,036 ns | 0,131 W |
+| KV260 | `xck26-sfvc784-2LV-c` | 7.187 LUT (6,14%) | 7.024 FF | 5 tile BRAM | WNS +4,935 ns | +0,014 ns | 2,545 W (có PS) |
+| Basys 3 | `xc7a35tcpg236-1` | 7.253 LUT (34,87%) | 7.041 FF | 5 tile BRAM | WNS +1,097 ns | +0,017 ns | 0,204 W |
+| Arty S7-50 | `xc7s50csga324-1` | 7.248 LUT (22,23%) | 7.041 FF | 5 tile BRAM | WNS +2,273 ns | +0,037 ns | 0,205 W |
+| ZedBoard | `xc7z020clg484-1` | 7.244 LUT (13,62%) | 7.041 FF | 5 tile BRAM | WNS +2,580 ns | +0,034 ns | 0,240 W |
+
+DE1 (`EP2C20F484C7`) vẫn không vừa: 19.922 LE trên 18.752 và RAM 229.376 trên 239.616 bit (96%), Quartus không đặt được hết khối RAM. DE0-Nano còn dư ít hơn trước (62% LE, trước M5 là 46%), do hai vùng đệm mailbox. DE2-115 và DE0-Nano dùng `fpga/intel/de10/Data_Memory.v`, mã chip chưa đối chiếu với board. Số công suất là ước tính của PowerPlay (độ tin cậy "Low") và của Vivado, không phải số đo.
+
 ## Build thêm board mới (01/12/2026)
 
 RTL của commit `3db5f46`, Vivado 2025.2 (lin64), firmware thử của `mkhex.py`, clock SoC 50 MHz. Chưa thử trên board nào.
