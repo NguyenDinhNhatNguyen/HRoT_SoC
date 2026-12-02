@@ -13,6 +13,23 @@
 #include <vector>
 
 // 32-bit word memory stored as little-endian bytes (like RISC-V). read_only: writes fail (SLVERR)
+// Load a $readmemh-style hex file (one word per line, '@' lines skipped) into mem and return the byte count
+inline size_t load_hex_file(std::vector<uint8_t>& mem, const std::string& path) {
+    std::ifstream f(path);
+    std::string tok;
+    size_t n = 0;
+    while (f >> tok) {
+        if (tok[0] == '@')
+            continue;
+        uint32_t w = std::stoul(tok, nullptr, 16);
+        if (n + 4 > mem.size())
+            break;
+        std::memcpy(&mem[n], &w, 4);
+        n += 4;
+    }
+    return n;
+}
+
 SC_MODULE(Memory_VP) {
     tlm_utils::simple_target_socket<Memory_VP> target_socket;
     std::vector<uint8_t> mem;
@@ -23,21 +40,7 @@ SC_MODULE(Memory_VP) {
     }
 
     // Load a $readmemh-style hex file (one word per line, '@' lines skipped) and return the byte count
-    size_t load_hex(const std::string& path) {
-        std::ifstream f(path);
-        std::string tok;
-        size_t n = 0;
-        while (f >> tok) {
-            if (tok[0] == '@')
-                continue;
-            uint32_t w = std::stoul(tok, nullptr, 16);
-            if (n + 4 > mem.size())
-                break;
-            std::memcpy(&mem[n], &w, 4);
-            n += 4;
-        }
-        return n;
-    }
+    size_t load_hex(const std::string& path) { return load_hex_file(mem, path); }
 
     void b_transport(tlm::tlm_generic_payload& trans, sc_time& delay) {
         uint64_t a = trans.get_address();
@@ -132,7 +135,7 @@ SC_MODULE(UART0_VP) {
     }
 };
 
-// SPI controller at the Secure window of the SPI block (0x2002_0000) with the flash behind it (the bytes of the App ROM).
+// SPI controller at the Secure window of the SPI block (0x2002_0000) with the flash behind it (the bytes of the signed image).
 // Registers as in rtl/periph/SPI.v: CTRL (0x00), TXDATA (0x04), TXWORD (0x08), RXDATA (0x0C), STATUS (0x10, never busy),
 // CLKDIV (0x14). Flash instruction 03h with a 24-bit address, then the bytes in order, the address counting up
 SC_MODULE(SPI_VP) {

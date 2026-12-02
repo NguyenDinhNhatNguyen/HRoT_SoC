@@ -4,9 +4,9 @@ Virtual Platform SystemC 2.3.3 hoặc 2.3.4 / TLM-2.0 (loosely-timed) của th�
 
 | File | Nội dung |
 | --- | --- |
-| `src/main.cpp` | `sc_main`, nối bus và các khối, hook `hal_host_*` của HAL. Nạp gói App đã ký (`fw/hal/fw_image.h`) vào ROM App, `--tamper` đảo một bit của gói |
+| `src/main.cpp` | `sc_main`, nối bus và các khối, hook `hal_host_*` của HAL. Nạp gói App đã ký (`fw/hal/fw_image.h`) vào ảnh flash, `--tamper` đảo một bit của gói |
 | `src/VP_Bus.h` | Bus 1 initiator – N target, giải mã địa chỉ giống `SoC_Top`, địa chỉ lạ → lỗi (DECERR) |
-| `src/VP_Peripherals.h` | Bộ nhớ (ROM App 4 KB và Boot ROM 8 KB chỉ đọc, IMEM 4 KB ở `0x2000_0000` và RAM App 4 KB ở `0x2001_0000` (Firewall) do firmware Secure ghi trước khi nhả, SPI ở `0x2002_0000` với flash là ROM App), SYSCSR (APP_CTRL, CHIP_ID, VERSION, Boot Guard, BOOT_STATUS), UART0 (in ra console và giữ log), WDT (đếm, không reset) |
+| `src/VP_Peripherals.h` | Bộ nhớ (Boot ROM 8 KB chỉ đọc, IMEM 4 KB ở `0x2000_0000` và RAM App 4 KB ở `0x2001_0000` (Firewall) do firmware Secure ghi trước khi nhả, SPI ở `0x2002_0000` với ảnh flash 4 KB sau nó, không còn cửa sổ ROM App), SYSCSR (APP_CTRL, CHIP_ID, VERSION, Boot Guard, BOOT_STATUS), UART0 (in ra console và giữ log), WDT (đếm, không reset) |
 | `src/SHA256_VP_Wrapper.h` | Mô hình thanh ghi SHA-256, 66 chu kỳ mỗi block như RTL |
 | `src/CPU_Dummy_Initiator.h` | CPU giả lập: chỉ gọi `secure_boot_run()` của firmware thật qua bus TLM. Kịch bản C++ với golden hash đã bỏ ngày 02/12 vì firmware và RTL không còn golden hash |
 

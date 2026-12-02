@@ -56,13 +56,15 @@ static void spi_tx(int word, uint32_t val)
 
 /* App ROM port B read by the CPU: one aligned 32-bit word, little-endian like the RISC-V core sees it.
  * The Secure Boot copy loop reads the App ROM through here (via hal_host_mmio_read32) */
+#define FLASH_MOCK_BASE 0x60000000u     /* mock-only address of the host copy of the flash image, there is no such window in the SoC */
+
 uint32_t hal_host_memread32(uintptr_t addr)
 {
-    uint32_t off = (uint32_t)(addr - SOC_APP_ROM_BASE);
+    uint32_t off = (uint32_t)(addr - FLASH_MOCK_BASE);
     uint32_t w;
 
     g_sb.rom_reads++;
-    if (addr < SOC_APP_ROM_BASE || off >= sizeof g_sb.app_rom || (off & 3u) != 0u) {
+    if (addr < FLASH_MOCK_BASE || off >= sizeof g_sb.app_rom || (off & 3u) != 0u) {
         g_sb.bad_access++;
         return 0u;
     }
@@ -78,7 +80,7 @@ uint32_t hal_host_memread32(uintptr_t addr)
 
 uint32_t hal_host_mmio_read32(uintptr_t addr)
 {
-    if (addr >= SOC_APP_ROM_BASE && addr < SOC_APP_ROM_BASE + sizeof g_sb.app_rom)
+    if (addr >= FLASH_MOCK_BASE && addr < FLASH_MOCK_BASE + sizeof g_sb.app_rom)
         return hal_host_memread32(addr);
     if (addr >= SOC_SPI_BASE && addr < SOC_SPI_BASE + 0x1000u) {
         switch (addr - SOC_SPI_BASE) {

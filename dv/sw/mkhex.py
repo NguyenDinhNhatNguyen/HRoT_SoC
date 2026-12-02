@@ -3,7 +3,7 @@
 Usage: python3 dv/sw/mkhex.py <out_dir> [--baud-div N]
 
 The Master test firmware exercises the whole Secure world, then does a real secure boot:
-hash the 4 KB App ROM once with the CPU, compare against the golden
+read the 4 KB App image from the flash through SPI, hash it once with the CPU, compare against the golden
 hashes stored in the Boot ROM, and release the App only if they match. Otherwise it locks the
 App out with Boot Guard. Two golden hashes sit in the Boot ROM (read back through ROM port B):
   GOLD_BE  sha256 of the words as the CPU loads them (big-endian bytes of each word)
@@ -78,7 +78,7 @@ def app_program():
     return p + [0] * (1024 - len(p))
 APP = app_program()
 
-GOLD_AT   = 0x600                         # byte offset of the golden hashes in the Boot ROM data window
+GOLD_AT   = 0x7C0                         # byte offset of the golden hashes in the Boot ROM data window
 GOLD_BE   = GOLD_AT
 GOLD_LE   = GOLD_AT + 0x20
 digest_be = hashlib.sha256(b''.join(struct.pack('>I', w) for w in APP)).digest()
@@ -135,10 +135,10 @@ emit(LW(4, 1, 0x50), *LI(5, 0xba7816bf))
 br('b', 1, 4, 5, 'fail')
 emit(LW(4, 1, 0x6C), *LI(5, 0xf20015ad))
 br('b', 1, 4, 5, 'fail')
-# A write to the App ROM gets SLVERR and leaves the ROM alone (checked by the read below)
+# The App ROM window is gone (M7): a write to 0x6000_0004 gets DECERR like any address that maps to nothing
 emit(LUI(9, 0x60000), SW(0, 9, 4))
-# SYSCSR.BUS_ERR must have caught it: valid, write, SLVERR (0xB) at 0x6000_0004. Then clear it
-emit(LUI(20, 0x40000), LW(21, 20, 0x18), ADDI(22, 0, 0xB))
+# SYSCSR.BUS_ERR must have caught it: valid, write, DECERR (0xF) at 0x6000_0004. Then clear it
+emit(LUI(20, 0x40000), LW(21, 20, 0x18), ADDI(22, 0, 0xF))
 br('b', 1, 21, 22, 'fail')
 emit(LW(21, 20, 0x1C), *LI(22, 0x60000004))
 br('b', 1, 21, 22, 'fail')
@@ -154,7 +154,7 @@ emit(LW(21, 20, 0x1C), LUI(22, 0x70000))
 br('b', 1, 21, 22, 'fail')
 emit(ADDI(22, 0, 1), SW(22, 20, 0x18))
 # The memories do not alias: one word past each of them is DECERR and reads 0, not word 0 again
-# (App ROM 4 KB, Boot ROM and Master RAM 8 KB)
+# (Boot ROM and Master RAM 8 KB). The old App ROM window reads 0 as well
 for hi in (0x60001, 0x00002, 0x10002):
     emit(LUI(14, hi), LW(13, 14, 0))
     br('b', 1, 13, 0, 'fail')
@@ -164,9 +164,10 @@ emit(LUI(14, 0x10000), SW(0, 14, 0x100), LUI(13, 0x10001), ADDI(15, 0, 0x55), SW
 br('b', 1, 8, 15, 'fail')
 emit(LW(8, 14, 0x100))
 br('b', 1, 8, 0, 'fail')
-# App ROM port B 0x6000_0000
-emit(LUI(9, 0x60000), LW(8, 9, 4), *LI(5, APP[1]))
-br('b', 1, 8, 5, 'fail')
+# The old App ROM window reads 0 (DECERR), not the App image
+emit(LUI(9, 0x60000), LW(8, 9, 4))
+br('b', 1, 8, 0, 'fail')
+emit(ADDI(22, 0, 1), SW(22, 20, 0x18))
 # APB through the bridge: SYSCSR CHIP_ID, UART0 sends "OK", BOOT_STATUS lights the LEDs, one UART byte back -> LEDs
 emit(LUI(20, 0x40000), LW(21, 20, 4), *LI(22, 0x48524F54))
 br('b', 1, 21, 22, 'fail')
@@ -181,21 +182,43 @@ br('b', 1, 21, 28, 'fail')
 emit(LUI(29, 0x40009), LW(30, 29, 0))                           # window past the last APB slave -> SLVERR, no hang
 emit(LUI(29, 0x40007), LW(30, 29, 0))                           # empty APB slot 7 -> SLVERR as well
 emit(LUI(29, 0x40002), LW(30, 29, 0), LUI(29, 0x40003), LW(30, 29, 0))   # removed GPIO0 and TIMER0 -> SLVERR
-# Ten bus errors so far: ROM write, 0x7000_0000 read and write, three reads past a 4 KB memory, these four APB reads
-emit(ADDI(22, 0, 10))
+# Eleven bus errors so far: ROM window write and read, 0x7000_0000 read and write, three reads past a memory,
+# these four APB reads
+emit(ADDI(22, 0, 11))
 br('b', 1, 19, 22, 'fail')
 
+# ---- SPI helpers: the flash is reachable only through the SPI window 0x2002_0000 (M7), rb = register holding its base ----
+def spi_wait_idle(rb=9):
+    name = new_label('spi')
+    emit(LW(21, rb, 0x10), ANDI(21, 21, 1))
+    br('b', 1, 21, 0, name)
+def spi_open(rb):
+    """/CS low, flash read 03h at address 0 (uses x8)"""
+    emit(ADDI(8, 0, 1), SW(8, rb, 0))
+    for byte in (0x03, 0, 0, 0):
+        emit(ADDI(8, 0, byte), SW(8, rb, 4))
+        spi_wait_idle(rb)
+def spi_next_word(rb, dst):
+    """four bytes in, little-endian word in dst (uses x21)"""
+    emit(SW(0, rb, 8))
+    spi_wait_idle(rb)
+    emit(LW(dst, rb, 0xC))
+
 # ---- IMEM 0x2000_0000: the App Core fetches from it. The Master fills it while the App is held ----
-emit(LUI(2, 0x60000), LUI(9, 0x20000), ADDI(8, 0, 1024))
+emit(LUI(11, 0x20020))
+spi_open(11)
+emit(LUI(9, 0x20000), ADDI(8, 0, 1024))
 labels['cp'] = here()
-emit(LW(6, 2, 0), SW(6, 9, 0), ADDI(2, 2, 4), ADDI(9, 9, 4), ADDI(8, 8, -1))
+spi_next_word(11, 6)
+emit(SW(6, 9, 0), ADDI(9, 9, 4), ADDI(8, 8, -1))
 br('b', 1, 8, 0, 'cp')
+emit(SW(0, 11, 0))                                              # /CS high
 # Full words only: a byte write gets SLVERR and leaves the word alone. 0x2000_1000 is DECERR, not word 0
 emit(LUI(9, 0x20000), S(0, 9, 4, f3=0), LW(8, 9, 4), *LI(5, APP[1]))
 br('b', 1, 8, 5, 'fail')
 emit(LUI(14, 0x20001), ADDI(13, 0, 0), LW(13, 14, 0))
 br('b', 1, 13, 0, 'fail')
-emit(ADDI(22, 0, 12))
+emit(ADDI(22, 0, 13))
 br('b', 1, 19, 22, 'fail')
 emit(ADDI(22, 0, 1), SW(22, 20, 0x18))
 
@@ -205,38 +228,36 @@ emit(LW(17, 9, 0x200), *LI(18, 0x1122AA44))
 br('b', 1, 17, 18, 'fail')
 emit(LUI(14, 0x20011), ADDI(13, 0, 0), LW(13, 14, 0))           # one word past the window: DECERR
 br('b', 1, 13, 0, 'fail')
-emit(ADDI(22, 0, 13))
+emit(ADDI(22, 0, 14))
 br('b', 1, 19, 22, 'fail')
 emit(ADDI(22, 0, 1), SW(22, 20, 0x18))
 
 # ---- SPI 0x2002_0000: the Secure core reads the flash (the App ROM behind a serial front-end) while the App is held ----
-def spi_wait_idle():
-    name = new_label('spi')
-    emit(LW(21, 9, 0x10), ANDI(21, 21, 1))
-    br('b', 1, 21, 0, name)
-emit(LUI(9, 0x20020), ADDI(8, 0, 1), SW(8, 9, 0))              # /CS low
-for byte in (0x03, 0, 0, 0):                                   # read, address 0
-    emit(ADDI(8, 0, byte), SW(8, 9, 4))
-    spi_wait_idle()
-for k in (0, 1):
-    emit(SW(0, 9, 8))                                           # four bytes in
-    spi_wait_idle()
-    emit(LW(21, 9, 0xC), LUI(2, 0x60000), LW(18, 2, 4 * k))    # the same word through the ROM window
-    br('b', 1, 21, 18, 'fail')
+emit(LUI(9, 0x20020))
+spi_open(9)                                                     # /CS low, read, address 0
+for k in (0, 1, 2):
+    spi_next_word(9, 21)                                        # four bytes in
+    if k > 0:                                                   # word 0 is the one the tamper run changes
+        emit(*LI(18, APP[k]))                                   # the same word of the image
+        br('b', 1, 21, 18, 'fail')
 emit(SW(0, 9, 0))                                               # /CS high
 
-# ---- Secure boot: hash the whole 4 KB App ROM and compare it with the golden hash in the Boot ROM ----
-# 1) The CPU copies 64 blocks of 16 words from the App ROM into the SHA-256 block registers
-emit(LUI(1, 0x50000), LUI(2, 0x60000), ADDI(3, 0, 64), ADDI(7, 0, 3))   # x7 = CTRL: START | INIT, then START only
+# ---- Secure boot: hash the whole 4 KB flash image and compare it with the golden hash in the Boot ROM ----
+# 1) The CPU reads the image through SPI and copies 64 blocks of 16 words into the SHA-256 block registers
+emit(LUI(11, 0x20020))
+spi_open(11)
+emit(LUI(1, 0x50000), ADDI(3, 0, 64), ADDI(7, 0, 3))                    # x7 = CTRL: START | INIT, then START only
 labels['blk'] = here()
 emit(ADDI(8, 0, 16), ADDI(9, 1, 0))
 labels['wd'] = here()
-emit(LW(6, 2, 0), SW(6, 9, 0), ADDI(2, 2, 4), ADDI(9, 9, 4), ADDI(8, 8, -1))
+spi_next_word(11, 6)
+emit(SW(6, 9, 0), ADDI(9, 9, 4), ADDI(8, 8, -1))
 br('b', 1, 8, 0, 'wd')
 emit(SW(7, 1, 0x40), ADDI(7, 0, 1))
 poll_bit(1, 0x44, 1)
 emit(ADDI(3, 3, -1))
 br('b', 1, 3, 0, 'blk')
+emit(SW(0, 11, 0))                                                      # /CS high
 # padding block for a 4096-byte message: 0x80, zeros, bit length 0x8000
 emit(LUI(4, 0x80000), SW(4, 1, 0))
 for i in range(1, 15):
@@ -252,14 +273,14 @@ br('b', 1, 21, 0, 'fail')
 emit(LUI(6, 0x40000), ADDI(7, 0, 1), SW(7, 6, 0), LW(21, 6, 0))
 br('b', 1, 21, 7, 'fail')
 # The App runs now: the Secure side can neither read nor write the IMEM (SLVERR, reads return 0)
-emit(LUI(9, 0x20000), ADDI(8, 0, 0), LW(8, 9, 0), SW(0, 9, 0), ADDI(22, 0, 15))
+emit(LUI(9, 0x20000), ADDI(8, 0, 0), LW(8, 9, 0), SW(0, 9, 0), ADDI(22, 0, 16))
 br('b', 1, 19, 22, 'fail')
 br('b', 1, 8, 0, 'fail')
 # and the Firewall is closed: no read, no write of the App RAM, and the SPI window is closed too
-emit(LUI(9, 0x20010), ADDI(10, 0, 0), LW(10, 9, 0x200), SW(0, 9, 0x200), ADDI(22, 0, 17))
+emit(LUI(9, 0x20010), ADDI(10, 0, 0), LW(10, 9, 0x200), SW(0, 9, 0x200), ADDI(22, 0, 18))
 br('b', 1, 19, 22, 'fail')
 br('b', 1, 10, 0, 'fail')
-emit(LUI(9, 0x20020), ADDI(10, 0, 0), LW(10, 9, 0xC), SW(0, 9, 0), ADDI(22, 0, 19))
+emit(LUI(9, 0x20020), ADDI(10, 0, 0), LW(10, 9, 0xC), SW(0, 9, 0), ADDI(22, 0, 20))
 br('b', 1, 19, 22, 'fail')
 br('b', 1, 10, 0, 'fail')
 labels['pass'] = here()

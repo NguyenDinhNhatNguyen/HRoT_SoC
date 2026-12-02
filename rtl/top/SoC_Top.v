@@ -11,7 +11,7 @@
 //                    0x4000_1000 UART0, 0x4000_4000 WDT, 0x4000_5000 PLIC-lite, 0x4000_6000 Mailbox
 //                    (Secure side). 0x4000_2000, 0x4000_3000 and 0x4000_7000 and above are unused (SLVERR)
 //      0x5000_0000 : SHA-256
-//      0x6000_0000 : App ROM port B (read-only), the firmware image the Master reads, writes -> SLVERR
+//      0x6000_0000 : nothing (the old App ROM window is gone). The flash image is read through SPI only. DECERR
 //      0x2000_0000 : IMEM, filled by the Master while the App Core is held. After the release: SLVERR
 //      0x2001_0000 : Firewall to the App RAM, same rule as the IMEM
 //      0x2002_0000 : SPI controller (flash), same rule. The App Core has it at 0x4000_4000 once it is released
@@ -139,17 +139,18 @@ module SoC_Top #(
     );
 
     // ---------------- Address decode (1 master, 9 slaves) ----------------
-    // Slave order: 0 = RAM, 1 = APB bridge, 2 = SHA-256, 3 = App ROM port B, 4 = Boot ROM port B,
-    // 5 = IMEM, 6 = Firewall (App RAM), 7 = Firewall (SPI), 8 = default (DECERR)
-    // Boot ROM and Master RAM are 8 KB, the App ROM, the IMEM and the Firewall window 4 KB. Each decodes its own size and everything above
+    // Slave order: 0 = RAM, 1 = APB bridge, 2 = SHA-256, 3 = unused (the App ROM window 0x6000_0000 is gone, the flash
+    // is reached only through SPI), 4 = Boot ROM port B, 5 = IMEM, 6 = Firewall (App RAM), 7 = Firewall (SPI),
+    // 8 = default (DECERR)
+    // Boot ROM and Master RAM are 8 KB, the IMEM and the Firewall window 4 KB. Each decodes its own size and everything above
     // answers DECERR instead of aliasing back onto the memory. SHA-256 and the APB bridge
     // keep a 64 KB window, they handle the empty part themselves
     wire [7:0] hit_w = {M_AXI_AWADDR[31:12] == 20'h20020, M_AXI_AWADDR[31:12] == 20'h20010, M_AXI_AWADDR[31:12] == 20'h20000,
-                        M_AXI_AWADDR[31:13] == 19'h00000, M_AXI_AWADDR[31:12] == 20'h60000,
+                        M_AXI_AWADDR[31:13] == 19'h00000, 1'b0,
                         M_AXI_AWADDR[31:16] == 16'h5000,  M_AXI_AWADDR[31:16] == 16'h4000,
                         M_AXI_AWADDR[31:13] == 19'h08000};
     wire [7:0] hit_r = {M_AXI_ARADDR[31:12] == 20'h20020, M_AXI_ARADDR[31:12] == 20'h20010, M_AXI_ARADDR[31:12] == 20'h20000,
-                        M_AXI_ARADDR[31:13] == 19'h00000, M_AXI_ARADDR[31:12] == 20'h60000,
+                        M_AXI_ARADDR[31:13] == 19'h00000, 1'b0,
                         M_AXI_ARADDR[31:16] == 16'h5000,  M_AXI_ARADDR[31:16] == 16'h4000,
                         M_AXI_ARADDR[31:13] == 19'h08000};
     wire [8:0] sel_w = {~|hit_w, hit_w};
@@ -180,8 +181,8 @@ module SoC_Top #(
     assign M_AXI_RRESP   = sel_r[0] ? s_rresp[0] : sel_r[1] ? s_rresp[1] : sel_r[2] ? s_rresp[2] :
                            sel_r[3] ? s_rresp[3] : sel_r[4] ? s_rresp[4] : sel_r[5] ? s_rresp[5] : sel_r[6] ? s_rresp[6] : sel_r[7] ? s_rresp[7] : s_rresp[8];
 
-    // Register ports of the simple slaves (RAM, App ROM, Boot ROM, IMEM, Firewall, default). Indexes 1 (APB)
-    // and 2 (SHA) unused
+    // Register ports of the simple slaves (RAM, Boot ROM, IMEM, Firewall, default). Indexes 1 (APB), 2 (SHA)
+    // and 3 (none) unused
     wire [8:0]  reg_wen;
     wire [31:0] reg_waddr [0:8];
     wire [31:0] reg_wdata [0:8];
@@ -215,6 +216,16 @@ module SoC_Top #(
                 );
                 assign s_bresp[k] = 2'b00;
                 assign s_rresp[k] = 2'b00;
+            end else if (k == 3) begin : g_none
+                // ---- Slave 3: nothing, never selected ----
+                assign s_awready[k] = 1'b0;
+                assign s_wready[k]  = 1'b0;
+                assign s_bvalid[k]  = 1'b0;
+                assign s_arready[k] = 1'b0;
+                assign s_rvalid[k]  = 1'b0;
+                assign s_rdata[k]   = 32'b0;
+                assign s_bresp[k]   = 2'b00;
+                assign s_rresp[k]   = 2'b00;
             end else if (k == 1) begin : g_apb
                 // ---- Slave 1: AXI-to-APB bridge ----
                 AXI4_Lite_to_APB axi2apb (
@@ -230,10 +241,10 @@ module SoC_Top #(
                     .PWDATA(PWDATA), .PSTRB(PSTRB), .PRDATA(PRDATA), .PREADY(PREADY), .PSLVERR(PSLVERR)
                 );
             end else begin : g_reg
-                // ---- Slaves 0, 3, 4, 5, 6, 7, 8: AXI-to-register adapters ----
-                // The ROMs answer writes with SLVERR, the default slave answers everything with DECERR
+                // ---- Slaves 0, 4, 5, 6, 7, 8: AXI-to-register adapters ----
+                // The Boot ROM answers writes with SLVERR, the default slave answers everything with DECERR
                 AXI4_Lite_Slave_Template #(
-                    .WRESP(k == 8 ? 2'b11 : (k == 3 || k == 4) ? 2'b10 : 2'b00),
+                    .WRESP(k == 8 ? 2'b11 : (k == 4) ? 2'b10 : 2'b00),
                     .RRESP(k == 8 ? 2'b11 : 2'b00)
                 ) axi_slave (
                     .clk(clk), .reset(sys_rst),
@@ -639,7 +650,8 @@ module SoC_Top #(
         .rom_addr(flash_addr), .rom_data(flash_data)
     );
 
-    // Slave 3: App ROM, read-only over the Master AXI bus (port B), and the flash image for SPI_Flash_Model (port A)
+    // The App ROM holds the flash image for SPI_Flash_Model (port A). Port B has no user any more: the Master Core
+    // reaches the image only through SPI
 `ifdef ROM_LOGIC
     ROM_Logic #(.IMAGE(1)) app_rom (
 `else
@@ -648,8 +660,8 @@ module SoC_Top #(
         .clk(clk),
         .addrA(flash_addr),
         .dataOutA(flash_data),
-        .addrB(reg_raddr[3]),
-        .dataOutB(reg_rdata[3])
+        .addrB(32'b0),
+        .dataOutB()
     );
 
 endmodule

@@ -6,7 +6,7 @@
  *
  * Typical Secure Boot flow:
  *     uint8_t h[32];
- *     if (sha256_digest_mem(APP_ROM_BASE, APP_ROM_SIZE, h) != SHA256_OK) halt();
+ *     if (sha256_digest_mem(addr_of_image, image_size, h) != SHA256_OK) halt();
  *     if (sha256_compare(h, golden_hash, 32) != 0) halt();
  *     release_app_reset();
  *

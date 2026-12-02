@@ -16,7 +16,7 @@
 module soc_tb;
     `include "labels.vh"
 
-    localparam MAXC = 600000;           // cycle limit for the whole boot
+    localparam MAXC = 1600000;          // cycle limit for the whole boot
 
     reg clk = 0, rst = 1;
     always #5 clk = ~clk;
@@ -123,10 +123,11 @@ module soc_tb;
         $display("app_core_reset_n=%b  app_ram[0]=%0d  zeroed RAM words=%0d", dut.app_core_reset_n, `APP_RAM[0], zeros);
         $display("SLVERR=%0d SLVERR_R=%0d DECERR_W=%0d DECERR_R=%0d", slverr, slverr_r, decerr_w, decerr_r);
         $display("UART received %0d chars: \"%0s\"  LED=%h", nchar, uart_str, led);
-        // Write SLVERR: App ROM, IMEM byte write, and (good image) the IMEM, Firewall and SPI writes after the release.
-        // Read SLVERR: four empty APB windows, and (good image) the IMEM, Firewall and SPI reads after the release
-        ok = (cyc < MAXC) && slverr == (tamper ? 2 : 5) && slverr_r == (tamper ? 4 : 7)
-             && decerr_w == 1 && decerr_r == 6
+        // Write SLVERR: IMEM byte write, and (good image) the IMEM, Firewall and SPI writes after the release.
+        // Read SLVERR: four empty APB windows, and (good image) the IMEM, Firewall and SPI reads after the release.
+        // DECERR: write and read of the old App ROM window, 0x7000_0000 write and read, three reads past a memory
+        ok = (cyc < MAXC) && slverr == (tamper ? 1 : 4) && slverr_r == (tamper ? 4 : 7)
+             && decerr_w == 2 && decerr_r == 7
              && nchar == 2 && uart_str[15:0] == "OK";
         if (tamper)
             ok = ok && dut.app_core_reset_n === 1'b0 && dut.syscsr.lock_q === 1'b1

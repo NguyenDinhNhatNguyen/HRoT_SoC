@@ -16,7 +16,7 @@
  *
  * Confirmed with SoC_Top on 25/10 (docs/spec/SoC_Memory_Map.md, fw/hal/soc_map.h): RAM is
  * at 0x1000_0000 (8 KB since 01/12), 0x4000_0000 is the APB bus with SYSCSR at its base (it replaced the
- * old Reset Controller), 0x5000_0000 is SHA-256, 0x6000_0000 is App ROM port B.
+ * old Reset Controller), 0x5000_0000 is SHA-256. The App ROM window 0x6000_0000 is gone, the flash is read through SPI.
  */
 OUTPUT_ARCH(riscv)
 ENTRY(_start)

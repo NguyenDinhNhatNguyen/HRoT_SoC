@@ -1,5 +1,5 @@
 // HRoT_SoC virtual platform (Secure world): a stand-in CPU running the real HAL, plus the bus,
-// Boot ROM, SYSCSR, UART0, WDT, SHA-256 and the App ROM.
+// Boot ROM, SYSCSR, UART0, WDT, SHA-256 and the flash (behind SPI).
 //   vp_sim <signed_app.hex> [--tamper]
 //   The Secure core runs the real Secure Boot firmware (fw/secure_boot, P-13) on the signed image (P-25).
 //   --tamper flips one bit of the image, so secure boot must refuse it and keep the App in reset.
@@ -36,7 +36,6 @@ int sc_main(int argc, char* argv[]) {
     CPU_Dummy_Initiator cpu("cpu");
     VP_Bus              bus("bus", {{"to_syscsr",  vp_map::SYSCSR,   0x1000},
                                     {"to_sha",     vp_map::SHA256,   0x1000},
-                                    {"to_approm",  vp_map::APP_ROM,  0x1000},
                                     {"to_bootrom", vp_map::BOOT_ROM, 0x2000},
                                     {"to_uart0",   vp_map::UART0,    0x1000},
                                     {"to_wdt",     vp_map::WDT,      0x1000},
@@ -45,10 +44,10 @@ int sc_main(int argc, char* argv[]) {
                                     {"to_spi",     vp_map::SPI,      0x1000}});
     SYSCSR_VP           syscsr("syscsr");
     SHA256_VP_Wrapper   sha("sha");
-    Memory_VP           app_rom("app_rom", 4096, true);
+    std::vector<uint8_t> flash(4096, 0);                    // the flash image, reached only through SPI_VP
     Memory_VP           imem("imem", 4096, false);      // written by the Secure firmware before the release
     Memory_VP           app_ram("app_ram", 4096, false);    // seen by the Secure core through the Firewall
-    SPI_VP              spi("spi");                         // the flash behind it is the App ROM
+    SPI_VP              spi("spi");                         // the flash image is a plain byte vector
     Memory_VP           boot_rom("boot_rom", 8192, true);
     UART0_VP            uart0("uart0");
     WDT_VP              wdt("wdt");
@@ -57,20 +56,19 @@ int sc_main(int argc, char* argv[]) {
     cpu.initiator_socket.bind(bus.target_socket);
     bus.port(0).bind(syscsr.target_socket);
     bus.port(1).bind(sha.target_socket);
-    bus.port(2).bind(app_rom.target_socket);
-    bus.port(3).bind(boot_rom.target_socket);
-    bus.port(4).bind(uart0.target_socket);
-    bus.port(5).bind(wdt.target_socket);
-    bus.port(6).bind(imem.target_socket);
-    bus.port(7).bind(app_ram.target_socket);
-    bus.port(8).bind(spi.target_socket);
-    spi.flash = &app_rom.mem;
+    bus.port(2).bind(boot_rom.target_socket);
+    bus.port(3).bind(uart0.target_socket);
+    bus.port(4).bind(wdt.target_socket);
+    bus.port(5).bind(imem.target_socket);
+    bus.port(6).bind(app_ram.target_socket);
+    bus.port(7).bind(spi.target_socket);
+    spi.flash = &flash;
 
-    app_rom.load_hex(argv[1]);
+    load_hex_file(flash, argv[1]);
     if (tamper) {
-        // The App ROM holds a signed image (P-25), byte 32 is the first code byte, so the tag fails
-        app_rom.mem[32] ^= 0x01;
-        std::printf("[Tamper] Flipped one bit in the App ROM\n");
+        // The flash holds a signed image (P-25), byte 32 is the first code byte, so the tag fails
+        flash[32] ^= 0x01;
+        std::printf("[Tamper] Flipped one bit in the flash image\n");
     }
 
     sc_start();

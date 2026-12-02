@@ -14,7 +14,6 @@
 #define SOC_PLIC_BASE        (SOC_APB_BASE + 0x5000u)
 #define SOC_MAILBOX_BASE     (SOC_APB_BASE + 0x6000u)
 #define SOC_SHA256_BASE      0x50000000u
-#define SOC_APP_ROM_BASE     0x60000000u
 #define SOC_IMEM_BASE        0x20000000u        /* App Core instruction memory, 4 KB, writable while it is held */
 #define SOC_SPI_BASE         0x20020000u        /* SPI controller through the Firewall, only while the App Core is held */
 #define SOC_APP_RAM_BASE     0x20010000u        /* Firewall: the App RAM, 4 KB, only while the App Core is held */

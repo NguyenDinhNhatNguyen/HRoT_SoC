@@ -13,7 +13,7 @@ Bus này chỉ có một master là lõi Master.
 | `0x1000_0000` 8 KB | RAM Master | `.rodata/.data/.bss`, stack (`firmware_dmem.hex`). Địa chỉ từ `0x1000_2000` trở lên → `DECERR`. Linker dùng đủ 8 KB |
 | `0x4000_0000` 64 KB | Cầu AXI→APB | bus ngoại vi, mỗi slave 4 KB (bảng dưới) |
 | `0x5000_0000` 64 KB | SHA-256 | thanh ghi ở `0x00`–`0x6C`, xem `SHA256_Register_Map.md`. Offset `0x100`–`0xFFFF`: đọc 0, ghi bỏ qua (không alias) |
-| `0x6000_0000` 4 KB | ROM App, cổng B | chỉ đọc, ghi → `SLVERR`. Từ `0x6000_1000` trở lên → `DECERR` |
+| `0x6000_0000` | (bỏ) | Cửa sổ ROM App đã bỏ ngày 02/12 (M7): đọc và ghi đều `DECERR`. Ảnh flash chỉ đọc được qua SPI |
 | `0x2000_0000` 4 KB | IMEM | bộ nhớ lệnh của lõi App. Lõi Master ghi cả từ và đọc được khi lõi App còn reset. Đã nhả: `SLVERR`, đọc ra 0. Ghi byte hoặc nửa từ: `SLVERR`. Từ `0x2000_1000` trở lên → `DECERR` |
 | `0x2001_0000` 4 KB | Firewall tới RAM App | lõi Master đọc, ghi (cả theo byte) RAM App khi lõi App còn reset. Đã nhả hoặc Boot Guard đang xóa: `SLVERR`, đọc ra 0. Từ `0x2001_1000` trở lên → `DECERR` |
 | `0x2002_0000` 4 KB | SPI (flash) | thanh ghi của bộ điều khiển SPI, bảng ở mục SPI bên dưới. Cùng luật với Firewall: lõi Master dùng khi lõi App còn reset, sau đó `SLVERR` và đọc ra 0. Từ `0x2003_0000` trở lên → `DECERR` |
