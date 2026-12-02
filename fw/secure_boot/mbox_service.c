@@ -70,6 +70,7 @@ void mbox_service_frame(uint32_t header)
     uint32_t len = mbp_len(header);
     uint8_t *dst;
     uint32_t n;
+    mbox_status_t st;
 
     /* Too long to buffer: answer at once, the extra words (if the App sends them) are not taken as data */
     if (len > MBP_DATA_MAX) {
@@ -77,8 +78,10 @@ void mbox_service_frame(uint32_t header)
         return;
     }
     dst = (cmd == MBP_CMD_ENCRYPT) ? &sv_buf[MBP_NONCE_SIZE] : sv_buf;
-    if (mbp_recv_bytes(SOC_MAILBOX_BASE, dst, len, sv_wait) != MBOX_OK) {
-        reply(cmd, seq, MBP_ST_TIMEOUT, sv_buf, 0u);
+    st = mbp_recv_bytes(SOC_MAILBOX_BASE, dst, len, sv_wait);
+    if (st != MBOX_OK) {
+        /* No burst in time: STATUS 4. A burst of the wrong length (already released): STATUS 2 */
+        reply(cmd, seq, st == MBOX_ERR_TIMEOUT ? MBP_ST_TIMEOUT : MBP_ST_LEN, sv_buf, 0u);
         wipe(sv_buf, sizeof sv_buf);
         return;
     }

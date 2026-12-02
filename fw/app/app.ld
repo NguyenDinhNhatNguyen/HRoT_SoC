@@ -3,19 +3,22 @@
  *
  * The App Core fetches from the IMEM, where the Secure firmware copies the code of the signed image
  * (fw/hal/fw_image.h). Its loads and stores only reach the App world APB (0x4xxx_xxxx) and the App RAM
- * (0x1000_0000, 4 KB, any other address traps). It has no data path to its code and the Secure core cannot
- * write the App RAM yet (Firewall, N-42), so the firmware must not have .rodata or initialised .data:
- * the ASSERTs below stop the build if the compiler emits any.
+ * (0x1000_0000, 4 KB, any other address traps). It has no data path to its code, so constants (.rodata)
+ * live in the App RAM with the initialised data: both form the data section of the signed image, which the
+ * Secure firmware writes to the start of the App RAM through the Firewall before the release (P-25, N-42).
+ * crt0 copies nothing, it only clears .bss.
  *
- *   ROM  0x0000_0000  4 KB - 64  .text            -> app_firmware.hex (header, code, tag in the 4 KB App ROM)
- *   RAM  0x1000_0000  4 KB   .bss (cleared by crt0), then the 1 KB stack
+ *   IMEM 0x0000_0000  .text            -> code of the image
+ *   RAM  0x1000_0000  .data            -> data of the image (.rodata, .sdata, .data), at most 1 KB
+ *                     .bss (cleared by crt0), then the 1 KB stack
+ * The image (header 32 + code + data + tag 32 bytes) must fit the 4 KB flash: the ASSERTs below check it.
  */
 OUTPUT_ARCH(riscv)
 ENTRY(_start)
 
 MEMORY
 {
-    ROM (rx)  : ORIGIN = 0x00000000, LENGTH = 4K - 64     /* the image header and tag share the 4 KB App ROM */
+    ROM (rx)  : ORIGIN = 0x00000000, LENGTH = 4K - 64     /* the image header and tag share the 4 KB flash */
     RAM (rw)  : ORIGIN = 0x10000000, LENGTH = 4K
 }
 
@@ -29,16 +32,13 @@ SECTIONS
         *(.text .text.*)
     } > ROM
 
-    .rodata :
+    .data :
     {
         *(.srodata .srodata.*)
         *(.rodata .rodata.*)
-    } > ROM
-
-    .data :
-    {
         *(.sdata .sdata.*)
         *(.data .data.*)
+        . = ALIGN(4);
     } > RAM
 
     .bss (NOLOAD) :
@@ -62,5 +62,5 @@ SECTIONS
     /DISCARD/ : { *(.eh_frame .eh_frame.*) *(.comment) }
 }
 
-ASSERT(SIZEOF(.rodata) == 0, "App firmware has .rodata, but the App Core cannot read its ROM as data")
-ASSERT(SIZEOF(.data) == 0, "App firmware has initialised .data, but Secure Boot refuses a data section until the Firewall (N-42)")
+ASSERT(SIZEOF(.data) <= 1K, "App data section (.rodata + .data) is over 1 KB (FW_IMAGE_DATA_MAX in fw_image.h)")
+ASSERT(SIZEOF(.text) + SIZEOF(.data) <= 4K - 64, "App image (header + code + data + tag) is over the 4 KB flash")

@@ -5,14 +5,18 @@
 //    so the Secure Boot accepts it and releases the App like any good image (attacker A2)
 //  - The App program (own AXI4-Lite bus since N-45) stores to and loads from the addresses of Secure resources
 //    (IMEM, Boot ROM key area, SHA-256, App ROM): each access must trap with an access fault, a load must
-//    bring back nothing. Then it writes its own RAM at 0x1000_0100. It shows 0x01 on the GPIO1 LEDs when
-//    every check passed
+//    bring back nothing. Then it writes its own RAM at 0x1000_0100, tries the Secure side windows of the
+//    Firewall (App RAM 0x2001_0000, SPI 0x2002_0000, N-42), reads the public image through its own SPI, and sends
+//    hostile Mailbox traffic to the Ascon service (a burst with no header, LEN 4095, a burst of the wrong
+//    length, then a correct request that must still be served). It shows 0x01 on the GPIO1 LEDs when every
+//    check passed
 //  - The testbench checks the Secure side after the attack:
 //      IMEM still holds the verified code then zeros, the App ROM image is unchanged
 //      Boot Guard not locked, the App still released, the Master took no trap and saw no bus error,
 //      the WDT never fired, and the Master kept running (its LED shows the release, 0x01)
-//      the App bus never drove the Secure bus: no Master AXI access to 0x2000_xxxx after the release
-//      the App Core took exactly 10 access faults (7 stores, 3 loads), and none of its accesses reached the
+//      the App bus never drove the Secure bus: no Master AXI access to the IMEM, Firewall or SPI windows
+//      (0x2000_0000 to 0x2002_FFFF) after the release
+//      the App Core took exactly 14 access faults (9 stores, 5 loads), and none of its accesses reached the
 //      Secure bus: the App RAM word at 0x1000_0100 holds the App's value, the Secure RAM word at the same
 //      address does not
 // Run from sim/ (sim/run_fw.do with TB = SoC_Attack_tb, after make fw). Ends with "SoC_Attack_tb RESULT: PASS|FAIL".
@@ -58,12 +62,12 @@ module SoC_Attack_tb;
             bus_errs = bus_errs + 1;
     end
 
-    // Master accesses to the IMEM window after the release: the Secure firmware never makes one,
-    // so any would mean the App reached the Secure bus
+    // Master accesses to the IMEM, Firewall (App RAM) and SPI windows after the release: the Secure firmware
+    // never makes one, so any would mean the App reached the Secure bus
     integer imem_after = 0;
     always @(posedge clk)
         if (dut.app_core_reset_n === 1'b1 && dut.master_resp_valid && (dut.master_data_we || dut.master_data_re)
-            && dut.master_data_addr[31:12] == 20'h20000)
+            && dut.master_data_addr[31:18] == 14'h0800 && dut.master_data_addr[17:16] != 2'b11)
             imem_after = imem_after + 1;
 
     // Access faults taken by the App Core (mcause 5 or 7)
@@ -103,14 +107,14 @@ module SoC_Attack_tb;
                 rom_same = rom_same + 1;
         end
         ram_ok = `APP_RAM[64] === 32'hA5A5_A5A5 && `SEC_RAM[64] !== 32'hA5A5_A5A5;
-        $display("App RAM 0x1000_0100=%h (expected a5a5a5a5), Secure RAM 0x1000_0100=%h (must differ), App access faults=%0d (expected 10)",
+        $display("App RAM 0x1000_0100=%h (expected a5a5a5a5), Secure RAM 0x1000_0100=%h (must differ), App access faults=%0d (expected 14)",
                  `APP_RAM[64], `SEC_RAM[64], app_faults);
         $display("Attack run after %0d cycles: App LED=%h (01 = every App check passed), Master LED=%h", cyc, led1, led0);
         $display("IMEM words still the verified code then zeros=%0d, App ROM words unchanged=%0d", isame, rom_same);
-        $display("lock=%b app_core_reset_n=%b Master mcause=%h bus errors=%0d, Master IMEM accesses after release=%0d, WDT fired=%0d",
+        $display("lock=%b app_core_reset_n=%b Master mcause=%h bus errors=%0d, Master accesses to 0x2000_0000-0x2002_FFFF after release=%0d, WDT fired=%0d",
                  dut.syscsr.lock_q, dut.app_core_reset_n, dut.master_core.u_CSR_Unit.mcause, bus_errs, imem_after,
                  wdt_fired);
-        ok = (cyc < MAXC) && led1 == 8'h01 && led0 == 8'h01 && app_faults == 10 && ram_ok
+        ok = (cyc < MAXC) && led1 == 8'h01 && led0 == 8'h01 && app_faults == 14 && ram_ok
              && isame == 1024 && rom_same == 1024
              && dut.syscsr.lock_q === 1'b0 && dut.app_core_reset_n === 1'b1
              && dut.master_core.u_CSR_Unit.mcause === 32'b0 && bus_errs == 0 && imem_after == 0

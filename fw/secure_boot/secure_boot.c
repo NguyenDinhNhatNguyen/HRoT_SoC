@@ -2,15 +2,18 @@
  * secure_boot.c -- Secure Boot of the Master Core (see secure_boot.h)
  *
  * 1. UART0 log on, WDT on (1 s), SHA-256 self-test (NIST vectors, CPU through the HAL)
- * 2. Clear SYSCSR.BUS_ERR, read the whole 4 KB image from the flash (SPI, read 03h) into Secure RAM. The ROM is
- *    not read again, so what gets checked is what the App Core runs
- * 3. Header check (fw_image.h: magic, format, lengths), the tag must lie inside the 4 KB
+ * 2. Clear SYSCSR.BUS_ERR, read the 32-byte header from the flash (SPI, read 03h) into Secure RAM
+ * 3. Header check (fw_image.h: magic, format, lengths), the tag must lie inside the 4 KB. Then read the rest
+ *    of the image (code, data, tag) right after the header copy, and nothing past the tag: a short image boots
+ *    faster. The flash is not read again, so what gets checked is what the App Core runs
  * 4. HMAC-SHA256 with the key of fw_key.h over header || code || data, compared with the tag of the
  *    image (constant time). The tag is logged as "App tag <64 hex digits>"
  * 5. Version of the header against FW_IMAGE_MIN_VERSION (anti-rollback floor built into the Secure ROM)
- * 6. A data section is refused until the Secure core can write the Normal RAM (Firewall, N-42)
+ * 6. Data section to the App RAM through the Firewall (0x2001_0000, open while the App Core is held, N-42),
+ *    the rest of the 4 KB App RAM cleared, so the App starts from a known RAM with its .data in place
  * 7. Code to the IMEM from address 0, the rest of the 4 KB IMEM cleared, then APP_CTRL.APP_RUN = 1,
- *    and APP_RUN must read back 1. The release is this firmware's decision alone
+ *    and APP_RUN must read back 1. The release is this firmware's decision alone. Nothing of the image
+ *    reaches the Normal world before the tag and the version are accepted
  * 8. Result in SYSCSR.BOOT_STATUS (the LEDs), UART drained
  * Every failure ends in Boot Guard LOCK: the App is held until POR and its RAM is cleared (fail-safe,
  * Nguyen's note on P-13, 04/11). If LOCK does not finish the result is SB_HW_ERROR. A hang anywhere is
@@ -100,15 +103,37 @@ static int bus_error_seen(void)
     return 1;
 }
 
+/* Read words of the image from flash byte address addr into the same place of sb_image (SPI, N-53).
+ * Returns SB_RELEASED when the read went through, else the result of fail() */
+static sb_result_t read_flash(uint32_t addr, uint32_t words)
+{
+    spi_status_t st = spi_flash_read(SOC_SPI_BASE, addr, &sb_image[addr / 4u], words);
+
+    if (bus_error_seen())
+        return fail(SB_BUS_ERROR, "Bus error while reading the flash");
+    if (st != SPI_OK)
+        return fail(SB_HW_ERROR, "SPI flash did not answer");
+    return SB_RELEASED;
+}
+
+/* Write a 4 KB window of the Normal world (IMEM or App RAM): n words of src from offset 0, zeros after */
+static void fill_window(uintptr_t base, const uint32_t *src, uint32_t n)
+{
+    uint32_t i;
+
+    for (i = 0u; i < SB_NORMAL_MEM_SIZE / 4u; i++)
+        HAL_WR32(base, 4u * i, i < n ? src[i] : 0u);
+    wdt_kick();
+}
+
 sb_result_t secure_boot_run(void)
 {
     const fw_image_hdr_t *hdr = (const fw_image_hdr_t *)sb_image;
     const uint8_t *bytes = (const uint8_t *)sb_image;
     uint8_t tag[HMAC_SHA256_TAG_SIZE];
     sha256_status_t st;
-    spi_status_t st_spi;
+    sb_result_t r;
     uint32_t tag_off;
-    uint32_t code_words;
     uint32_t i;
 
     uart_init(SOC_UART0_BASE, UART_BAUD_DIV_DEFAULT);
@@ -119,15 +144,15 @@ sb_result_t secure_boot_run(void)
         return fail(SB_SELFTEST_FAIL, "SHA-256 self-test failed");
 
     HAL_WR32(SOC_SYSCSR_BASE, SYSCSR_BUS_ERR, BUS_ERR_VALID);       /* start from a clean BUS_ERR */
-    st_spi = spi_flash_read(SOC_SPI_BASE, 0u, sb_image, SB_APP_ROM_SIZE / 4u);
-    if (bus_error_seen())
-        return fail(SB_BUS_ERROR, "Bus error while reading the App ROM");
-    if (st_spi != SPI_OK)
-        return fail(SB_HW_ERROR, "SPI flash did not answer");
-
+    r = read_flash(0u, FW_IMAGE_HDR_SIZE / 4u);
+    if (r != SB_RELEASED)
+        return r;
     if (!fw_image_hdr_ok(hdr) || fw_image_tag_off(hdr) > SB_APP_ROM_SIZE - FW_IMAGE_TAG_SIZE)
         return fail(SB_LOCKED, "Bad image header");
     tag_off = fw_image_tag_off(hdr);
+    r = read_flash(FW_IMAGE_HDR_SIZE, (tag_off + FW_IMAGE_TAG_SIZE - FW_IMAGE_HDR_SIZE) / 4u);
+    if (r != SB_RELEASED)
+        return r;
 
     /* Little-endian core: the bytes of sb_image are the bytes of the image as built */
     st = hmac_sha256(fw_key, FW_KEY_SIZE, sb_image, tag_off, tag);
@@ -146,13 +171,11 @@ sb_result_t secure_boot_run(void)
     log_str("\n");
     if (hdr->version < FW_IMAGE_MIN_VERSION)
         return fail(SB_LOCKED, "Version below the floor");
-    if (hdr->data_len != 0u)
-        return fail(SB_LOCKED, "Data section not supported yet");
 
-    code_words = hdr->code_len / 4u;
-    for (i = 0u; i < SB_APP_ROM_SIZE / 4u; i++)
-        HAL_WR32(SOC_IMEM_BASE, 4u * i, i < code_words ? sb_image[FW_IMAGE_HDR_SIZE / 4u + i] : 0u);
-    wdt_kick();
+    fill_window(SOC_APP_RAM_BASE, &sb_image[(FW_IMAGE_HDR_SIZE + hdr->code_len) / 4u], hdr->data_len / 4u);
+    if (bus_error_seen())
+        return fail(SB_BUS_ERROR, "Bus error while writing the App RAM");
+    fill_window(SOC_IMEM_BASE, &sb_image[FW_IMAGE_HDR_SIZE / 4u], hdr->code_len / 4u);
     if (bus_error_seen())
         return fail(SB_BUS_ERROR, "Bus error while writing the IMEM");
 
@@ -166,8 +189,14 @@ sb_result_t secure_boot_run(void)
 void secure_boot_relay_app(void)
 {
     uint32_t w;
+    uint32_t st = HAL_RD32(SOC_MAILBOX_BASE, MBOX_STATUS);
 
-    if (mbox_recv(SOC_MAILBOX_BASE, &w) != MBOX_OK)
+    /* A burst with no header waiting belongs to no frame (its header was refused, or it came late): drop it,
+     * so it neither keeps the Mailbox interrupt up nor gets taken as the data of the next frame. The App writes
+     * a header before its bursts, so a burst of a new frame always comes with IN_FULL set */
+    if ((st & (MBOX_ST_BIN_FULL | MBOX_ST_IN_FULL)) == MBOX_ST_BIN_FULL)
+        mbox_burst_release(SOC_MAILBOX_BASE);
+    if ((st & MBOX_ST_IN_FULL) == 0u || mbox_recv(SOC_MAILBOX_BASE, &w) != MBOX_OK)
         return;
     if (mbp_is_request(w)) {
         mbox_service_frame(w);          /* Ascon request (I-10, P-36), answered on the Mailbox, not logged */

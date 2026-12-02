@@ -6,17 +6,19 @@ Hai vùng tách rời: vùng **Secure** (lõi Secure, Secure ROM, Secure RAM, SH
 
 ## Chức năng
 
-- **Secure Boot:** lõi Secure chép gói firmware của lõi Main (`fw/hal/fw_image.h`: header, lệnh, tag) vào Secure RAM, kiểm
-  HMAC-SHA256 bằng khóa trong Secure ROM (dùng SHA-256 phần cứng) và kiểm phiên bản, chép lệnh vào IMEM rồi nhả lõi Main.
+- **Secure Boot:** lõi Secure đọc gói firmware của lõi Main (`fw/hal/fw_image.h`: header, lệnh, tag) từ flash qua SPI vào Secure RAM, kiểm
+  HMAC-SHA256 bằng khóa trong Secure ROM (dùng SHA-256 phần cứng) và kiểm phiên bản, chép lệnh vào IMEM và dữ liệu
+  (`.rodata`, `.data` của App) vào RAM App qua Firewall rồi nhả lõi Main.
   Firmware sai thì Boot Guard giữ lõi Main trong reset tới khi cấp nguồn lại và xóa RAM của nó cùng IMEM.
 - **Cách ly:** lõi Main có bus AXI4-Lite riêng, truy cập sai địa chỉ thì trap. Nó chỉ lấy lệnh từ IMEM, không ghi được IMEM
-  và không với tới bus Secure.
+  và không với tới bus Secure. Lõi Secure chỉ chạm RAM App và SPI qua Firewall, khi lõi Main còn bị giữ reset.
 - **Mã hóa mailbox:** lõi Main nhờ lõi Secure mã hóa hoặc giải mã bằng Ascon-AEAD128 (NIST SP 800-232), khóa chỉ nằm bên
   Secure (`docs/spec/Mailbox_Ascon_Protocol.md`).
 - **Giảm công suất:** lõi Secure ngủ bằng WFI khi chờ và có thể dừng clock (`CORE_CLOCK_GATE`, bật ở bản ASIC). Cờ báo trước
   của WDT đánh thức nó đúng lúc để đá WDT.
 - **Kiểm chứng:** TB đơn vị, UVM, chương trình tự kiểm cho lõi, test host cho firmware, TB toàn SoC với firmware thật và các
-  bài tấn công (firmware bị sửa, sửa header, firmware cũ ký đúng, lõi Main bị chiếm), Virtual Platform SystemC, coverage.
+  bài tấn công (firmware hay dữ liệu bị sửa, sửa header, độ dài sai, firmware cũ ký đúng, lõi Main bị chiếm tấn công
+  địa chỉ Secure, Firewall, SPI và dịch vụ Ascon), Virtual Platform SystemC, coverage.
 
 ## Cài đặt
 
@@ -41,7 +43,7 @@ SYSTEMC_HOME=/usr/local/systemc-2.3.4 QUESTA=<đường dẫn tới vsim.exe> ma
 
 | Lệnh | Việc |
 | --- | --- |
-| `make test` | Regression toàn bộ bằng QuestaSim + SystemC (35 bước: TB đơn vị, lõi, UVM, test host của firmware, ngoại vi APB, IMEM, wrapper SRAM, SoC secure boot, firmware thật của hai lõi, các bài tấn công, ngắt, top ASIC `ASIC_Top`, VP). Log ở `build/logs/` |
+| `make test` | Regression toàn bộ bằng QuestaSim + SystemC (39 bước: TB đơn vị, lõi, UVM, test host của firmware, ngoại vi APB, SPI, Firewall, IMEM, wrapper SRAM, SoC secure boot, firmware thật của hai lõi, các bài tấn công, ngắt, top ASIC `ASIC_Top`, VP). Log ở `build/logs/` |
 | `make cov` | Coverage trên QuestaSim (code coverage và covergroup của lõi, SHA-256, APB), báo cáo ở `build/cov/` |
 | `make -C fw/hal/test test` | Test host của firmware: driver, Secure Boot, HMAC, Ascon, giao thức mailbox, ảnh ROM, HAL SHA-256 (thêm `crosscheck`, `rv32`) |
 | `make sim-unit` | 11 testbench đơn vị của lõi |
@@ -66,9 +68,9 @@ Quy ước: chỉ làm việc trên nhánh `main`, chạy `make test` trước k
 HRoT_SoC/
 ├── rtl/            RTL dùng chung cho mô phỏng, FPGA và ASIC (xem rtl/README.md)
 │   ├── core/       lõi RV32I 5 tầng, có Zicsr, trap máy, WFI
-│   ├── bus/        AXI4-Lite master/slave, cầu AXI→APB, bộ giải mã APB
-│   ├── periph/     SYSCSR, UART, GPIO, TIMER, WDT, PLIC-lite, Mailbox, FIFO, cổng clock
-│   ├── mem/        Boot ROM, RAM, ROM App hai cổng, IMEM, wrapper SRAM và ROM logic cho ASIC
+│   ├── bus/        AXI4-Lite master/slave, cầu AXI→APB, bộ giải mã APB, Firewall
+│   ├── periph/     SYSCSR, UART, GPIO, TIMER, WDT, PLIC-lite, Mailbox, SPI, FIFO, cổng clock
+│   ├── mem/        Boot ROM, RAM, ROM App hai cổng, mô hình flash SPI, IMEM, wrapper SRAM và ROM logic cho ASIC
 │   ├── crypto/     lõi SHA-256 và vỏ AXI
 │   └── top/        RISCV_Core.v, SoC_Top.v
 ├── dv/             kiểm chứng (xem dv/README.md)
@@ -78,7 +80,7 @@ HRoT_SoC/
 │   ├── models/     mô hình SRAM macro cho mô phỏng
 │   └── sw/         mkhex.py: firmware thử viết tay cho SoC_Top_tb và FPGA
 ├── fw/             firmware (xem docs/guides/Dev_Guide.md)
-│   ├── hal/        HAL SHA-256, HMAC, Ascon, driver UART/GPIO/Mailbox/WDT, khung mailbox, test host (hal/test/)
+│   ├── hal/        HAL SHA-256, HMAC, Ascon, driver UART/GPIO/Mailbox/WDT/SPI, khung mailbox, test host (hal/test/)
 │   ├── secure_boot/  Secure Boot và dịch vụ mailbox của lõi Secure, khóa thử
 │   ├── app/        firmware demo của lõi Main
 │   ├── startup/    crt0

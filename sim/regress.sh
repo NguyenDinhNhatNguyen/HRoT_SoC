@@ -105,6 +105,8 @@ if command -v riscv64-unknown-elf-gcc > /dev/null && make -s fw            > $LO
     # Attacks (P-32): an old image that is still correctly signed, and a compromised App against the Secure world
     (cd sim && "$QUESTA" -c -do "set TB SoC_Fw_tb; set PLUSARGS +ROLLBACK; do run_fw.do" < /dev/null) > $LOG/fw_rollback.log 2>&1
     check "SoC: firmware, old version"  $LOG/fw_rollback.log "SoC_Fw_tb RESULT: PASS"
+    (cd sim && "$QUESTA" -c -do "set TB SoC_Fw_tb; set PLUSARGS +BADLEN; do run_fw.do" < /dev/null) > $LOG/fw_badlen.log 2>&1
+    check "SoC: firmware, bad length"   $LOG/fw_badlen.log "SoC_Fw_tb RESULT: PASS"
     (cd sim && "$QUESTA" -c -do "set TB SoC_Attack_tb; do run_fw.do" < /dev/null) > $LOG/attack.log 2>&1
     check "SoC: App attacks Secure"     $LOG/attack.log    "SoC_Attack_tb RESULT: PASS"
     # Access fault on the last App ROM load (P-24): the trap handler must lock the App out
@@ -115,6 +117,8 @@ if command -v riscv64-unknown-elf-gcc > /dev/null && make -s fw            > $LO
     check "SoC: App firmware, good"     $LOG/app.log       "SoC_App_tb RESULT: PASS"
     (cd sim && "$QUESTA" -c -do "set TB SoC_App_tb; set PLUSARGS +TAMPER; do run_fw.do" < /dev/null) > $LOG/app_tamper.log 2>&1
     check "SoC: App firmware, tampered" $LOG/app_tamper.log "SoC_App_tb RESULT: PASS"
+    (cd sim && "$QUESTA" -c -do "set TB SoC_App_tb; set PLUSARGS +TAMPERDATA; do run_fw.do" < /dev/null) > $LOG/app_tamper_data.log 2>&1
+    check "SoC: App data section edited" $LOG/app_tamper_data.log "SoC_App_tb RESULT: PASS"
     # ASIC wrapper (N-30): reset synchronizer, then both firmwares through ASIC_Top
     (cd sim && "$QUESTA" -c -do "set TB ASIC_Top_tb; do run_fw.do" < /dev/null)            > $LOG/asic_top.log 2>&1
     check "ASIC_Top: reset sync + boot" $LOG/asic_top.log  "ASIC_Top_tb RESULT: PASS"

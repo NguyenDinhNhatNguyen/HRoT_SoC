@@ -59,7 +59,7 @@ crosscheck: hal_host_test
 # Check the HAL and the drivers build for RV32I and pull in no libc/libgcc
 RV32_OBJ := /tmp/sha256_hal_rv32.o /tmp/uart_rv32.o /tmp/gpio_rv32.o /tmp/mailbox_rv32.o /tmp/spi_rv32.o /tmp/wdt_rv32.o /tmp/hmac_sha256_rv32.o /tmp/ascon_aead_rv32.o /tmp/mbox_proto_rv32.o
 rv32:
-	@for m in sha256_hal uart gpio mailbox wdt hmac_sha256 ascon_aead mbox_proto; do \
+	@for m in sha256_hal uart gpio mailbox spi wdt hmac_sha256 ascon_aead mbox_proto; do \
 	  riscv64-unknown-elf-gcc -march=rv32i -mabi=ilp32 -O2 -ffreestanding -nostdlib \
 	    -fno-tree-loop-distribute-patterns -Wall -Wextra -Werror -c $(HAL)/$$m.c -o /tmp/$${m}_rv32.o || exit 1; \
 	done

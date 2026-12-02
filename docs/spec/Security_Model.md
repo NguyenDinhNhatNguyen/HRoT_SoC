@@ -7,7 +7,7 @@ Tài liệu này nêu tài sản cần bảo vệ, kẻ tấn công được gi�
 | Tài sản | Vị trí | Vì sao cần bảo vệ |
 | --- | --- | --- |
 | Mã secure boot | Boot ROM `0x0000_0000` | Gốc tin cậy, chạy trước mọi mã khác |
-| Gói firmware App (header, lệnh, tag HMAC) | ROM App `0x6000_0000` (đóng vai flash) | Thứ cần được xác minh trước khi chạy. Tag che cả header nên không đổi được phiên bản hay độ dài |
+| Gói firmware App (header, lệnh, dữ liệu, tag HMAC) | Flash qua SPI (ROM App sau `SPI_Flash_Model`) | Thứ cần được xác minh trước khi chạy. Tag che cả header nên không đổi được phiên bản hay độ dài. Gói không bí mật: lõi App đọc được flash qua SPI của nó sau khi được nhả |
 | Khóa HMAC | Secure ROM, `.rodata` của firmware Secure (`fw/secure_boot/fw_key.h`, khóa thử vì repo công khai) | Xác thực nguồn gốc firmware, không chỉ toàn vẹn. Lộ khóa là ký được firmware giả |
 | Ngưỡng phiên bản | Hằng trong Secure ROM (`FW_IMAGE_MIN_VERSION`, biến CMake `FW_MIN_VERSION`) | Chống chạy lại firmware cũ có lỗi |
 | RAM Secure | `0x1000_0000` | Chứa trạng thái của thế giới Secure |
@@ -36,7 +36,7 @@ Hai thế giới: **Secure** (lõi Master, bus AXI, ngoại vi APB, SHA-256) là
 | SR-06 | Chống chạy lại firmware cũ | Firmware Secure so phiên bản trong header (đã qua kiểm tag) với `FW_IMAGE_MIN_VERSION` (từ 01/12, `fw/hal/fw_image.h`) | `sb_host_test` S20, `SoC_Fw_tb +ROLLBACK` (gói cũ ký đúng, phiên bản 0, bị khóa, P-32) |
 | SR-07 | (Đã gỡ 01/12) Khóa đọc KEY sau khi dùng | Bỏ cùng Boot_Verifier, xem L3 | |
 | SR-08 | (Đã gỡ 01/12) Tường lửa của Secure DMA | Bỏ cùng Secure DMA | |
-| SR-09 | Lõi App không chạm tài nguyên Secure | Bus App riêng (RAM, UART1, GPIO1, TIMER1, Mailbox), không nối vào AXI Secure | `SoC_App_tb`, đọc `SoC_Top.v` mục thế giới App, `SoC_Attack_tb` (firmware App bị chiếm ghi và đọc địa chỉ IMEM, vùng khóa ở Boot ROM, SHA-256, ROM App: mỗi truy cập đều trap access fault, lệnh load không mang về dữ liệu nào, phía Secure không đổi, P-32) |
+| SR-09 | Lõi App không chạm tài nguyên Secure | Bus App riêng (RAM, UART1, GPIO1, TIMER1, Mailbox), không nối vào AXI Secure | `SoC_App_tb`, đọc `SoC_Top.v` mục thế giới App, `SoC_Attack_tb` (firmware App bị chiếm ghi và đọc địa chỉ IMEM, vùng khóa ở Boot ROM, SHA-256, ROM App, cửa sổ Firewall `0x2001_0000` và SPI `0x2002_0000` phía Secure: đủ 14 lần trap access fault, lệnh load không mang về dữ liệu nào, Master không truy cập `0x2000_0000`–`0x2002_FFFF` sau khi nhả, phía Secure không đổi, P-32) |
 | SR-10 | Địa chỉ ngoài vùng không bị lặp về bộ nhớ (không alias) | `SoC_Top.v`: Boot ROM và RAM giải mã 8 KB, ROM App và IMEM 4 KB, ngoài vùng `DECERR`. Lệnh lấy ngoài IMEM trả 0 (lệnh không hợp lệ) | `SoC_Top_tb` (`DECERR_R=5`, nửa trên RAM không lặp), `IMEM_tb` |
 | SR-11 | Lỗi bus được ghi lại cho firmware | `SYSCSR.BUS_ERR` (W1C) và `BUS_ERR_ADDR` | `APB_Periph_tb`, `SoC_Top_tb` |
 
@@ -61,15 +61,17 @@ Lý do thay đổi: Firmware của lõi Main phải được vùng Secure kiểm
 
 | Mã | Yêu cầu | Cách thực hiện dự kiến | Kiểm dự kiến |
 | --- | --- | --- | --- |
-| SR-12 | Byte lõi Main chạy là byte đã được kiểm (đã làm ở M1, chưa có đoạn dữ liệu) | Kiểm bản trong Secure RAM rồi ghi bản đó sang IMEM, không đọc lại ROM App | `SoC_Fw_tb` (sửa ROM App sau lần đọc cuối, IMEM không đổi), `sb_host_test` S18 |
+| SR-12 | Byte lõi Main chạy và dữ liệu nó dùng là byte đã được kiểm (lệnh ở M1, đoạn dữ liệu 02/12, P-25) | Kiểm bản trong Secure RAM rồi ghi bản đó sang IMEM và RAM App (qua Firewall), không đọc lại flash. Chỉ ghi sau khi tag và phiên bản đạt, phần còn lại của IMEM và RAM App ghi 0 | `SoC_Fw_tb` (sửa ROM App sau lần đọc cuối, IMEM không đổi), `sb_host_test` S18, S21, S25 tới S27, `SoC_App_tb` (RAM App lúc nhả bằng đoạn dữ liệu rồi tới 0, `+TAMPERDATA`) |
 | SR-13 | Lõi Main không ghi được bộ nhớ lệnh (đã làm ở M1) | IMEM chỉ có cổng lấy lệnh về phía Normal | `IMEM_tb`, đọc `SoC_Top.v`, `SoC_Attack_tb` (lõi Main ghi vào địa chỉ lệnh của nó, IMEM không đổi) |
 | SR-14 | Vùng Secure chỉ ghi được vùng Normal khi lõi Main còn reset (đã làm ở M1, M3) | IMEM và Firewall trả `SLVERR` khi lõi Main đã chạy hoặc Boot Guard đang xóa | `IMEM_tb`, `Firewall_tb`, `SoC_Top_tb` |
 | SR-16 | Dữ liệu qua mailbox được mã hóa và xác thực bằng khóa chỉ Secure biết | Ascon-AEAD128 bằng firmware trên lõi Secure (`fw/hal/ascon_aead.c`), giao thức mailbox I-10 (`fw/hal/mbox_proto.c`, dịch vụ `fw/secure_boot/mbox_service.c`, khóa riêng `mbox_key.h`), xong 01/12 | `ascon_host_test`: 12 vector KAT của nhóm Ascon (SP 800-232), sửa bản mã, tag, AD, nonce, khóa đều bị từ chối và bản rõ bị xóa. `ascon_core_test` chạy cùng code trên lõi RTL (vector 1089, sai tag bị từ chối). `mbox_host_test`: ENCRYPT, DECRYPT, nonce mới mỗi lần, sửa nonce, bản mã hay tag đều bị từ chối, LEN và CMD sai. `SoC_App_tb`: App mã hóa, giải mã qua mailbox, bản mã bị sửa bị từ chối |
+| SR-17 | Dịch vụ Ascon của lõi Secure chịu được lưu lượng Mailbox xấu từ App | Header kiểm LEN trước khi đọc burst, burst sai độ dài bị nhả và khung bị từ chối, burst không có header bị vòng relay nhả, mỗi lần chờ có giới hạn nên WDT luôn được đá (I-10, N-55) | `mbox_host_test` A4, A5, A8, `sb_host_test` S13, `SoC_Attack_tb` bước 6 (burst lạc, LEN 4095, burst ngắn, rồi yêu cầu đúng vẫn được phục vụ, Master không trap, WDT không reset, P-32) |
+| SR-18 | Flash xấu không làm lõi Secure đọc hay ghi ngoài vùng của gói | Header kiểm trước, độ dài sai thì dừng sau 8 từ, chỉ đọc đúng độ dài gói, SPI không trả lời thì có giới hạn chờ (P-25, N-53) | `sb_host_test` S3, S23, S24, S27, `SoC_Fw_tb +BADLEN` (độ dài vượt 4 KB: chỉ đọc 8 từ, khóa App, P-32) |
 
 SR-15 (Secure Monitor) chuyển sang hướng phát triển. Yêu cầu cũ bị ảnh hưởng: SR-05 xóa cả IMEM. SR-10 thêm cửa sổ 4 KB của IMEM trên đường lấy lệnh. L6 đóng khi bus Normal nối `data_err`.
 
 | # | Giới hạn mới | Hệ quả |
 | --- | --- | --- |
-| L14 | Chưa có SPI và flash thật | Chưa kiểm được tấn công vào flash ngoài |
+| L14 | Flash là ROM App sau mô hình SPI trong `SoC_Top`, chưa có chân SPI ra ngoài (N-44) | Tấn công vào nội dung flash được kiểm bằng cách sửa ROM trong testbench (`+TAMPER`, `+TAMPERDATA`, `+HEADER`, `+BADLEN`, sửa sau lần đọc cuối). Chưa kiểm được tấn công trên dây SPI thật |
 | L16 | Chưa có bộ nhớ giữ được khi mất điện cho bộ đếm nonce | Sau khi cấp nguồn lại, nonce có thể lặp với cùng khóa. Chỉ chấp nhận cho demo |
 | L17 | Không có Secure Monitor | Không phát hiện lỗi vật lý lúc chạy như lật bit |

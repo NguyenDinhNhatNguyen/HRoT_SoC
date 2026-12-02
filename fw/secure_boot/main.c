@@ -26,11 +26,11 @@ static void uart_sleep(uintptr_t base)
     HAL_WR32(base, UART_IRQ_EN, 0u);
 }
 
-/* Wake-up sources: Mailbox IN full, the WDT warning and UART0 (only while uart_sleep waits), external
- * interrupt enabled in mie. Then UART0 waits sleep through uart_sleep */
+/* Wake-up sources: a Mailbox word or burst for the Secure side (N-55), the WDT warning and UART0 (only while
+ * uart_sleep waits), external interrupt enabled in mie. Then UART0 waits sleep through uart_sleep */
 static void idle_setup(void)
 {
-    HAL_WR32(SOC_MAILBOX_BASE, MBOX_IRQ_EN, 1u);
+    HAL_WR32(SOC_MAILBOX_BASE, MBOX_IRQ_EN, MBOX_IRQ_WORD | MBOX_IRQ_BURST);
     HAL_WR32(SOC_PLIC_BASE, PLIC_ENABLE, PLIC_SRC_MAILBOX | PLIC_SRC_WDT | PLIC_SRC_UART0);
 #ifndef HAL_HOST_MODEL
     __asm__ volatile (".option push\n.option arch, +zicsr\ncsrs mie, %0\n.option pop" : : "r"(1u << 11));

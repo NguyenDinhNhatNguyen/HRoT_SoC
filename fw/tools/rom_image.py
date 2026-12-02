@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
 """ROM images for the build (P-16, P-25, P-35). Called by fw/CMakeLists.txt after linking.
 
-    rom_image.py pack <code.bin> <app_firmware.hex> <app_firmware.bin> [version]
-        Build the Normal firmware image of fw/hal/fw_image.h and write it into the 4 KB App ROM, which
-        stands in for the flash until the SPI controller exists (N-44):
-            header (32 B) || code || tag (32 B), then zero words up to 4 KB
-        tag = HMAC-SHA256(key, header || code), key from fw/secure_boot/fw_key.h (test key).
-        The code is padded to a multiple of 4 bytes. data_len is 0: the Secure core cannot write the
-        Normal RAM before the Firewall (N-42), so the firmware refuses a data section for now.
+    rom_image.py pack <code.bin> <app_firmware.hex> <app_firmware.bin> [version] [data.bin]
+        Build the Normal firmware image of fw/hal/fw_image.h and write it into the 4 KB App ROM, which is
+        the flash behind SPI_Flash_Model (N-44):
+            header (32 B) || code || data || tag (32 B), then zero words up to 4 KB
+        tag = HMAC-SHA256(key, header || code || data), key from fw/secure_boot/fw_key.h (test key).
+        Code and data are each padded to a multiple of 4 bytes. The data section (the App's .rodata and
+        .data, at most 1 KB) goes to the start of the App RAM, written by Secure Boot through the
+        Firewall (P-25). An empty data.bin gives data_len 0, a data.bin that does not exist is an error
+        (objcopy always writes the file, so a missing one means a broken build step).
         Writes a $readmemh word file (1024 lines) and the same 4 KB as a .bin. version defaults to 1.
 
     rom_image.py pack-hex <code.hex> <app_image.hex> [version]
-        Same image from a $readmemh word file of code (dv/sw/mkhex.py app.hex): the words up to the
-        last non-zero one are the code. Used by the testbenches and the VP.
+        Same image, without data, from a $readmemh word file of code (dv/sw/mkhex.py app.hex): the words
+        up to the last non-zero one are the code. Used by the testbenches and the VP.
 
     rom_image.py boot <firmware_code.hex> <firmware_imem.hex>
         Pad the Secure Boot code to the whole 8 KB Boot ROM (2048 words) so every ROM word is defined.
@@ -37,6 +39,7 @@ FORMAT = 1
 HDR_SIZE = 32
 TAG_SIZE = 32
 CODE_MAX = 4096
+DATA_MAX = 1024
 
 
 def read_hex(path, size):
@@ -74,27 +77,37 @@ def read_key():
     return key
 
 
-def make_image(code, version):
-    """header || code || tag, padded to the App ROM. Returns the 4 KB bytes and the tag"""
+def make_image(code, version, data=b""):
+    """header || code || data || tag, padded to the App ROM. Returns the 4 KB bytes and the tag"""
     code += b"\0" * (-len(code) % 4)
+    data += b"\0" * (-len(data) % 4)
     if not code or len(code) > CODE_MAX:
         sys.exit("code is %d bytes, expected 1..%d" % (len(code), CODE_MAX))
-    if len(code) + HDR_SIZE + TAG_SIZE > APP_ROM_BYTES:
-        sys.exit("image is %d bytes, the App ROM holds %d" % (len(code) + HDR_SIZE + TAG_SIZE, APP_ROM_BYTES))
-    hdr = struct.pack("<8I", MAGIC, FORMAT, version, len(code), 0, 0, 0, 0)
-    tag = hmac.new(read_key(), hdr + code, hashlib.sha256).digest()
-    image = hdr + code + tag
+    if len(data) > DATA_MAX:
+        sys.exit("data is %d bytes, expected at most %d" % (len(data), DATA_MAX))
+    size = HDR_SIZE + len(code) + len(data) + TAG_SIZE
+    if size > APP_ROM_BYTES:
+        sys.exit("image is %d bytes, the App ROM holds %d" % (size, APP_ROM_BYTES))
+    hdr = struct.pack("<8I", MAGIC, FORMAT, version, len(code), len(data), 0, 0, 0)
+    tag = hmac.new(read_key(), hdr + code + data, hashlib.sha256).digest()
+    image = hdr + code + data + tag
     return image + b"\0" * (APP_ROM_BYTES - len(image)), tag
 
 
-def pack(bin_in, hex_out, bin_out, version):
+def pack(bin_in, hex_out, bin_out, version, data_in=None):
     with open(bin_in, "rb") as f:
         code = f.read()
-    image, tag = make_image(code, version)
+    data = b""
+    if data_in is not None:
+        if not os.path.exists(data_in):
+            sys.exit("%s: no such data file" % data_in)
+        with open(data_in, "rb") as f:
+            data = f.read()
+    image, tag = make_image(code, version, data)
     with open(bin_out, "wb") as f:
         f.write(image)
     write_hex(hex_out, struct.unpack("<%dI" % (APP_ROM_BYTES // 4), image))
-    print("App image: %d bytes of code, version %d, tag %s" % (len(code), version, tag.hex()))
+    print("App image: %d bytes of code, %d bytes of data, version %d, tag %s" % (len(code), len(data), version, tag.hex()))
 
 
 def pack_hex(hex_in, hex_out, version):
@@ -114,8 +127,8 @@ def boot(code_hex, boot_hex):
 
 def main():
     a = sys.argv
-    if len(a) in (5, 6) and a[1] == "pack":
-        pack(a[2], a[3], a[4], int(a[5], 0) if len(a) == 6 else 1)
+    if len(a) in (5, 6, 7) and a[1] == "pack":
+        pack(a[2], a[3], a[4], int(a[5], 0) if len(a) >= 6 else 1, a[6] if len(a) == 7 else None)
     elif len(a) in (4, 5) and a[1] == "pack-hex":
         pack_hex(a[2], a[3], int(a[4], 0) if len(a) == 5 else 1)
     elif len(a) == 4 and a[1] == "boot":

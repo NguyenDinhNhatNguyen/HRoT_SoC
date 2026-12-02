@@ -1,7 +1,8 @@
 `timescale 1ns/1ps
 // SoC_Fw_tb: the real Secure Boot firmware (fw/secure_boot, P-13) on the whole SoC.
-//  - The firmware reads each App ROM word once into Secure RAM, checks the HMAC tag of that copy and writes
-//    its code to the IMEM. The testbench changes the App ROM right after the last read: the IMEM must not change
+//  - The firmware reads each word of the image once into Secure RAM over SPI (the header, then exactly the code,
+//    data and tag, nothing past the tag), checks the HMAC tag of that copy and writes its code to the IMEM. The
+//    testbench changes the App ROM right after the last read: the IMEM must not change
 //  - Boot ROM = fw/build/firmware_imem.hex (make fw), RAM = firmware_dmem.hex, App ROM = sim/fw_app.hex: the
 //    3-word App of dv/sw/mkhex.py signed by fw/tools/rom_image.py pack-hex (header, code, tag, P-25)
 //  - default run : good image, the tag the firmware prints must be the stored tag, the IMEM must hold the code
@@ -18,7 +19,10 @@
 //  - +ROLLBACK   : the App ROM holds sim/fw_app_v0.hex, the same App signed with version 0 (an old release that
 //    is still correctly signed). The tag printed must match the stored tag, then the firmware must report
 //    "Version below the floor" and lock the App out (anti-rollback, SR-06, P-32)
-//  - +FAULT      : good image, but the CPU's load of the last flash word (SPI RXDATA 0x2002_000C, the 1024th read) gets an access
+//  - +BADLEN     : a hostile flash (P-32): code_len in the header raised to 4080, so the tag would lie past the
+//    4 KB. The firmware must report "Bad image header" after reading only the 8 header words, compute no tag
+//    and lock the App out
+//  - +FAULT      : good image, but the CPU's load of the last flash word (SPI RXDATA 0x2002_000C, the last tag word) gets an access
 //    fault: data_err is forced for that response (the real bus answers OKAY there), the trap handler must
 //    lock the App out
 // Run from sim/ (sim/run_fw.do). Ends with "SoC_Fw_tb RESULT: PASS|FAIL".
@@ -49,12 +53,13 @@ module SoC_Fw_tb;
         .uart0_tx(uart0_tx), .uart0_rx(1'b1), .boot_status(led), .boot_strap(4'h0),
         .uart1_tx(uart1_tx), .uart1_rx(1'b1), .gpio1_o(gpio1_o), .gpio1_i(8'h00));
 
-    // +FAULT: access fault on the load of the last flash word (the 1024th SPI RXDATA read)
+    // +FAULT: access fault on the load of the last flash word (the last SPI RXDATA read, the last tag word)
     // (the force takes a plain wire: iverilog evaluates an expression on the right of a force only once)
     integer fault = 0;
     integer    cpu_rom_reads = 0;
+    integer    img_words = 1024;                // header + code + data + tag, set from the header at time 1
     wire    fault_err = dut.master_resp_valid && dut.master_data_re && dut.master_data_addr == 32'h2002_000C
-                              && cpu_rom_reads == 1023;
+                              && cpu_rom_reads == img_words - 1;
     initial begin
         if ($test$plusargs("FAULT")) begin
             fault = 1;
@@ -67,7 +72,10 @@ module SoC_Fw_tb;
     integer    tamper = 0;
     integer    header = 0;
     integer    rollback = 0;
+    integer    badlen = 0;
     initial begin
+        if ($test$plusargs("BADLEN"))
+            badlen = 1;
         if ($test$plusargs("TAMPER"))
             tamper = 1;
         if ($test$plusargs("HEADER"))
@@ -81,6 +89,11 @@ module SoC_Fw_tb;
             dut.app_rom.rom[HDR_WORDS] = dut.app_rom.rom[HDR_WORDS] ^ 32'h1;
         if (header)
             dut.app_rom.rom[2] = 32'd2;
+        img_words = HDR_WORDS + (dut.app_rom.rom[3] + dut.app_rom.rom[4]) / 4 + 8;
+        if (badlen) begin
+            dut.app_rom.rom[3] = 32'd4080;
+            img_words = HDR_WORDS;             // only the header may be read
+        end
     end
 
     // UART0 log from the APB writes to TXDATA, plus a sliding window to spot the result lines
@@ -95,6 +108,7 @@ module SoC_Fw_tb;
     reg            seen_trap = 0;
     reg            seen_mismatch = 0;
     reg            seen_floor = 0;
+    reg            seen_badhdr = 0;
     reg      [7:0] ch;
     always @(posedge clk) begin
         if (dut.uart0.PSEL && dut.uart0.PENABLE && dut.uart0.PWRITE && dut.uart0.PADDR == 12'h000) begin
@@ -121,17 +135,20 @@ module SoC_Fw_tb;
                 seen_mismatch = 1;
             if (win[8*23-1:0] == "Version below the floor")
                 seen_floor = 1;
+            if (win[8*16-1:0] == "Bad image header")
+                seen_badhdr = 1;
         end
     end
 
-    // Flash words that the Master Core reads through the SPI RXDATA register (N-53): each word exactly once.
-    // After the last one the testbench changes the App ROM: the IMEM must still get the words that were read
+    // Flash words that the Master Core reads through the SPI RXDATA register (N-53): each word of the image
+    // exactly once, none past the tag. After the last one the testbench changes the App ROM: the IMEM must still
+    // get the words that were read
     reg [31:0] image [0:1023];
     integer    w_i;
     always @(posedge clk) begin
         if (dut.master_resp_valid && dut.master_data_re && dut.master_data_addr == 32'h2002_000C) begin
             cpu_rom_reads = cpu_rom_reads + 1;
-            if (cpu_rom_reads == 1024) begin
+            if (cpu_rom_reads == img_words) begin
                 for (w_i = 0; w_i < 1024; w_i = w_i + 1)
                     image[w_i] = dut.app_rom.rom[w_i];
                 #1;
@@ -204,24 +221,28 @@ module SoC_Fw_tb;
         end
         $display("IMEM words equal to the verified code then zeros=%0d, zeroed=%0d", isame, izeros);
         $display("%s run: firmware finished after %0d cycles, LED=%h", fault ? "Fault" : tamper ? "Tampered" : header ? "Header" :
-                 rollback ? "Rollback" : "Good", cyc,
+                 rollback ? "Rollback" : badlen ? "Bad length" : "Good", cyc,
                  led);
         $display("UART0 %0d chars, tag printed: %0s", nchar, seen_hash ? hash_txt : "(none)");
         $display("stored tag            : %0s", tag_text(0));
         $display("app_core_reset_n=%b lock=%b zero_done=%b app_ram[0]=%0d zeroed words=%0d mcause=%h bus errors=%0d",
                  dut.app_core_reset_n, dut.syscsr.lock_q, dut.syscsr.zero_done, `APP_RAM[0], zeros,
                  dut.master_core.u_CSR_Unit.mcause, bus_errs);
-        $display("Flash words read by the CPU=%0d (expected 1024)", cpu_rom_reads);
+        $display("Flash words read by the CPU=%0d (expected %0d, the image)", cpu_rom_reads, img_words);
         $display("WDT en=%b count=%0d (load %0d), WDT reset requests=%0d", dut.wdt.en, dut.wdt.count, dut.wdt.load,
                  wdt_fired);
-        ok = (cyc < MAXC) && seen_start && (fault || seen_hash) && bus_errs == 0
+        ok = (cyc < MAXC) && seen_start && (fault || badlen || seen_hash) && bus_errs == 0
              && dut.master_core.u_CSR_Unit.mcause === (fault ? 32'd5 : 32'b0)
-             && cpu_rom_reads == 1024
+             && cpu_rom_reads == img_words && img_words < 1024 && (badlen || img_words > HDR_WORDS)
              && dut.wdt.en === 1'b1 && dut.wdt.load == 32'd50_000_000 && wdt_fired == 0;
         if (fault)
             ok = ok && led == 8'hAF && seen_trap && seen_locked && !seen_released && dut.app_core_reset_n === 1'b0
                     && dut.syscsr.lock_q === 1'b1 && dut.syscsr.zero_done === 1'b1 && izeros == 1024
                     && dut.master_core.u_CSR_Unit.mtval === 32'h2002_000C;
+        else if (badlen)
+            ok = ok && led == 8'hEE && seen_badhdr && !seen_hash && seen_locked && !seen_released
+                    && dut.app_core_reset_n === 1'b0 && dut.syscsr.lock_q === 1'b1 && dut.syscsr.zero_done === 1'b1
+                    && izeros == 1024;
         else if (rollback)
             ok = ok && led == 8'hEE && seen_floor && !seen_mismatch && seen_locked && !seen_released
                     && dut.app_core_reset_n === 1'b0 && dut.syscsr.lock_q === 1'b1 && izeros == 1024

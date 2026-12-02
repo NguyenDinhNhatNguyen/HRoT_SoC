@@ -5,7 +5,8 @@
  * packed little-endian into words (byte 0 in bits 7:0), the last word padded with zeros:
  *   request  (App -> Secure): [31:24] 0xC0 | CMD, [23:16] SEQ, [15:12] 0,      [11:0] LEN
  *   response (Secure -> App): [31:24] 0xD0 | CMD, [23:16] SEQ, [15:12] STATUS, [11:0] LEN
- * No tables and no constant data, so the App Core can use it too (fw/app/app.ld forbids .rodata).
+ * The header crosses on the one-word path, the data words in bursts of up to 32 words (N-55).
+ * No tables and no constant data, the same code serves both cores.
  */
 #ifndef MBOX_PROTO_H
 #define MBOX_PROTO_H
@@ -59,20 +60,24 @@ static inline uint32_t mbp_len(uint32_t w)    { return w & 0xFFFu; }
 /* Called while a receive waits for the next word: NULL polls, the Secure core passes a WFI sleep */
 typedef void (*mbp_wait_fn)(void);
 
-/* Send len bytes as ceil(len / 4) words. MBOX_ERR_TIMEOUT if the other side stops reading */
+/* Send len bytes as ceil(len / 4) words, in bursts of up to MBOX_BURST_WORDS words (N-55).
+ * MBOX_ERR_TIMEOUT if the other side stops releasing them */
 mbox_status_t mbp_send_bytes(uintptr_t base, const uint8_t *data, uint32_t len);
 
-/* Receive one word, waiting at most MBOX_POLL_LIMIT checks (each followed by wait() when not NULL) */
+/* Receive one word on the one-word path (the header), waiting at most MBOX_POLL_LIMIT checks (each followed
+ * by wait() when not NULL) */
 mbox_status_t mbp_recv_word(uintptr_t base, uint32_t *word, mbp_wait_fn wait);
 
-/* Receive ceil(len / 4) words into len bytes (the padding bytes of the last word are dropped) */
+/* Receive the bursts of ceil(len / 4) words into len bytes (the padding bytes of the last word are dropped).
+ * Each burst may take MBOX_POLL_LIMIT checks: MBOX_ERR_TIMEOUT after that. MBOX_ERR_ARG when a burst does
+ * not have the length LEN calls for (it is released, the frame is refused) */
 mbox_status_t mbp_recv_bytes(uintptr_t base, uint8_t *data, uint32_t len, mbp_wait_fn wait);
 
 /* Client side (App core): send one request (header + len data bytes), then read the response. Up to
  * out_max response bytes go to out, *out_len gets the response LEN. Returns the STATUS of the response,
  * MBP_ST_LEN without sending anything when len is above MBP_DATA_MAX,
- * or MBP_ST_IO when the Mailbox times out, the response is not for this CMD and SEQ, or it is longer
- * than out_max (the extra words are read and dropped) */
+ * or MBP_ST_IO when the Mailbox times out, the response is not for this CMD and SEQ, a burst has the
+ * wrong length, or the response is longer than out_max (the extra words are read and dropped) */
 uint32_t mbp_call(uintptr_t base, uint32_t cmd, uint32_t seq, const uint8_t *data, uint32_t len,
                   uint8_t *out, uint32_t out_max, uint32_t *out_len, mbp_wait_fn wait);
 

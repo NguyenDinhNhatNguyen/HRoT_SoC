@@ -74,10 +74,11 @@ add_custom_command(TARGET secure_boot.elf POST_BUILD
     COMMENT "Writing firmware.bin, firmware_code.hex, firmware_dmem.hex and firmware.dis..."
 )
 
-# App Core demo firmware (P-16). Text only: it runs from the IMEM and its RAM is not preloaded,
-# app/app.ld stops the build on any .rodata or .data.
-#   app_firmware.bin : the whole 4 KB App ROM, holding the signed Normal firmware image of
-#                      fw/hal/fw_image.h: header, code, HMAC tag (P-25), then zero words
+# App Core demo firmware (P-16). Code runs from the IMEM, .rodata and .data sit at the start of the App RAM,
+# where Secure Boot writes them through the Firewall (app/app.ld, P-25).
+#   app_text.bin     : code of the image (.text), app_data.bin: data of the image (.data, may be empty)
+#   app_firmware.bin : the whole 4 KB App ROM (the flash), holding the signed Normal firmware image of
+#                      fw/hal/fw_image.h: header, code, data, HMAC tag (P-25), then zero words
 #   app_firmware.hex : the same 1024 words for $readmemh (APP_HEX of SoC_Top)
 set(APP_LINKER_SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/app/app.ld)
 set(APP_VERSION 1 CACHE STRING "Version in the header of the App image, checked against FW_IMAGE_MIN_VERSION")
@@ -91,8 +92,9 @@ target_link_options(app_firmware.elf PRIVATE -T ${APP_LINKER_SCRIPT} -Wl,-Map=${
 set_target_properties(app_firmware.elf PROPERTIES LINK_DEPENDS ${APP_LINKER_SCRIPT})
 add_custom_command(TARGET app_firmware.elf POST_BUILD
     COMMAND ${OBJCOPY} -O binary -j .text $<TARGET_FILE:app_firmware.elf> ${CMAKE_CURRENT_BINARY_DIR}/app_text.bin
+    COMMAND ${OBJCOPY} -O binary -j .data $<TARGET_FILE:app_firmware.elf> ${CMAKE_CURRENT_BINARY_DIR}/app_data.bin
     COMMAND ${OBJDUMP} -d $<TARGET_FILE:app_firmware.elf> > ${CMAKE_CURRENT_BINARY_DIR}/app_firmware.dis
-    COMMENT "Writing app_text.bin and app_firmware.dis..."
+    COMMENT "Writing app_text.bin, app_data.bin and app_firmware.dis..."
 )
 # Signing is its own step, so a new key (fw_key.h), version or tool signs the image again without
 # relinking the App. The version is part of the command, so a new APP_VERSION reruns it too
@@ -100,6 +102,7 @@ add_custom_command(
     OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/app_firmware.hex ${CMAKE_CURRENT_BINARY_DIR}/app_firmware.bin
     COMMAND ${Python3_EXECUTABLE} ${ROM_IMAGE} pack ${CMAKE_CURRENT_BINARY_DIR}/app_text.bin
             ${CMAKE_CURRENT_BINARY_DIR}/app_firmware.hex ${CMAKE_CURRENT_BINARY_DIR}/app_firmware.bin ${APP_VERSION}
+            ${CMAKE_CURRENT_BINARY_DIR}/app_data.bin
     DEPENDS app_firmware.elf ${ROM_IMAGE} ${CMAKE_CURRENT_SOURCE_DIR}/secure_boot/fw_key.h
     COMMENT "Signing the App image: app_firmware.hex and app_firmware.bin..."
 )

@@ -107,6 +107,8 @@
 #define MBOX_IN              0x04u            /* read gets the other side's word and clears IN_FULL */
 #define MBOX_STATUS          0x08u
 #define MBOX_IRQ_EN          0x0Cu            /* bit0: interrupt while IN_FULL, bit1: while BIN_FULL */
+#define MBOX_IRQ_WORD        (1u << 0)
+#define MBOX_IRQ_BURST       (1u << 1)
 #define MBOX_ST_IN_FULL      (1u << 0)
 #define MBOX_ST_OUT_FULL     (1u << 1)
 #define MBOX_ST_BIN_FULL     (1u << 2)        /* a burst is waiting for me */

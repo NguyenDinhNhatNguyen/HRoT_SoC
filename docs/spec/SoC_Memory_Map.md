@@ -202,7 +202,7 @@ Bốn nguồn ngắt của phía Normal nối OR như hiện tại, không thêm
 
 Lõi Secure đọc gói firmware từ ROM (SPI) vào Secure RAM, kiểm HMAC-SHA256 với KEY và kiểm số phiên bản, chép lệnh vào IMEM và dữ liệu vào RAM Normal, rồi nhả lõi Main. Kiểm sai thì giữ lõi Main trong reset. Định dạng gói ở `fw/hal/fw_image.h`.
 
-Hiện tại (01/12): ROM App 4 KB đóng vai flash và chứa gói firmware đã ký (header, lệnh, tag). Firmware chép cả 4 KB vào Secure RAM, kiểm header, tính HMAC-SHA256 trên bản chép và so với tag, kiểm phiên bản với `FW_IMAGE_MIN_VERSION`, chép đoạn lệnh vào IMEM (phần còn lại của IMEM ghi 0) rồi nhả lõi App. Gói có đoạn dữ liệu thì bị từ chối tới khi có Firewall (N-42). Từ M4, lõi Master đọc 4 KB gói qua SPI (`spi_flash_read`) thay cho đọc cửa sổ ROM App.
+Hiện tại (02/12): ROM App 4 KB đóng vai flash, nằm sau `SPI_Flash_Model`, và chứa gói firmware đã ký (header, lệnh, dữ liệu, tag). Lõi Master đọc gói qua SPI (`spi_flash_read`, M4): đọc header 32 byte trước, header sai thì dừng, đúng thì đọc tiếp đúng phần lệnh, dữ liệu và tag, không đọc phần trống sau tag. Firmware tính HMAC-SHA256 trên bản chép trong Secure RAM và so với tag, kiểm phiên bản với `FW_IMAGE_MIN_VERSION`, ghi đoạn dữ liệu (`.rodata` và `.data` của App, tối đa 1 KB) vào đầu RAM App qua Firewall `0x2001_0000` (P-25), chép đoạn lệnh vào IMEM (phần còn lại của RAM App và IMEM ghi 0) rồi nhả lõi App.
 
 ### Mã hóa dữ liệu qua mailbox
 

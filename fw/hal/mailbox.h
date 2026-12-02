@@ -5,8 +5,7 @@
  * one-word OUT slot towards the other side and reads the other side's word from IN.
  * Every function takes the base of this side's window: SOC_MAILBOX_BASE on the Master Core,
  * APP_MAILBOX_BASE on the App Core. Polling only.
- * No libc and no multiply/divide: runs on plain rv32i, and has no constant data, so it also
- * works on the App Core (no .rodata there, see fw/app/app.ld).
+ * No libc and no multiply/divide: runs on plain rv32i, on both cores.
  *
  * Besides the single word, each direction has a burst buffer of MBOX_BURST_WORDS words (N-47): the sender
  * fills its TX buffer and writes the length, the receiver reads the words and releases the burst. The two

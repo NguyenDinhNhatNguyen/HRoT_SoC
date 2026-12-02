@@ -4,8 +4,9 @@
  * secure_boot_relay_app() hands every request header from the App (mbp_is_request) to mbox_service_frame(),
  * which reads the rest of the frame, runs ENCRYPT or DECRYPT with the mailbox key (mbox_key.h) and sends the
  * response frame back. Specification: docs/spec/Mailbox_Ascon_Protocol.md.
- * One frame at a time, the buffer is cleared after each one. A frame whose words stop coming is dropped
- * after MBOX_POLL_LIMIT checks with STATUS 4, so the caller always gets back to kick the WDT.
+ * One frame at a time, the buffer is cleared after each one. A frame whose bursts stop coming is dropped
+ * after MBOX_POLL_LIMIT checks with STATUS 4, so the caller always gets back to kick the WDT. A burst of the
+ * wrong length is released and the frame answered with STATUS 2.
  */
 #ifndef MBOX_SERVICE_H
 #define MBOX_SERVICE_H
@@ -20,7 +21,7 @@ extern "C" {
 /* AD of every mailbox ciphertext: domain separation, not the header, so a blob decrypts again later */
 #define MBOX_AD_SIZE  8u
 
-/* Wait between two words of a frame: NULL polls (host test), main.c passes its WFI sleep (P-38) */
+/* Wait between two bursts of a frame: NULL polls (host test), main.c passes its WFI sleep (P-38) */
 void mbox_service_set_wait(mbp_wait_fn wait);
 
 /* Serve one frame whose header word was already read from the Secure side of the Mailbox */

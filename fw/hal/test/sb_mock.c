@@ -10,6 +10,8 @@ void sb_mock_reset(void)
     memset(&g_sb, 0, sizeof g_sb);
     g_sb.bus_err_word = -1;
     g_sb.imem_bus_err_word = -1;
+    g_sb.app_ram_bus_err_word = -1;
+    memset(g_sb.app_ram, 0xA5, sizeof g_sb.app_ram);
     g_sb.baud_div = 26;
     g_sb.spi_div = 5;
 }
@@ -45,8 +47,7 @@ static void spi_tx(int word, uint32_t val)
             }
             b = g_sb.app_rom[a];
             g_sb.spi_addr++;
-            if (g_sb.swap_rom_after_copy && g_sb.spi_addr % sizeof g_sb.app_rom == 0u)
-                memset(g_sb.app_rom, 0x5A, sizeof g_sb.app_rom);     /* after the last byte was taken */
+            g_sb.spi_data = 1u;
         }
         rx |= b << (8u * i);
     }
@@ -83,14 +84,14 @@ uint32_t hal_host_mmio_read32(uintptr_t addr)
         switch (addr - SOC_SPI_BASE) {
         case SPI_CTRL:   return g_sb.spi_cs;
         case SPI_RXDATA: return g_sb.spi_rx;
-        case SPI_STATUS: return 0u;
+        case SPI_STATUS: return g_sb.spi_stuck_busy ? SPI_ST_BUSY : 0u;
         case SPI_CLKDIV: return g_sb.spi_div;
         default:         g_sb.bad_access++; return 0u;
         }
     }
     switch (addr) {
     case SOC_MAILBOX_BASE + MBOX_STATUS:
-        return g_sb.mbox_in_full ? MBOX_ST_IN_FULL : 0u;
+        return (g_sb.mbox_in_full ? MBOX_ST_IN_FULL : 0u) | (g_sb.mbox_bin_full ? MBOX_ST_BIN_FULL : 0u);
     case SOC_MAILBOX_BASE + MBOX_IN:
         g_sb.mbox_in_reads++;
         g_sb.mbox_in_full = 0;
@@ -128,6 +129,8 @@ void hal_host_mmio_write32(uintptr_t addr, uint32_t val)
         uint32_t off = (uint32_t)(addr - SOC_IMEM_BASE);
 
         g_sb.imem_writes++;
+        if (g_sb.app_ctrl)
+            g_sb.late_writes++;
         if ((int)(off / 4u) == g_sb.imem_bus_err_word && !(g_sb.bus_err & BUS_ERR_VALID)) {
             g_sb.bus_err = BUS_ERR_VALID | (1u << 4) | (2u << 2);
             g_sb.bus_err_addr = (uint32_t)addr;
@@ -136,12 +139,33 @@ void hal_host_mmio_write32(uintptr_t addr, uint32_t val)
         memcpy(&g_sb.imem[off], &val, 4);
         return;
     }
+    if (addr >= SOC_APP_RAM_BASE && addr < SOC_APP_RAM_BASE + sizeof g_sb.app_ram) {
+        uint32_t off = (uint32_t)(addr - SOC_APP_RAM_BASE);
+
+        g_sb.app_ram_writes++;
+        if (g_sb.app_ctrl)
+            g_sb.late_writes++;
+        if ((int)(off / 4u) == g_sb.app_ram_bus_err_word && !(g_sb.bus_err & BUS_ERR_VALID)) {
+            g_sb.bus_err = BUS_ERR_VALID | (1u << 4) | (2u << 2);
+            g_sb.bus_err_addr = (uint32_t)addr;
+            return;
+        }
+        memcpy(&g_sb.app_ram[off], &val, 4);
+        return;
+    }
     if (addr >= SOC_SPI_BASE && addr < SOC_SPI_BASE + 0x1000u) {
         switch (addr - SOC_SPI_BASE) {
         case SPI_CTRL:
             g_sb.spi_cs = val & 1u;
-            if (!g_sb.spi_cs)
+            if (!g_sb.spi_cs) {
+                if (g_sb.spi_data)
+                    g_sb.spi_reads++;
+                /* the firmware reads the header, then the rest: change the flash once both reads are done */
+                if (g_sb.swap_rom_after_copy && g_sb.spi_reads == 2u && g_sb.spi_data)
+                    memset(g_sb.app_rom, 0x5A, sizeof g_sb.app_rom);
                 g_sb.spi_phase = 0u;
+                g_sb.spi_data = 0u;
+            }
             break;
         case SPI_TXDATA: spi_tx(0, val); break;
         case SPI_TXWORD: spi_tx(1, val); break;
@@ -151,6 +175,10 @@ void hal_host_mmio_write32(uintptr_t addr, uint32_t val)
         return;
     }
     switch (addr) {
+    case SOC_MAILBOX_BASE + MBOX_BACK:
+        g_sb.mbox_back_writes++;
+        g_sb.mbox_bin_full = 0;
+        return;
     case SOC_SYSCSR_BASE + SYSCSR_APP_CTRL:
         g_sb.app_ctrl = (val & 1u) && !g_sb.app_run_stuck;
         return;

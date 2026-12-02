@@ -23,6 +23,8 @@ typedef struct {
     uint32_t mbox_in;
     int      mbox_in_full;
     uint32_t mbox_in_reads;
+    int      mbox_bin_full;             /* a burst is waiting for the Secure side (N-47) */
+    uint32_t mbox_back_writes;          /* bursts released (BACK) */
     /* WDT */
     uint32_t wdt_en;
     uint32_t wdt_load;
@@ -38,7 +40,11 @@ typedef struct {
     uint8_t  imem[4096];                /* IMEM image written by the firmware */
     uint32_t imem_writes;
     int      imem_bus_err_word;         /* IMEM word whose write answers SLVERR, -1 = none */
-    int      swap_rom_after_copy;       /* 1 = the App ROM changes after the last word was read */
+    uint8_t  app_ram[4096];             /* App RAM behind the Firewall, filled with 0xA5 at reset */
+    uint32_t app_ram_writes;
+    int      app_ram_bus_err_word;      /* App RAM word whose write answers SLVERR, -1 = none */
+    uint32_t late_writes;               /* IMEM or App RAM writes after APP_RUN (the Firewall would refuse them) */
+    int      swap_rom_after_copy;       /* 1 = the flash changes after the second read (header, then the rest) */
     /* SPI controller with the flash behind it (app_rom is the flash) */
     uint32_t spi_cs;
     uint32_t spi_phase;                 /* instruction and address bytes seen: 0..4 */
@@ -46,6 +52,9 @@ typedef struct {
     uint32_t spi_addr;
     uint32_t spi_rx;
     uint32_t spi_div;
+    int      spi_stuck_busy;            /* 1 = SPI STATUS.BUSY never clears */
+    uint32_t spi_data;                  /* the current /CS low period returned flash data */
+    uint32_t spi_reads;                 /* flash reads (03h transactions with data) so far */
     uint32_t bad_access;
 } sb_mock_t;
 
