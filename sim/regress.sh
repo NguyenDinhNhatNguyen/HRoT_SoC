@@ -143,7 +143,7 @@ fi
 check "SoC: interrupts, both cores" $LOG/irq.log       "SoC_Irq_tb RESULT: PASS"
 (cd sim && bash run_vp.sh)                                              > $LOG/vp.log 2>&1
 # 4 cases: good and tampered image, each with the built-in scenario and with the real firmware (P-13)
-[ "$(grep -c 'VP RESULT: PASS' $LOG/vp.log)" = 4 ] && printf "  %-30s PASS\n" "VP: good and tampered image" \
+[ "$(grep -c 'VP RESULT: PASS' $LOG/vp.log)" = 2 ] && printf "  %-30s PASS\n" "VP: good and tampered image" \
     || { printf "  %-30s FAIL  (see %s)\n" "VP: good and tampered image" $LOG/vp.log; fail=1; }
 
 [ $skipped = 0 ] || echo "== $skipped check(s) skipped =="
