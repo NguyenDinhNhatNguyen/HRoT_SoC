@@ -127,7 +127,7 @@ Kit Xilinx (Vivado 2025.2):
 | Arty S7-50 | `xc7s50csga324-1` | 7.248 LUT (22,23%) | 7.041 FF | 5 tile BRAM | WNS +2,273 ns | +0,037 ns | 0,205 W |
 | ZedBoard | `xc7z020clg484-1` | 7.244 LUT (13,62%) | 7.041 FF | 5 tile BRAM | WNS +2,580 ns | +0,034 ns | 0,240 W |
 
-DE1 (`EP2C20F484C7`) vẫn không vừa: 19.922 LE trên 18.752 và RAM 229.376 trên 239.616 bit (96%), Quartus không đặt được hết khối RAM. DE0-Nano còn dư ít hơn trước (62% LE, trước M5 là 46%), do hai vùng đệm mailbox. DE2-115 và DE0-Nano dùng `fpga/intel/de10/Data_Memory.v`, mã chip chưa đối chiếu với board. Số công suất là ước tính của PowerPlay (độ tin cậy "Low") và của Vivado, không phải số đo.
+DE0-Nano còn dư ít hơn trước (62% LE, trước M5 là 46%), do hai vùng đệm mailbox. DE2-115 và DE0-Nano dùng `fpga/intel/de10/Data_Memory.v`, mã chip chưa đối chiếu với board. Số công suất là ước tính của PowerPlay (độ tin cậy "Low") và của Vivado, không phải số đo.
 
 ## Build thêm board mới (01/12/2026)
 
@@ -147,7 +147,7 @@ Lệnh đo, chạy sau `make hex`, ba đường dẫn hex là đường dẫn tu
 
 Báo cáo gốc: `fpga/reports/<kit>_*.rpt`.
 
-## DE2-115, DE0-Nano và DE1 (01/12/2026)
+## DE2-115 và DE0-Nano (01/12/2026)
 
 Chỉ đo PPA: Luồng của DE2 (top `DE2_Top`, Quartus II 13.0sp1) đổi mã chip, không gán chân, không có file nạp, chưa thử trên board, mã chip chưa đối chiếu với board. RTL của commit `e533a1c`, firmware thử của `mkhex.py`, clock 50 MHz.
 
@@ -157,8 +157,6 @@ Chỉ đo PPA: Luồng của DE2 (top `DE2_Top`, Quartus II 13.0sp1) đổi mã 
 | DE0-Nano | `EP4CE22F17C6` | 10.161 LE (46%) | 4.985 | 233.472 bit (38%) | Fmax 55,68 MHz, slack setup +2,039 ns | +0,175 ns | 197,27 mW |
 
 DE2-115 và DE0-Nano dùng `fpga/intel/de10/Data_Memory.v` thay cho `rtl/mem/Data_Memory.v`, vì Quartus 13.0sp1 dựng bản chung bằng flip-flop trên Cyclone IV E (134.349 LE, vượt chip DE2-115). Công suất là ước tính của PowerPlay, độ tin cậy "Low".
-
-DE1 (`EP2C20F484C7`) không vừa: Quartus không đặt được hết khối RAM (cần 229.376 trên 239.616 bit, 96%).
 
 ## Công suất ước tính
 
