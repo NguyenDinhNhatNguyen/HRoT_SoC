@@ -1,10 +1,11 @@
 `timescale 1ns / 1ps
 `default_nettype none
 
-// ROM_Logic: the 8 KB Boot ROM and the 4 KB App ROM as logic for the ASIC build. Drop-in for Dual_Port_ROM
-// (same ports), selected in SoC_Top by `define ROM_LOGIC. The image comes from ROM_Image_Boot and
-// ROM_Image_App, generated from the firmware hex by fw/tools/gen_rom_v.py (make rom-images).
-//  - IMAGE = 0 is the Boot ROM, IMAGE = 1 is the App ROM
+// ROM_Logic: the 8 KB Boot ROM and the 4 KB flash array (the App ROM before M7) as logic for the ASIC build.
+// Drop-in for Dual_Port_ROM (same ports), selected in SoC_Top and SPI_Flash_ROM by `define ROM_LOGIC. The
+// image comes from ROM_Image_Boot and ROM_Image_App, generated from the firmware hex by fw/tools/gen_rom_v.py
+// (make rom-images).
+//  - IMAGE = 0 is the Boot ROM, IMAGE = 1 is the signed App image of the flash (SPI_Flash_ROM)
 //  - Each port is its own copy of the lookup, so port A (fetch) and port B (AXI) read
 //    different words in the same cycle
 //  - The read is combinational. Dual_Port_ROM answers from the falling edge, but every user samples

@@ -29,13 +29,13 @@ mbox_host_test: $(MBOX_SRC) $(HAL)/mbox_proto.h $(HAL)/mailbox.h ../../secure_bo
 ascon_host_test: $(ASCON_SRC) $(HAL)/ascon_aead.h
 	$(CC) $(CFLAGS) $(ASCON_SRC) -o $@
 
-SB_SRC := sb_host_test.c sb_mock.c sha256_mock.c sha256_ref.c $(HAL)/sha256_hal.c $(HAL)/hmac_sha256.c $(HAL)/uart.c $(HAL)/gpio.c $(HAL)/mailbox.c $(HAL)/spi.c \
+SB_SRC := sb_host_test.c sb_mock.c sha256_mock.c sha256_ref.c $(HAL)/sha256_hal.c $(HAL)/hmac_sha256.c $(HAL)/uart.c $(HAL)/mailbox.c $(HAL)/spi.c \
           $(HAL)/wdt.c $(HAL)/mbox_proto.c $(HAL)/ascon_aead.c ../../secure_boot/secure_boot.c \
           ../../secure_boot/mbox_service.c
 
-sb_host_test: $(SB_SRC) sb_mock.h sha256_mock.h $(HAL)/uart.h $(HAL)/gpio.h $(HAL)/hal_io.h $(HAL)/soc_map.h \
+sb_host_test: $(SB_SRC) sb_mock.h sha256_mock.h $(HAL)/uart.h $(HAL)/hal_io.h $(HAL)/soc_map.h \
               $(HAL)/hmac_sha256.h $(HAL)/fw_image.h ../../secure_boot/secure_boot.h ../../secure_boot/fw_key.h
-	$(CC) $(CFLAGS) -I../../secure_boot -DSHA256_MOCK_NO_MEMREAD $(SB_SRC) -o $@
+	$(CC) $(CFLAGS) -I../../secure_boot $(SB_SRC) -o $@
 
 # The driver, Secure Boot and ROM image tests run first: if one fails, make stops before hal_host_test prints
 # the "==== PASSED" line that sim/regress.sh looks for

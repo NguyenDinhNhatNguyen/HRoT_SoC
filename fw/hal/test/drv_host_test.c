@@ -105,7 +105,6 @@ static void t_uart_misc(void)
     CHECK(g_uart[0].irq_en == 3, "IRQ_EN = %u (only bits 1:0)", g_uart[0].irq_en);
 }
 
-/* D7: GPIO outputs, inputs and edge flags */
 /* D6b: wait hook (P-38): called while the UART is busy, never when it is not, output unchanged */
 static uint32_t g_hook_calls;
 static uintptr_t g_hook_base;
@@ -141,6 +140,7 @@ static void t_uart_hook(void)
     uart_set_wait_hook(0);
 }
 
+/* D7: GPIO outputs, inputs and edge flags */
 static void t_gpio(void)
 {
     printf("[D7] gpio\n");
@@ -213,7 +213,10 @@ static void t_mailbox_burst(void)
     CHECK(mbox_burst_recv(MOCK_MBOX_A, rx, 8, &n) == MBOX_ERR_ARG && n == 32u, "32 words do not fit in 8");
     CHECK(mbox_burst_recv(MOCK_MBOX_A, rx, 40, &n) == MBOX_OK && n == 32u, "Secure takes the burst, n = %u", n);
     for (i = 0; i < 32; i++)
-        if (rx[i] != tx[i]) { CHECK(0, "word %u: %08x", i, rx[i]); break; }
+        if (rx[i] != tx[i]) {
+            CHECK(0, "word %u: %08x", i, rx[i]);
+            break;
+        }
     CHECK(mbox_burst_recv(MOCK_MBOX_A, rx, 40, &n) == MBOX_EMPTY, "released by the read");
     /* the next burst waits for the release, and never touches the buffer meanwhile */
     CHECK(mbox_burst_send(MOCK_MBOX_A, tx, 3) == MBOX_OK, "Secure sends 3 words");

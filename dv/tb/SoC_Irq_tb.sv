@@ -30,7 +30,8 @@ module SoC_Irq_tb;
         .spi_sck(spi_sck), .spi_cs_n(spi_cs_n), .spi_mosi(spi_mosi), .spi_miso(spi_miso)
     );
 
-    // The flash with the signed App image, outside the SoC on the SPI pins
+    // The flash outside the SoC on the SPI pins. This test never reads it: the Master test does not run
+    // Secure Boot, and the App program is loaded into the IMEM directly below
     SPI_Flash_ROM #(.INIT_FILE("../dv/tests/asm/soc_irq_app.hex")) flash_rom (
         .clk(clk), .sck(spi_sck), .cs_n(spi_cs_n), .mosi(spi_mosi), .miso(spi_miso)
     );
@@ -48,13 +49,14 @@ module SoC_Irq_tb;
         end
     end
 
-    // Count interrupts taken by each core (trap entry with mcause bit 31)
+    // Count interrupts taken by each core (trap entry with mcause bit 31). take_irq leaves out every
+    // exception (ECALL, EBREAK, illegal instruction, access fault)
     integer m_irq = 0;
     integer a_irq = 0;
     always @(posedge clk) begin
-        if (dut.master_core.u_CSR_Unit.redirect && dut.master_core.u_CSR_Unit.kill && !dut.master_core.u_CSR_Unit.illegal)
+        if (dut.master_core.u_CSR_Unit.take_irq)
             m_irq = m_irq + 1;
-        if (dut.app_core.u_CSR_Unit.redirect && dut.app_core.u_CSR_Unit.kill && !dut.app_core.u_CSR_Unit.illegal)
+        if (dut.app_core.u_CSR_Unit.take_irq)
             a_irq = a_irq + 1;
     end
 

@@ -18,7 +18,6 @@ gcc -std=c11 -O1 -Wall -DHAL_HOST_MODEL -I../fw/hal -I../fw/hal/test -c ../fw/ha
 gcc -std=c11 -O1 -Wall                  -I../fw/hal/test             -c ../fw/hal/test/sha256_ref.c -o "$B/sha256_ref.o"
 gcc -std=c11 -O1 -Wall -DHAL_HOST_MODEL -I../fw/hal                  -c ../fw/hal/hmac_sha256.c     -o "$B/hmac_sha256.o"
 gcc -std=c11 -O1 -Wall -DHAL_HOST_MODEL -I../fw/hal                  -c ../fw/hal/uart.c            -o "$B/uart.o"
-gcc -std=c11 -O1 -Wall -DHAL_HOST_MODEL -I../fw/hal                  -c ../fw/hal/gpio.c            -o "$B/gpio.o"
 gcc -std=c11 -O1 -Wall -DHAL_HOST_MODEL -I../fw/hal                  -c ../fw/hal/mailbox.c         -o "$B/mailbox.o"
 gcc -std=c11 -O1 -Wall -DHAL_HOST_MODEL -I../fw/hal                  -c ../fw/hal/wdt.c             -o "$B/wdt.o"
 gcc -std=c11 -O1 -Wall -DHAL_HOST_MODEL -I../fw/hal                  -c ../fw/hal/spi.c             -o "$B/spi.o"
@@ -27,7 +26,7 @@ gcc -std=c11 -O1 -Wall -DHAL_HOST_MODEL -I../fw/hal                  -c ../fw/ha
 gcc -std=c11 -O1 -Wall -DHAL_HOST_MODEL -I../fw/hal -I../fw/secure_boot -c ../fw/secure_boot/secure_boot.c -o "$B/secure_boot.o"
 gcc -std=c11 -O1 -Wall -DHAL_HOST_MODEL -I../fw/hal -I../fw/secure_boot -c ../fw/secure_boot/mbox_service.c -o "$B/mbox_service.o"
 g++ -std=c++17 -O1 -Wall -Wno-overloaded-virtual -DHAL_HOST_MODEL -I"$SYSTEMC_HOME/include" -I../fw/hal -I../fw/hal/test -I../fw/secure_boot \
-    ../vp/src/*.cpp "$B/sha256_hal.o" "$B/hmac_sha256.o" "$B/sha256_ref.o" "$B/uart.o" "$B/gpio.o" "$B/mailbox.o" "$B/spi.o" "$B/wdt.o" "$B/secure_boot.o" \
+    ../vp/src/*.cpp "$B/sha256_hal.o" "$B/hmac_sha256.o" "$B/sha256_ref.o" "$B/uart.o" "$B/mailbox.o" "$B/spi.o" "$B/wdt.o" "$B/secure_boot.o" \
     "$B/mbox_proto.o" "$B/ascon_aead.o" "$B/mbox_service.o" \
     -L"$SC_LIB" -lsystemc -lm -o "$B/vp_sim"
 

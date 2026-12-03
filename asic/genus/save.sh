@@ -8,7 +8,7 @@
 # 7 MB for the SRAM=1 ROM=1 netlist. Each run of list lines is cut to its first 50 lines with a note.
 # Headings, every "Total number" line, the lib_cell list and the Summary table stay complete.
 # The full reports stay in asic/out_genus/reports/audit on the server.
-# A run with SRAM=1 or ROM=1 (fewer than 4 memory black boxes in summary.txt) goes to
+# A run with SRAM=1 or ROM=1 (fewer than 3 memory black boxes in summary.txt, 4 before M7) goes to
 # asic/reports/genus_macro, so it does not replace the reports of the black-box run in asic/reports/genus.
 set -u
 
@@ -50,7 +50,7 @@ put() {     # put <source file> <destination folder>
 }
 
 g=genus
-if [ -f asic/out_genus/reports/summary.txt ] && ! grep -q 'memories_black_box=4' asic/out_genus/reports/summary.txt; then
+if [ -f asic/out_genus/reports/summary.txt ] && ! grep -q 'memories_black_box=3' asic/out_genus/reports/summary.txt; then
     g=genus_macro
 fi
 if [ -d asic/out_genus/reports ]; then
@@ -70,7 +70,7 @@ if [ -d asic/out_sweep ]; then
     done
 fi
 # The GLS summary follows the netlist it ran on (its first line says how many black boxes it had)
-if [ -f asic/out_gls/gls_summary.txt ] && ! grep -q '^netlist: 4 memory black boxes' asic/out_gls/gls_summary.txt; then
+if [ -f asic/out_gls/gls_summary.txt ] && ! grep -q '^netlist: 3 memory black boxes' asic/out_gls/gls_summary.txt; then
     put asic/out_gls/gls_summary.txt "$dst/genus_macro"
 else
     put asic/out_gls/gls_summary.txt "$dst/genus"

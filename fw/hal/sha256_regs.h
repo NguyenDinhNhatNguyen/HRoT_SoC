@@ -58,17 +58,4 @@ void     hal_host_write32(uint32_t offset, uint32_t value);
     (*(volatile uint32_t *)((uintptr_t)SHA256_BASE_ADDR + (uintptr_t)(off)) = (uint32_t)(val))
 #endif
 
-/* Read one 32-bit word from memory (App ROM through the Dual-Port ROM). Always an aligned
- * 32-bit access, the AXI4-Lite bus has no byte reads. */
-#ifdef HAL_HOST_MODEL
-uint32_t hal_host_memread32(uintptr_t addr);   /* records every ROM read for the tests */
-#define HAL_MEM_RD32(addr)   hal_host_memread32((uintptr_t)(addr))
-#else
-#define HAL_MEM_RD32(addr)   (*(volatile const uint32_t *)(uintptr_t)(addr))
-#endif
-/* ROM reads: sha256_update_mem() only reads ALIGNED 32-bit words, and only the words that
- * hold at least one byte of [addr, addr+len). Extra bytes in the first and last word are
- * read and dropped, never hashed. Memory regions always end on a multiple of 4, so a read
- * never leaves the mapped region as long as the ROM base is 4-byte aligned. */
-
 #endif /* SHA256_REGS_H */

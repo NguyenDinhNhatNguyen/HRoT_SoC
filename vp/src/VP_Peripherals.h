@@ -1,8 +1,8 @@
 #ifndef VP_PERIPHERALS_H
 #define VP_PERIPHERALS_H
 
-// Simple TLM models of memory, SYSCSR, UART0 and WDT (match the RTL, see docs/spec/SoC_Memory_Map.md)
-// The VP has no interrupts and no reset generator: UART0 only transmits, The WDT never fires.
+// Simple TLM models of memory, SYSCSR, UART0, SPI with the flash, and WDT (match the RTL, see docs/spec/SoC_Memory_Map.md)
+// The VP has no interrupts and no reset generator: UART0 only transmits, the WDT never fires.
 #include <systemc.h>
 #include <tlm.h>
 #include <tlm_utils/simple_target_socket.h>
@@ -65,7 +65,8 @@ SC_MODULE(Memory_VP) {
 
 // SYSCSR: APP_CTRL (0x00, bit0 releases the App), CHIP_ID (0x04), VERSION (0x08), GUARD (0x20),
 // BOOT_STATUS (0x28)
-// GUARD LOCK (write 1) holds the App in reset for good. The VP has no App RAM, so zeroization is instant
+// GUARD LOCK (write 1) holds the App in reset for good. The VP does not clear its App RAM model, GUARD reads
+// ZERO_DONE at once
 SC_MODULE(SYSCSR_VP) {
     tlm_utils::simple_target_socket<SYSCSR_VP> target_socket;
     uint32_t app_ctrl = 0;

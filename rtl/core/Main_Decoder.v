@@ -48,11 +48,8 @@ always @(*) begin
     7'b0010111:
         control_signals = 12'b1_00_1_0_0_11_0_00_0; // AUIPC
 
-    7'b0000000:
-        control_signals = 12'b0_00_0_0_0_00_0_00_0; // Reset / NOP condition
-
     default:
-        control_signals = 12'b0_00_0_0_0_00_0_00_0; // Illegal / unsupported instruction
+        control_signals = 12'b0_00_0_0_0_00_0_00_0; // Illegal or unsupported, and the all-zero word of a reset stage
 
     endcase
 end

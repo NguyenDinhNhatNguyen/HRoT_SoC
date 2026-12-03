@@ -1,4 +1,4 @@
-/* soc_map.h - Secure-world address map for firmware (I-02).
+/* soc_map.h - address map for firmware (I-02): the Secure world first, the App world (APP_*) at the end.
  * Source of truth: docs/spec/SoC_Memory_Map.md. Change both together and tell the other side first. */
 #ifndef SOC_MAP_H
 #define SOC_MAP_H
@@ -17,10 +17,7 @@
 #define SOC_IMEM_BASE        0x20000000u        /* App Core instruction memory, 4 KB, writable while it is held */
 #define SOC_SPI_BASE         0x20020000u        /* SPI controller through the Firewall, only while the App Core is held */
 #define SOC_APP_RAM_BASE     0x20010000u        /* Firewall: the App RAM, 4 KB, only while the App Core is held */
-#define SOC_MEM_SIZE         0x1000u          /* App ROM and IMEM are 4 KB each, Boot ROM and RAM 8 KB since 01/12 (N-51) */
 /* Loads from 0x0000_xxxx read the Boot ROM (read-only), so .rodata (the HMAC key among it) can live in ROM (I-03) */
-
-#define SOC_REG(base, off)   (*(volatile uint32_t *)((uintptr_t)(base) + (uintptr_t)(off)))
 
 /* SYSCSR */
 #define SYSCSR_APP_CTRL      0x00u            /* bit0 APP_RUN */

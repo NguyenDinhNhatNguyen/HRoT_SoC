@@ -25,10 +25,6 @@ typedef struct {
     uint32_t n_status_rd;
     uint32_t init_on_first_only_ok;  /* 1 if INIT only appears on the first START after a reset */
     uint32_t block_wr_while_busy;
-    uint32_t rom_rd_n;                         /* ROM read count */
-    uint32_t rom_rd_misaligned;                /* misaligned ROM reads */
-    uintptr_t rom_rd_lo;                       /* [lo, hi) range read */
-    uintptr_t rom_rd_hi;
 } sha256_mock_t;
 extern sha256_mock_t g_mock;
 void sha256_mock_reset(void);   /* Clear everything, fault configuration included */

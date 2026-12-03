@@ -88,7 +88,7 @@ Soạn 12/11/2026 cho riêng HRoT_SoC (top `ASIC_Top`, SDC `ASIC_Top.sdc`, kết
 | Clock gating | Bật mặc định (`CG=1`, `lp_clock_gating_min_flops 4`). `CG=0` cho bản so sánh |
 | Thư viện | `slow_vdd1v0_basiccells.lib` (corner setup). Genus chỉ kiểm setup, hold và recovery, removal để cho Tempus |
 
-Mặc định 4 bộ nhớ là black box (không đọc `rtl/mem`), giống lần chạy 12/11. Từ 16/11 có wrapper SRAM cho hai RAM và ROM logic cho hai ROM (Nguyên, `dbbefa9`, `5dbb80c`): `make asic-genus SRAM=1 ROM=1` đọc thêm `sram_2k_macro.lib`, không còn black box, và `synth.tcl` kiểm đúng 2 instance `sram_2k_macro`. Cách này chưa chạy trên server.
+Mặc định các bộ nhớ là black box (không đọc `rtl/mem`): 4 ở lần chạy 12/11, 3 từ M7 (`master_ram`, `app_ram`, `boot_rom`, ROM App thành flash ngoài chip). Từ 16/11 có wrapper SRAM cho hai RAM và ROM logic cho hai ROM (Nguyên, `dbbefa9`, `5dbb80c`): `make asic-genus SRAM=1 ROM=1` đọc thêm `sram_2k_macro.lib`, không còn black box, và `synth.tcl` kiểm đúng số instance `sram_2k_macro` (2 lúc đó, 4 từ 01/12: Secure RAM 8 KB thành 2 macro, thêm IMEM N-46). Cách này chưa chạy trên server.
 
 Các bước trong MobaXterm (SSH vào server):
 
@@ -106,7 +106,7 @@ grep -E 'Genus done|ERROR|WARNING' genus_run.txt                            # xe
 | `make asic-genus PERIOD=10` | Đổi chu kỳ, độ trễ vào ra đổi theo | Như trên, ghi đè |
 | `make asic-genus CG=0` | Không clock gating, để so công suất | Như trên, ghi đè. Bản so sánh có sẵn trong lượt quét |
 | `make asic-genus SRAM=1 ROM=1` | Hai RAM trên macro `sram_2k_macro`, hai ROM là logic. Cần `make rom-images` trước (3 file hex trong `fw/build/`, `python3`). `SRAM=1` hoặc `ROM=1` riêng lẻ cũng chạy được | Như trên, ghi đè. `summary.txt` phải ra `memories_black_box=0`, `macros=2`. Chưa chạy thật |
-| `make asic-genus MEM_BB=stub` | Thử khai hướng chân cho 4 bộ nhớ bằng `yosys/mem_bb.v` | Chỉ nhận nếu `summary.txt` vẫn ra `flops=7069` và `assigns=0`. Chưa chạy thật |
+| `make asic-genus MEM_BB=stub` | Thử khai hướng chân cho 3 bộ nhớ bằng `yosys/mem_bb.v` | Chỉ nhận nếu `summary.txt` vẫn ra `flops=7069` và `assigns=0`. Chưa chạy thật |
 | `make asic-genus-sweep` | Quét 20, 12, 10, 8, 7, 6 ns rồi một lần `CG=0` ở 20 ns, lần lượt từng lần (khoảng 70 phút). Đổi danh sách: `PERIODS="10 9 8"`. Thêm `SRAM=1 ROM=1` thì quét netlist không còn black box, tên lần chạy có đuôi `_sram_rom` nên không ghi đè lượt quét trước | `asic/out_sweep/<lần chạy>/`, bảng ở `asic/out_sweep/summary.md` (hoặc `summary_sram_rom.md`) |
 | `make asic-lec` | Conformal so RTL với netlist (`lec/run_lec.sh` của Nguyên), bộ nhớ là black box ở cả hai phía. `DRY_RUN=1` chỉ sinh dofile. Netlist `SRAM=1 ROM=1` thì chạy `make asic-lec SRAM=1 ROM=1` | `asic/out_lec/lec.txt`, report ở `asic/out_lec/reports/`. Lưu bằng `make asic-lec-save` |
 | `make asic-gls` | Xcelium chạy `ASIC_Top_tb` trên netlist (`gls/run.sh`), không SDF. Bộ nhớ còn là black box thì dùng mô hình RTL và cần 3 file hex của `make fw` trong `fw/build/` (build ở nhà, chép lên bằng SFTP). Netlist `SRAM=1 ROM=1` thì script tự nhận ra, dùng mô hình macro của trường (`~/PDK_GPDK45/lib/sram_2k_macro.v`, đổi bằng `GLS_MACRO`), không thấy thì dùng mô hình của nhóm và ghi rõ ở dòng đầu `gls_summary.txt` | `asic/out_gls/xrun.log`, tóm tắt ở `gls_summary.txt` |
@@ -181,11 +181,11 @@ Nếu Innovus dừng giữa chừng: dán 30 dòng cuối của `asic/run_innovu
 
 Chốt chu kỳ clock sau bước 3 (đề xuất 16/11, Phát quyết): lấy chu kỳ nhỏ nhất mà WNS còn dương ít nhất 10% chu kỳ, làm tròn lên số nguyên ns. Lý do: đường qua bộ nhớ chưa được tính giờ (bộ nhớ là hộp đen) và chưa có dây thật, nên không chốt sát giới hạn. Theo số 12/11, mức này nằm quanh 10 ns (WNS +0,63 ns, khoảng 6%) tới 12 ns (+1,74 ns, khoảng 14%). Chốt xong thì báo Nguyên đóng N-30 và đặt `PERIOD` đó làm mặc định cho `synth.tcl`.
 
-Bước 7 ghi đè `asic/out_genus/`, nên chạy sau LEC và GLS, và chạy lại `make asic-genus` trước bước 8 nếu cách stub không đạt. Không chạy hai Genus cùng lúc. Bước 9 cũng ghi đè `asic/out_genus/`, nên phải lưu xong ở bước 8 mới chạy. `save.sh` tự đưa report của lần chạy không còn đủ 4 black box vào `asic/reports/genus_macro/`. Nếu bước 9 đạt (`assigns=0`) thì bước 7 không còn cần cho Innovus.
+Bước 7 ghi đè `asic/out_genus/`, nên chạy sau LEC và GLS, và chạy lại `make asic-genus` trước bước 8 nếu cách stub không đạt. Không chạy hai Genus cùng lúc. Bước 9 cũng ghi đè `asic/out_genus/`, nên phải lưu xong ở bước 8 mới chạy. `save.sh` tự đưa report của lần chạy không còn đủ 3 black box vào `asic/reports/genus_macro/`. Nếu bước 9 đạt (`assigns=0`) thì bước 7 không còn cần cho Innovus.
 
 Điểm chưa chắc, phải xem ở lần chạy đầu:
 
-- LEC: Conformal có ghép được 4 black box khi Genus ghi tên module bộ nhớ khác với RTL không. Phần "Black boxes" cuối lệnh phải chỉ liệt kê 4 bộ nhớ.
+- LEC: Conformal có ghép được 3 black box khi Genus ghi tên module bộ nhớ khác với RTL không. Phần "Black boxes" cuối lệnh phải chỉ liệt kê 3 bộ nhớ.
 - GLS: flop không có reset khởi động ở X. Mô phỏng RTL boot được với X trong file thanh ghi, nhưng mức cổng lan X bi quan hơn. Nếu LED không bao giờ ra 0x01 thì xem `xrun.log` để tìm tín hiệu X đầu tiên.
 - GLS: tên `dut.soc.reset_system` trong testbench phải còn trong netlist (Genus giữ phân cấp `soc`).
 - Bước 9: `synth.tcl` đặt `` `define `` bằng một file đứng đầu danh sách `read_hdl`, chưa kiểm trên Genus. Nếu `summary.txt` vẫn ra `macros=0` thì xem `help read_hdl` và dùng `-define` (ghi chú của Nguyên trong `docs/project/ASIC_Flow.md`).

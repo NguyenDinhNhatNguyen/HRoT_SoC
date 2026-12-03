@@ -61,16 +61,16 @@ check "UVM: SHA-256 with reset"     $LOG/uvm_sha_reset.log "TEST PASSED"
 check "UVM: APB peripherals"        $LOG/uvm_apb.log   "TEST PASSED"
 if command -v gcc > /dev/null; then
     make -s -C fw/hal/test clean test                                   > $LOG/hal.log 2>&1
-    check "HAL: SHA-256 on host"    $LOG/hal.log       "==== PASSED"
+    check "Firmware host tests"     $LOG/hal.log       "==== PASSED"
 else
-    skip "HAL: SHA-256 on host" "no gcc in WSL"
+    skip "Firmware host tests" "no gcc in WSL"
 fi
 (cd sim && "$QUESTA" -c -do run_ip.do < /dev/null)                                  > $LOG/ip.log 2>&1
 check "APB peripherals"             $LOG/ip.log        "RESULT: PASS"
 # SRAM macro wrappers of the ASIC build (P-21) against a reference array, with the home macro model
 (cd sim && "$QUESTA" -c -do run_ram.do < /dev/null)                                 > $LOG/ram.log 2>&1
 check "SRAM macro wrappers"         $LOG/ram.log       "RAM_Macro_tb RESULT: PASS"
-# SPI controller and flash front-end (N-44), needs the sim/app.hex of mkhex.py
+# SPI controller and flash front-end (N-44), then the SoC tests: they need the sim/app.hex, boot.hex and labels.vh of mkhex.py
 python3 dv/sw/mkhex.py sim > /dev/null
 (cd sim && "$QUESTA" -c -do run_spi.do < /dev/null)                                 > $LOG/spi.log 2>&1
 check "SPI and flash front-end"     $LOG/spi.log       "SPI_tb RESULT: PASS"
@@ -82,7 +82,6 @@ check "Firewall block"              $LOG/firewall.log  "Firewall_tb RESULT: PASS
 check "IMEM block"                  $LOG/imem.log      "IMEM_tb RESULT: PASS"
 (cd sim && "$QUESTA" -c -do "set DEFS +define+SRAM_MACRO; do run_imem.do" < /dev/null)  > $LOG/imem_macro.log 2>&1
 check "IMEM on SRAM macro"          $LOG/imem_macro.log "IMEM_tb RESULT: PASS"
-python3 dv/sw/mkhex.py sim > /dev/null
 (cd sim && "$QUESTA" -c -do run_soc.do < /dev/null)                                 > $LOG/soc.log 2>&1
 check "SoC: secure boot, good image" $LOG/soc.log      "RESULT: PASS"
 (cd sim && "$QUESTA" -c -do "set PLUSARGS +TAMPER; do run_soc.do" < /dev/null)      > $LOG/soc_tamper.log 2>&1

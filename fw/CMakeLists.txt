@@ -79,7 +79,7 @@ add_custom_command(TARGET secure_boot.elf POST_BUILD
 #   app_text.bin     : code of the image (.text), app_data.bin: data of the image (.data, may be empty)
 #   app_firmware.bin : the whole 4 KB App ROM (the flash), holding the signed Normal firmware image of
 #                      fw/hal/fw_image.h: header, code, data, HMAC tag (P-25), then zero words
-#   app_firmware.hex : the same 1024 words for $readmemh (APP_HEX of SoC_Top)
+#   app_firmware.hex : the same 1024 words for $readmemh (INIT_FILE of SPI_Flash_ROM, APP_HEX of the FPGA tops)
 set(APP_LINKER_SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/app/app.ld)
 set(APP_VERSION 1 CACHE STRING "Version in the header of the App image, checked against FW_IMAGE_MIN_VERSION")
 add_executable(app_firmware.elf

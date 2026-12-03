@@ -22,11 +22,6 @@
 //   (branch, jump, trap) still wins. Tie it to 0 when the instruction memory answers in the same cycle
 // - WFI (P-37): a WFI in MEM holds the whole pipeline, like bus_stall, until an interrupt is pending and
 //   enabled in mie. wfi_sleep is high while it waits, so the SoC can gate the core clock (P-38)
-//
-// Integration notes:
-// - Keep ALUResult_MEM declared only once
-// - Use exact port names (Verilog is case-sensitive)
-// - Current Top interface must match each Stage module
 
 module RISCV_Core(
     input         clk, rst,
@@ -276,8 +271,7 @@ Pipe_Reg #(.W(23)) u_sys_ID_EX(
              csr_addr_EX})
 );
 
-// Hazard Detection: Load-Use
-// Only check Rs1/Rs2 when the instruction in ID really reads them (no false stall on LUI/AUIPC/JAL)
+// Load-use hazard: only check Rs1/Rs2 when the instruction in ID really reads them (no false stall on LUI/AUIPC/JAL)
 wire [6:0] opcode_ID = Instr_ID[6:0];
 wire uses_rs1_ID = (opcode_ID != 7'b0110111) &&   // LUI
                    (opcode_ID != 7'b0010111) &&   // AUIPC

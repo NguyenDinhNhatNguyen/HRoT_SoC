@@ -1,8 +1,9 @@
 `timescale 1ns / 1ps
 
-// Read-only ROM, used as the Boot ROM (WORDS = 2048, 8 KB) and as the App ROM (WORDS = 1024, 4 KB)
-// - Port A: instruction fetch (Master Core for the Boot ROM, App Core for the App ROM)
-// - Port B: read-only AXI slave on the Master bus (loads, and hashing the App image).
+// Read-only ROM, used as the Boot ROM in SoC_Top (WORDS = 2048, 8 KB) and as the 4 KB array of the flash
+// stand-in SPI_Flash_ROM outside the chip (WORDS = 1024, the App ROM before M7)
+// - Port A: instruction fetch of the Master Core (Boot ROM), or the reads of the flash front-end
+// - Port B: read-only AXI slave on the Master bus (loads of Boot ROM constants). No user in SPI_Flash_ROM.
 //   A third read port would stop
 //   Quartus from mapping the ROM to M4K and the whole core behind it was optimised away
 module Dual_Port_ROM #(
@@ -10,7 +11,7 @@ module Dual_Port_ROM #(
     parameter WORDS     = 1024                              // 32-bit words
 )(
     input             clk,
-    // Port A: App Core fetch
+    // Port A: Master Core fetch (Boot ROM) or the flash front-end (SPI_Flash_ROM)
     input      [31:0] addrA,
     output reg [31:0] dataOutA,
 

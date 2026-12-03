@@ -1,9 +1,9 @@
 `timescale 1ns / 1ps
 
-// Mailbox: the only data path between the Secure world and the App world besides the read-only
-// App ROM port. One 32-bit word in each direction, each with a FULL flag, and a burst buffer of 32 words in
-// each direction (N-47). Two APB slaves, "s" on the Secure bus and "a" on the App bus, both with the same
-// register layout seen from their own side.
+// Mailbox: the only data path between the Secure world and the running App world (the Firewall windows of
+// the Secure core close when the App is released). One 32-bit word in each direction, each with a FULL
+// flag, and a burst buffer of 32 words in each direction (N-47). Two APB slaves, "s" on the Secure bus and
+// "a" on the App bus, both with the same register layout seen from their own side.
 //
 // Registers (offset), same on both sides:
 //   0x00 OUT      RW  write sends a word to the other side. Ignored while OUT_FULL is set
@@ -21,8 +21,8 @@
 // The single-word path and the burst path are independent. Both flags can be set at the same time.
 module Mailbox (
     input             clk, reset,
-    output            irq_s,         // Secure side: a word from the App is waiting (to PLIC source 3)
-    output            irq_a,         // App side: a word from the Secure world is waiting (to the App core's irq_ext, P-09)
+    output            irq_s,         // Secure side: a word or a burst from the App is waiting (to PLIC source 3)
+    output            irq_a,         // App side: a word or a burst from the Secure world is waiting (to the App core's irq_ext, P-09)
 
     // APB4 slave, Secure side
     input      [11:0] s_PADDR,
@@ -111,7 +111,9 @@ module Mailbox (
             if (a_wr && a_PADDR == 12'h00C && a_PSTRB[0])
                 a_irq_en <= a_PWDATA[1:0];
 
-            // Bursts. BACK first, so a send in the same cycle wins and is never lost
+            // Bursts. BLEN and the TX buffer look at BOUT_FULL before this edge: on the edge of the BACK that
+            // releases a burst they are still ignored (the sender reads STATUS first). BACK comes first, so it
+            // never clears a burst sent on the same edge while the flag was clear
             if (a_wr && a_PADDR == 12'h014)
                 m2a_bfull <= 1'b0;
             if (s_wr && s_PADDR == 12'h014)

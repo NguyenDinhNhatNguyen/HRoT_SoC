@@ -2,7 +2,7 @@
 
 // Generic AXI4-Lite slave. It handles the AXI handshakes and exposes a plain register port:
 // reg_wen/reg_waddr/reg_wdata for writes, reg_raddr/reg_rdata (combinational) for reads.
-// RAM, App ROM port B, SHA-256 and the default slave all sit behind one of these.
+// RAM, Boot ROM port B, IMEM, the two Firewall windows, SHA-256 and the default slave all sit behind one of these.
 module AXI4_Lite_Slave_Template #(
     parameter [1:0] WRESP = 2'b00,  // 00 OKAY, 10 SLVERR (e.g. write to ROM), 11 DECERR (default slave)
     parameter [1:0] RRESP = 2'b00

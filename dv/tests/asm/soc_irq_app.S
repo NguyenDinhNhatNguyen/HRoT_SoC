@@ -1,5 +1,5 @@
 /*
- * soc_irq_app.S -- P-14: interrupts of the App Core on the whole SoC (App ROM of SoC_Irq_tb)
+ * soc_irq_app.S -- P-14: interrupts of the App Core on the whole SoC (SoC_Irq_tb loads it into the IMEM directly)
  *
  *   1. TIMER1 -> irq_timer: mcause 0x80000007
  *   2. Mailbox from the Secure world (sent before the App was released) -> irq_ext, mcause 0x8000000B,

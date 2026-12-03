@@ -1,7 +1,7 @@
 /*
  * main.c -- Master Core firmware: run Secure Boot once (P-13), then relay the App's Mailbox words to UART0 (P-16).
  * The WDT started by Secure Boot is kicked for ever, released or locked, so it only fires on a real hang.
- * After a release the core sleeps on WFI between events (P-38): the Mailbox interrupt (a word from the App)
+ * After a release the core sleeps on WFI between events (P-38): the Mailbox interrupt (a word or a burst from the App)
  * and the WDT warning (half of the timeout left) go through PLIC-lite to mie.MEIE and wake it. mstatus.MIE
  * stays 0, so no trap is taken, WFI just returns. With SoC_Top CORE_CLOCK_GATE = 1 its clock stops meanwhile.
  * While a UART0 line goes out the core sleeps too: the UART wait hook turns on the TX_IDLE interrupt (PLIC-lite
@@ -36,7 +36,7 @@ static void idle_setup(void)
     __asm__ volatile (".option push\n.option arch, +zicsr\ncsrs mie, %0\n.option pop" : : "r"(1u << 11));
 #endif
     uart_set_wait_hook(uart_sleep);
-    mbox_service_set_wait(idle_wait);   /* sleep between the words of an Ascon request too */
+    mbox_service_set_wait(idle_wait);   /* sleep between the words and bursts of an Ascon request too */
 }
 
 static void idle_wait(void)

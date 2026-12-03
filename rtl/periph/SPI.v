@@ -10,7 +10,7 @@
 //   0x0C RXDATA  R   the bytes received by the last transfer: one byte in [7:0], or the word, byte 0 in [7:0]
 //   0x10 STATUS  R   bit0 BUSY
 //   0x14 CLKDIV  RW  [7:0] half period of SCK is CLKDIV + 1 clk cycles, reset value 5
-// shortcut: the on-chip flash front-end (SPI_Flash_Model) answers 3 clk after an SCK edge and MISO is synchronized
+// shortcut: the flash model (SPI_Flash_Model, outside SoC_Top) answers 3 clk after an SCK edge and MISO is synchronized
 // here (2 clk), so the half period must be 6 clk or more: CLKDIV >= 5. A real flash takes less, up to its fR
 // (50 MHz for the W25Q32FV). Verilog-2001 only (Genus).
 module SPI (

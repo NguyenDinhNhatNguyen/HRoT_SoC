@@ -33,12 +33,6 @@ static uint32_t load_be32(const uint8_t *p)
            ((uint32_t)p[2] << 8)  |  (uint32_t)p[3];
 }
 
-static uint32_t bswap32(uint32_t x)
-{
-    return (x << 24) | ((x & 0x0000FF00u) << 8) |
-           ((x >> 8) & 0x0000FF00u) | (x >> 24);
-}
-
 static void store_be32(uint8_t *p, uint32_t v)
 {
     p[0] = (uint8_t)(v >> 24);
@@ -86,20 +80,6 @@ static sha256_status_t hw_block_from_bytes(sha256_ctx_t *ctx, const uint8_t *blk
         return st;
     for (i = 0u; i < SHA256_BLOCK_WORDS; i++)
         SHA256_WR(SHA256_REG_BLOCK(i), load_be32(blk + 4u * i));
-    return hw_kick(ctx);
-}
-
-/* Fast path: 64 word-aligned bytes from ROM go straight into BLOCK[], not through buf. */
-static sha256_status_t hw_block_from_mem(sha256_ctx_t *ctx, uintptr_t addr)
-{
-    sha256_status_t st = hw_check_idle();
-    uint32_t i;
-    if (st != SHA256_OK)
-        return st;
-    /* RISC-V is little-endian: a word loaded from memory has its first byte in bits [7:0],
-     * SHA-256 wants the first byte in bits [31:24] -> swap bytes. */
-    for (i = 0u; i < SHA256_BLOCK_WORDS; i++)
-        SHA256_WR(SHA256_REG_BLOCK(i), bswap32(HAL_MEM_RD32(addr + 4u * i)));
     return hw_kick(ctx);
 }
 
@@ -169,46 +149,6 @@ sha256_status_t sha256_update(sha256_ctx_t *ctx, const void *data, uint32_t len)
     return SHA256_OK;
 }
 
-sha256_status_t sha256_update_mem(sha256_ctx_t *ctx, uintptr_t addr, uint32_t len)
-{
-    if (ctx == NULL || (addr == 0u && len != 0u))
-        return SHA256_ERR_PARAM;
-    if (ctx->state != SESSION_ACTIVE)
-        return SHA256_ERR_STATE;
-    if (len > 0xFFFFFFFFu - ctx->total_bytes)
-        return fail(ctx, SHA256_ERR_PARAM);
-    ctx->total_bytes += len;
-
-    while (len != 0u) {
-        sha256_status_t st;
-
-        if (ctx->buf_len == 0u && len >= SHA256_BLOCK_SIZE && (addr & 3u) == 0u) {
-            st = hw_block_from_mem(ctx, addr);
-            if (st != SHA256_OK)
-                return fail(ctx, st);
-            addr += SHA256_BLOCK_SIZE;
-            len  -= SHA256_BLOCK_SIZE;
-        } else {
-            /* Read the aligned word that holds addr and take the bytes needed (misaligned head/tail,
-             * or a remainder shorter than 1 block). Never reads past the words that hold the data. */
-            uint32_t off = (uint32_t)(addr & 3u);
-            uint32_t n   = 4u - off;
-            uint32_t w, k;
-            if (n > len)
-                n = len;
-            w = HAL_MEM_RD32(addr - off);
-            for (k = 0u; k < n; k++) {
-                st = push_byte(ctx, (uint8_t)(w >> (8u * (off + k))));
-                if (st != SHA256_OK)
-                    return fail(ctx, st);
-            }
-            addr += n;
-            len  -= n;
-        }
-    }
-    return SHA256_OK;
-}
-
 sha256_status_t sha256_final(sha256_ctx_t *ctx, uint8_t out[SHA256_DIGEST_SIZE])
 {
     uint32_t bits_hi, bits_lo, i;
@@ -264,25 +204,6 @@ sha256_status_t sha256_digest(const void *data, uint32_t len, uint8_t out[SHA256
     if (st != SHA256_OK)
         return st;          /* no session opened: nothing to abort */
     st = sha256_update(&ctx, data, len);
-    if (st == SHA256_OK)
-        st = sha256_final(&ctx, out);
-    if (st != SHA256_OK)
-        sha256_abort(&ctx);
-    return st;
-}
-
-sha256_status_t sha256_digest_mem(uintptr_t addr, uint32_t len, uint8_t out[SHA256_DIGEST_SIZE])
-{
-    sha256_ctx_t ctx;
-    sha256_status_t st;
-
-    if (out == NULL || (addr == 0u && len != 0u))
-        return SHA256_ERR_PARAM;
-
-    st = sha256_init(&ctx);
-    if (st != SHA256_OK)
-        return st;
-    st = sha256_update_mem(&ctx, addr, len);
     if (st == SHA256_OK)
         st = sha256_final(&ctx, out);
     if (st != SHA256_OK)

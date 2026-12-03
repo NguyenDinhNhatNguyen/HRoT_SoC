@@ -5,7 +5,8 @@
 //
 // CSRs: mstatus (MIE, MPIE, MPP reads 11), misa (RV32I, read-only), mie (MTIE, MEIE), mip (MTIP, MEIP,
 // read-only, straight from irq_timer/irq_ext), mtvec (direct mode only), mscratch, mepc, mcause, mtval,
-// mvendorid/marchid/mimpid/mhartid (read 0). Any other CSR, or a write to a read-only CSR, is illegal.
+// mvendorid/marchid/mimpid/mhartid (read 0). Any other CSR is illegal, and so is a write to the read-only
+// range 0xC00-0xFFF. Writes to misa and to mip are accepted and ignored (WARL).
 //
 // Traps, taken only when the bus is not stalled:
 //   - interrupt (I-01): mstatus.MIE and an enabled pending line, MEI before MTI. Only taken on a valid

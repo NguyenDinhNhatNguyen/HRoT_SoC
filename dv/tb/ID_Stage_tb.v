@@ -255,7 +255,7 @@ module ID_Stage_tb;
         #1;
         if (RD1_ID_out === 32'h0000_0000) begin
             pass_count = pass_count + 1;
-            $display("[PASS] 25. x0 Read sau Write-First van la 0");
+            $display("[PASS] 25. x0 still reads 0 after a write-first to x0");
         end else begin
             fail_count = fail_count + 1;
             $display("[FAIL] 25. x0 Read = %h (Expected 0)", RD1_ID_out);

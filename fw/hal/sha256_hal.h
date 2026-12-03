@@ -6,7 +6,7 @@
  *
  * Typical Secure Boot flow:
  *     uint8_t h[32];
- *     if (sha256_digest_mem(addr_of_image, image_size, h) != SHA256_OK) halt();
+ *     if (sha256_digest(image, image_size, h) != SHA256_OK) halt();
  *     if (sha256_compare(h, golden_hash, 32) != 0) halt();
  *     release_app_reset();
  *
@@ -62,10 +62,6 @@ typedef struct {
 sha256_status_t sha256_init(sha256_ctx_t *ctx);
 sha256_status_t sha256_update(sha256_ctx_t *ctx, const void *data, uint32_t len);
 
-/* Like sha256_update but reads the source with aligned 32-bit accesses (for the App Core
- * ROM on the dual-port ROM). addr/len need not be aligned. */
-sha256_status_t sha256_update_mem(sha256_ctx_t *ctx, uintptr_t addr, uint32_t len);
-
 /* Add the padding, return the 32-byte digest (big-endian), close the session. */
 sha256_status_t sha256_final(sha256_ctx_t *ctx, uint8_t out[SHA256_DIGEST_SIZE]);
 
@@ -74,7 +70,6 @@ void sha256_abort(sha256_ctx_t *ctx);
 
 /* One-shot API */
 sha256_status_t sha256_digest(const void *data, uint32_t len, uint8_t out[SHA256_DIGEST_SIZE]);
-sha256_status_t sha256_digest_mem(uintptr_t addr, uint32_t len, uint8_t out[SHA256_DIGEST_SIZE]);
 
 /* Utilities */
 /* Constant-time compare (no timing leak). Returns 0 if equal, non-zero otherwise.

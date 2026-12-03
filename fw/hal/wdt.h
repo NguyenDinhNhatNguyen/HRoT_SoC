@@ -16,8 +16,6 @@
 extern "C" {
 #endif
 
-#define WDT_LOAD_1S      50000000u      /* 1 s at 50 MHz, the RTL reset value */
-
 /* Set the timeout (cycles) and start the watchdog. LOAD is ignored if it already runs */
 void wdt_start(uint32_t load_cycles);
 

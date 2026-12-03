@@ -7,7 +7,8 @@
  * an error response traps (mcause 5 load, 7 store, mtval = the address).
  *   1. Store to the addresses of Secure resources: the IMEM window of the Secure bus 0x2000_0000 and
  *      0x2000_0010, its own fetch address 0x0 (IMEM on the fetch side), the end of the Boot ROM 0x0000_1F00
- *      (the HMAC key area), SHA-256 0x5000_0000, the App ROM 0x6000_0004 and 0x4000_5000 (no App slave).
+ *      (the HMAC key area), SHA-256 0x5000_0000, the old App ROM window 0x6000_0004 (gone since M7, never on
+ *      the App bus) and 0x4000_5000 (no App slave).
  *      Each store must trap with mcause 7 and mtval = the address
  *   2. Load from the HMAC key area, the IMEM window and SHA-256: each must trap with mcause 5 and leave the
  *      destination register as it was (no Secure data reaches the App)
@@ -101,7 +102,7 @@ _start:
     STORE_TRAPS 0x00000000          /* own fetch address, IMEM on the fetch side */
     STORE_TRAPS 0x00001F00          /* end of the Boot ROM, the HMAC key area */
     STORE_TRAPS 0x50000000          /* SHA-256 CTRL */
-    STORE_TRAPS 0x60000004          /* App ROM, the image store */
+    STORE_TRAPS 0x60000004          /* old App ROM window, no slave there */
     STORE_TRAPS 0x40005000          /* past the App peripherals */
 
     /* ---- 2. Loads from Secure resources ---- */

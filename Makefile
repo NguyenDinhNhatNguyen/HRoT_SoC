@@ -9,7 +9,7 @@
 #   make sim-ram     SRAM macro wrapper of the ASIC build against a reference array (sim/run_ram.do, P-21)
 #   make rom-images  ROM as logic: generate build/rom/rom_images.v from fw/build/*.hex (P-21), then make sim-rom checks it
 #   make vp          SystemC virtual platform (sim/run_vp.sh)
-#   make fw          build the Master firmware (CMake + riscv64-unknown-elf)
+#   make fw          build the Secure and the App firmware (CMake + riscv64-unknown-elf)
 #   make de2         synthesis + P&R for the DE2 (Quartus II 13.0sp1)
 #   make xilinx      synthesis + P&R for a Xilinx part (Vivado 2025.2), PART=...
 #   make kv260       synthesis + P&R for the Kria KV260 (Vivado 2025.2), clock from the PS
@@ -121,8 +121,8 @@ asic-macro-info:
 asic-genus-save:
 	bash asic/genus/save.sh
 
-# The next targets are drafts (P-20, P-21): the scripts follow the RV32i-SoC flow that ran on the
-# server, but they have not run on HRoT_SoC yet. Results stay in asic/out_* and asic/run_*, ignored by git.
+# The next targets (P-20, P-21) ran on the school server on 18/11 and 25/11, before the two-world design. They
+# have not run on the M7 netlist yet (P-33). Results stay in asic/out_* and asic/run_*, ignored by git.
 asic-lec:
 	bash asic/lec/run_lec.sh
 
@@ -166,4 +166,4 @@ kv260: hex
 	cd fpga/xilinx/kv260 && cmd.exe /c "$(VIVADO) -mode batch -nojournal -nolog -source build_kv260.tcl -tclargs xck26-sfvc784-2LV-c $(call winpath,$(BOOT_HEX)) $(call winpath,$(RAM_HEX)) $(call winpath,$(APP_HEX))"
 
 clean:
-	rm -rf build fw/build fpga/intel/de2/build fpga/xilinx/artix7/build fpga/xilinx/kv260/build vp/build sim/work sim/transcript sim/*.wlf sim/*.hex sim/labels.vh
+	rm -rf build fw/build fpga/intel/de2/build fpga/intel/de10/build fpga/xilinx/artix7/build fpga/xilinx/kv260/build fpga/xilinx/digilent/build vp/build sim/work sim/transcript sim/*.wlf sim/*.hex sim/labels.vh

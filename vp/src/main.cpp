@@ -17,7 +17,6 @@ static CPU_Dummy_Initiator* g_cpu = nullptr;
 // HAL hooks (sha256_regs.h, HAL_HOST_MODEL build) turned into real TLM transactions on the bus
 extern "C" uint32_t hal_host_read32(uint32_t off)            { return g_cpu->rd(vp_map::SHA256 + off); }
 extern "C" void     hal_host_write32(uint32_t off, uint32_t v) { g_cpu->wr(vp_map::SHA256 + off, v); }
-extern "C" uint32_t hal_host_memread32(uintptr_t addr)       { return g_cpu->rd(addr); }
 // UART/GPIO drivers and the firmware's own register accesses (hal_io.h, HAL_HOST_MODEL build)
 extern "C" uint32_t hal_host_mmio_read32(uintptr_t addr)             { return g_cpu->rd(addr); }
 extern "C" void     hal_host_mmio_write32(uintptr_t addr, uint32_t v) { g_cpu->wr(addr, v); }

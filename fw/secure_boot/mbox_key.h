@@ -5,7 +5,7 @@
  * out of the source tree. The key is separate from the HMAC key of the firmware image (fw_key.h), so one
  * key never serves two purposes. Both are constants of the Secure firmware, so they sit in the Secure ROM.
  *
- * Nonce = MBOX_NONCE_PREFIX (8 bytes) || 64-bit counter (little-endian), the counter goes up after each
+ * Nonce = mbox_nonce_prefix (8 bytes) || 64-bit counter (little-endian), the counter goes up after each
  * ENCRYPT. There is no memory that survives a power cycle, so the counter starts at 0 after each reset and
  * a nonce can repeat across resets: limit L16 of docs/spec/Security_Model.md, accepted for the demo.
  */

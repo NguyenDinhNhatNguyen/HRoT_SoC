@@ -127,7 +127,7 @@ grep -qE '^[[:space:]]*IMEM[A-Za-z0-9_]*[[:space:]]+imem[[:space:]]*\(' "$netlis
 (cd "$out" && rm -rf xcelium.d xrun.log &&
     "$xrun" -64bit -sv -define GLS -timescale 1ns/1ps -nospecify -notimingchecks \
         "$root/dv/tb/ASIC_Top_tb.sv" "$netlist_abs" mem_shim.v \
-        "$root/rtl/mem/Data_Memory.v" "$root/rtl/mem/Dual_Port_ROM.v" "$root/rtl/mem/SPI_Flash_ROM.v"         "$root/rtl/mem/SPI_Flash_Model.v" $imem $macro "$lib" \
+        "$root/rtl/mem/Data_Memory.v" "$root/rtl/mem/Dual_Port_ROM.v" "$root/rtl/mem/SPI_Flash_ROM.v" "$root/rtl/mem/SPI_Flash_Model.v" $imem $macro "$lib" \
         -top ASIC_Top_tb -top gls_mem_params -l xrun.log > /dev/null 2>&1)
 
 {
