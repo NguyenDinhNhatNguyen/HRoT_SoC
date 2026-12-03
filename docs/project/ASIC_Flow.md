@@ -4,7 +4,7 @@
 
 ## 1. Tóm tắt
 
-- Flow gồm 11 bước, từ RTL tới báo cáo. Bước 1 tới 9 và 11 đã chạy và đạt: Genus, LEC, GLS ngày 18/11, Innovus và Tempus signoff ngày 25/11 (kết quả ở `asic/README.md`). Bước 10 (Voltus) chưa có script.
+- Flow gồm 11 bước, từ RTL tới báo cáo. Bước 1 tới 9 và 11 đã chạy và đạt: Genus, LEC, GLS ngày 18/11, Innovus và Tempus signoff ngày 25/11 (kết quả ở `asic/README.md`). Bước 10 (Voltus) có script từ 04/12 (`make asic-power`), chưa chạy.
 - Tất cả script nháp dựa trên flow đã chạy thật của RV32i-SoC (đồ án CE434, cùng nhóm, cùng server và PDK GPDK45). Chúng chưa được kiểm trên HRoT_SoC.
 - LEC (bước 3) chạy được ngay trên netlist hiện tại, vì bộ nhớ là hộp đen ở cả hai phía.
 - Hai RAM 4 KB có wrapper SRAM (phase 1) và hai ROM 4 KB là logic sinh từ file hex (phase 2), cả hai từ 16/11. Bật bằng `make asic-genus SRAM=1 ROM=1`. Chạy trên server 18/11: 2 macro, 0 hộp đen, 0 `assign`, 101.597 µm², LEC và GLS PASS. ROM logic 12.204 µm².
@@ -26,7 +26,7 @@ Công cụ trên server theo `docs/flow_notes.md` của RV32i-SoC: Genus và Inn
 | 7 | CTS | như trên | như trên | Skew <= 80 ps, hold >= 0 | 25/11: hold +0,020 ns đạt. Skew 100 ps ở góc setup, chưa đạt mục tiêu 80 ps (97,7% điểm nhận clock trong cửa sổ). Timing sau route vẫn đạt |
 | 8 | Route, filler, kiểm tra | như trên | như trên | 0 DRC, 0 lỗi kết nối, 0 antenna | Xong 25/11: 0 DRC, 0 antenna, 0 lỗi kết nối sau `editTrim` (1 mẩu dây `VSS` hở) |
 | 9 | Signoff STA | `make asic-sta SPEF=... NETLIST=... SDC=...` | Netlist sau route, SPEF | Setup, hold, recovery, removal >= 0 | Xong 25/11 sau ECO: setup +0,042, hold +0,020, recovery +8,912, removal +0,173 ns |
-| 10 | Công suất | Chưa có script | SPEF, activity | Số mW theo testcase | Voltus v23.14 có license (18/11), chưa có script |
+| 10 | Công suất | `make asic-power` | Database sau route, SPEF, SAIF của `make asic-gls SDF=... SAIF=1` | Số mW theo testcase | Script có từ 04/12 (vectorless và theo SAIF), chưa chạy. Voltus v23.14 có license (18/11). IR drop chưa có |
 | 11 | Lưu kết quả | `make asic-lec-save`, `asic-pnr-save`, `asic-sta-save` | Report văn bản | Chỉ file văn bản, không file dựng từ PDK | Xong 25/11. File `.gz` của Innovus phải giải nén để xoá tên tài khoản rồi nén lại |
 
 Nguồn của các cổng nghiệm thu bước 5 tới 8: `docs/flow_notes.md` mục 3 của RV32i-SoC.
@@ -63,7 +63,7 @@ Lưu ý khi đặt tên file wrapper: `.gitignore` chặn `sram_2k_macro*`, `*.l
 - Đã kiểm ở nhà: Cú pháp bash, cân bằng ngoặc Tcl, cây lệnh `make -n`, và dofile LEC sinh ra đúng (46 file RTL, cùng danh sách với `synth.tcl`).
 - Chưa quyết: DFT. RV32i-SoC cũng cấm scan flop và không làm DFT. Đề xuất giữ ngoài phạm vi, ghi vào báo cáo như một giới hạn.
 - Wrapper SRAM: `make sim-ram` kiểm `RAM_Macro_Axi` cỡ 4 KB và 8 KB với mảng tham chiếu. `make test` chạy thêm `SoC_Top_tb` (có ghi theo byte vào RAM App), `SoC_Fw_tb` và `ASIC_Top_tb` với RAM là macro. Mô hình macro là của nhóm (`dv/models/sram_macro_model.v`), hành vi macro thật (thời gian truy cập, `Q` khi ghi) chưa biết, `make asic-macro-info` sẽ cho. ROM logic: `ROM_Logic_tb` so từng từ của hai ROM với file hex (khoảng 86.000 phép kiểm), và `ASIC_Top_tb` boot qua ROM logic. Sai 1 bit trong firmware trong ROM App hoặc trong hash vàng của Boot ROM thì `ASIC_Top_tb` FAIL.
-- Bước 10 chưa có script, Voltus v23.14 có license (18/11). Bước 4 (`make asic-gls`) chạy 18/11 cho cả hai netlist.
+- Bước 10 có script từ 04/12 (`asic/pnr/power.tcl`), chưa chạy. Voltus v23.14 có license (18/11). Bước 4 (`make asic-gls`) chạy 18/11 cho cả hai netlist.
 
 ## 6. Cách chạy trên server
 

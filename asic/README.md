@@ -110,6 +110,9 @@ grep -E 'Genus done|ERROR|WARNING' genus_run.txt                            # xe
 | `make asic-genus-sweep` | Quét 20, 12, 10, 8, 7, 6 ns rồi một lần `CG=0` ở 20 ns, lần lượt từng lần (khoảng 70 phút). Đổi danh sách: `PERIODS="10 9 8"`. Thêm `SRAM=1 ROM=1` thì quét netlist không còn black box, tên lần chạy có đuôi `_sram_rom` nên không ghi đè lượt quét trước | `asic/out_sweep/<lần chạy>/`, bảng ở `asic/out_sweep/summary.md` (hoặc `summary_sram_rom.md`) |
 | `make asic-lec` | Conformal so RTL với netlist (`lec/run_lec.sh` của Nguyên), bộ nhớ là black box ở cả hai phía. `DRY_RUN=1` chỉ sinh dofile. Netlist `SRAM=1 ROM=1` thì chạy `make asic-lec SRAM=1 ROM=1` | `asic/out_lec/lec.txt`, report ở `asic/out_lec/reports/`. Lưu bằng `make asic-lec-save` |
 | `make asic-gls` | Xcelium chạy `ASIC_Top_tb` trên netlist (`gls/run.sh`), không SDF. Bộ nhớ còn là black box thì dùng mô hình RTL và cần 3 file hex của `make fw` trong `fw/build/` (build ở nhà, chép lên bằng SFTP). Netlist `SRAM=1 ROM=1` thì script tự nhận ra, dùng mô hình macro của trường (`~/PDK_GPDK45/lib/sram_2k_macro.v`, đổi bằng `GLS_MACRO`), không thấy thì dùng mô hình của nhóm và ghi rõ ở dòng đầu `gls_summary.txt` | `asic/out_gls/xrun.log`, tóm tắt ở `gls_summary.txt` |
+| `make asic-lec G2G=1` | Netlist Genus (golden) so với netlist Innovus sau route `asic/out_innovus/ASIC_Top_pnr.v` (revised), `sram_2k_macro` là black box ở hai phía. Có từ 04/12, chưa chạy | `asic/out_lec_pnr/lec.txt`, report ở `asic/out_lec_pnr/reports/` |
+| `make asic-gls SDF=asic/out_innovus/ASIC_Top.sdf` | GLS trên netlist sau route có trễ: tự lấy `ASIC_Top_pnr.v`, gắn SDF (góc slow, `MAXIMUM`), bật timing check, clock 11 ns (`GLS_HALF=5.5`), `ASIC_Top_tb` kiểm sau cạnh 3 ns. Thêm `SAIF=1` để ghi hoạt động chuyển mạch cho `make asic-power`. `TCHECKS=0` tắt timing check, chỉ để tìm nguyên nhân lỗi. Có từ 04/12, chưa chạy | `asic/out_gls_sdf/xrun.log`, `gls_summary.txt` (thêm số thông báo SDF và số vi phạm timing), `ASIC_Top.saif` |
+| `make asic-power` | Bước 10: công suất sau layout bằng Voltus trong Innovus (`pnr/power.tcl`), đọc database `asic/run_innovus/DBS` và SPEF. Một lượt vectorless (đầu vào chuyển mạch 0,2 mỗi chu kỳ 11 ns, đổi bằng `ACT`, `PERIOD`) và một lượt theo SAIF của GLS nếu có. IR drop chưa có. Có từ 04/12, chưa chạy | `asic/out_power/vectorless/`, `asic/out_power/saif/` (`power.rpt`, `power_hier.rpt`), các bước ở `steps.txt` |
 | `make asic-macro-info` | In kích thước, chân, diện tích của macro `sram_2k_macro` | `asic/reports/sram_macro_info.txt`, thời gian truy cập chỉ in ra màn hình |
 | `make asic-genus-save` | Chép report văn bản của Genus, lượt quét, GLS vào `asic/reports/` (`genus/`, `genus_sweep/`). Bỏ `gates.rpt`, đổi tên máy thành `server` | Commit thư mục này. Netlist, SDF ở lại `asic/out_*` (bị `.gitignore`) |
 
@@ -132,6 +135,27 @@ Tiêu chí nghiệm thu, report trong `asic/out_genus/reports/`:
 Lưu ý về Genus trên server: Genus đọc Verilog-2001 nên không khai báo `localparam` trong `generate` (RTL hiện tại không có). Genus không ghi đè log mà tạo `genus.log1`, `genus.log2` (`make` đã xoá log cũ). Không dùng `git add -f`.
 
 Giới hạn của lần chạy mặc định: bộ nhớ là black box nên report không có diện tích bộ nhớ và đường đi qua bộ nhớ không được tính giờ, giống lần chạy Yosys. Số đầy đủ lấy từ lần chạy `SRAM=1 ROM=1` (wrapper có từ 16/11, chưa chạy trên server). Ở lần chạy đó `.lib` của macro chỉ có góc typical còn cell chuẩn ở góc slow, nên timing qua macro lạc quan hơn thực tế.
+
+## Thứ tự chạy P-33 (soạn 04/12/2026)
+
+Chạy lại toàn luồng trên RTL sau M7 và các sửa ngày 03/12 (commit `223976a`), rồi làm ba bước còn thiếu: LEC sau route, GLS có SDF, công suất. Netlist `SRAM=1 ROM=1` giờ có 4 macro (RAM Secure 2, RAM App 1, IMEM 1) và 4 chân SPI, ROM App đã ra khỏi chip. Ba script mới chỉ chạy thử khô ở nhà (lệnh `xrun`, `lec`, Innovus giả), chưa chạy với công cụ Cadence. Lệnh dài chạy bằng `nohup ... < /dev/null &`, theo dõi bằng `ps`, không chạy hai Genus hoặc hai Innovus cùng lúc.
+
+| Bước | Lệnh | Thời gian | Đạt khi |
+| --- | --- | --- | --- |
+| 1 | `cd ~/HRoT_SoC && git pull --rebase origin main && git log --oneline -1` | 2 phút | Thấy commit mới nhất của GitHub |
+| 2 | Chép 4 file ở `D:\Downloads\hrot_fw_hex_0412` lên server: 3 file hex vào `fw/build/`, `rom_images.v` vào `build/rom/`. Kiểm bằng `sha256sum -c SHA256SUMS.txt` trước khi chia vào hai thư mục | 5 phút | 4 file `OK` |
+| 3 | `nohup make asic-genus SRAM=1 ROM=1 > genus_p33.txt 2>&1 < /dev/null &` | 20 phút | `period_ns=11.0`, `macros=4`, `memories_black_box=0`, `assigns=0`, `scan_flops=0`, `wns_ps` dương. Ghi diện tích, so với 85.597 µm² ngày 25/11. Yosys ở nhà (04/12) cho logic tăng khoảng 25% so với 07/11, riêng Mailbox khoảng 19% tổng |
+| 4 | Xem clock gating: `grep -i -E "TLAT\|ICG\|latch" asic/out_genus/reports/*.rpt \| head` | 5 phút | Clock lõi Secure đi qua cell ICG của thư viện, hoặc ghi lại cell Genus dùng cho `Clock_Gate.v` (latch và AND) |
+| 5 | `nohup make asic-lec SRAM=1 ROM=1 > lec_p33.txt 2>&1 < /dev/null &`, xong thì `nohup make asic-gls > gls_p33.txt 2>&1 < /dev/null &` | 30 phút | LEC 0 non-equivalent, 0 abort, black box chỉ `sram_2k_macro`. GLS `ASIC_Top_tb RESULT: PASS`, dòng đầu 0 black box, 4 macro |
+| 6 | `nohup make asic-sta > sta_pre.txt 2>&1 < /dev/null &` | 10 phút | Setup dương. Xem 4 chân SPI không nằm trên đường găng |
+| 7 | `nohup make asic-innovus > innovus_p33.txt 2>&1 < /dev/null &` | 1 tới 3 giờ | Như bước 6 của bảng 18/11 dưới đây. Lần đầu đặt 4 macro, xem `pd_checks.rpt` (mật độ ngoài macro 50 tới 70%) và skew |
+| 8 | `nohup make asic-sta SPEF=$PWD/asic/out_innovus/ASIC_Top.spef NETLIST=$PWD/asic/out_innovus/ASIC_Top_pnr.v > sta_spef.txt 2>&1 < /dev/null &` | 15 phút | Setup, hold, recovery, removal đều không âm, có clock gating check |
+| 9 | `nohup make asic-lec G2G=1 > lec_g2g.txt 2>&1 < /dev/null &` (mới) | 15 tới 30 phút | 0 non-equivalent, 0 abort, black box chỉ `sram_2k_macro` |
+| 10 | `nohup make asic-gls SDF=asic/out_innovus/ASIC_Top.sdf SAIF=1 > gls_sdf.txt 2>&1 < /dev/null &` (mới, chạy song song với bước 9 được) | 1 tới vài giờ, hai lần boot khoảng 1,6 triệu chu kỳ | `ASIC_Top_tb RESULT: PASS`, `SDF annotation messages` gần 0 (đọc `asic/out_gls_sdf/sdf_annotate.log` nếu nhiều), `timing violations: 0`, có `ASIC_Top.saif`. Vi phạm chỉ ở flop đầu của bộ đồng bộ (UART RX, SPI MISO, reset) là do testbench đổi đầu vào không theo clock: ghi lại tên flop, chạy thêm `TCHECKS=0` để xác nhận phần còn lại PASS |
+| 11 | `nohup make asic-power > power.txt 2>&1 < /dev/null &` (mới, sau bước 10) | 15 phút | Có `asic/out_power/vectorless/power.rpt` và `asic/out_power/saif/power.rpt`, `steps.txt` không có `FAIL` ở `restoreDesign`, `spefIn`, `read_activity_file` |
+| 12 | Lưu: `make asic-genus-save asic-pnr-save asic-sta-save`, LEC vào `asic/reports/lec_macro` và `asic/reports/lec_pnr` (`bash asic/save_reports.sh asic/out_lec_pnr/reports asic/reports/lec_pnr`), công suất `bash asic/save_reports.sh asic/out_power asic/reports/power`, `gls_summary.txt` của `out_gls_sdf`. Bỏ tên người dùng và tên máy bằng `sed` như bảng 18/11, kiểm không có file PDK, commit, xuất patch | 20 phút | Chỉ `.rpt`, `.txt`, không netlist, SPEF, SDF, SAIF, GDS, DEF |
+
+Nếu Genus ra diện tích quá lớn so với lõi 413 × 410 µm của lần 25/11 (mật độ sau placement trên 70%), báo Nguyên xem việc giảm bộ đệm Mailbox còn 16 từ: Yosys ở nhà cho Mailbox 32 từ 16.746 µm², 16 từ 8.740 µm² (NanGate45, chỉ là xu hướng).
 
 ## Thứ tự chạy buổi Innovus (soạn 18/11/2026)
 
@@ -237,7 +261,7 @@ Lỗi gặp và đã sửa trong script (commit sau buổi 25/11):
 - Signoff trượt 10 ps: `run_all.tcl` đặt `setupTargetSlack 0.050` trước `optDesign -postRoute`, nên lần chạy sau không cần ECO riêng.
 - Mở giao diện Innovus qua X11 rất chậm. Ảnh layout xuất bằng `dumpToGIF` (640 × 480) trong một script, không cần thao tác trên cửa sổ.
 
-Chưa làm: GLS trên netlist sau route có SDF, LEC netlist Innovus so với Genus, Voltus (bước 10).
+Chưa chạy: GLS trên netlist sau route có SDF, LEC netlist Innovus so với Genus, Voltus (bước 10). Script có từ 04/12 (`make asic-gls SDF=...`, `make asic-lec G2G=1`, `make asic-power`), chạy ở P-33.
 
 ## Kết quả buổi chạy 18/11/2026
 

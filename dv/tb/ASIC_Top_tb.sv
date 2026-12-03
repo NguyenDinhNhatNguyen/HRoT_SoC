@@ -8,6 +8,16 @@
 //  4. The pad reset asserts again between clock edges: reset_system rises at once, and after the
 //     release the App is held in reset until Secure Boot releases it again
 // Run from sim/: vsim -c -do "set TB ASIC_Top_tb; do run_fw.do". Ends with "ASIC_Top_tb RESULT: PASS|FAIL".
+// GLS with SDF (asic/gls/run.sh with SDF set) runs at the period the layout was closed for and checks a
+// little later after each edge, because the clock tree and the reset path have real delays there:
+//   TB_HALF_NS    half clock period in ns (default 5, a 10 ns clock)
+//   TB_SETTLE_NS  wait after an edge or a pad change before a check (default 1)
+`ifndef TB_HALF_NS
+`define TB_HALF_NS 5
+`endif
+`ifndef TB_SETTLE_NS
+`define TB_SETTLE_NS 1
+`endif
 module ASIC_Top_tb;
 
     localparam MAXC = 3000000;
@@ -15,7 +25,7 @@ module ASIC_Top_tb;
     reg clk = 1'b0;
     reg clk_en = 1'b0;
     reg rst_n = 1'b1;
-    always #5 if (clk_en) clk = ~clk;
+    always #(`TB_HALF_NS) if (clk_en) clk = ~clk;
 
     wire [7:0] led0;
     wire       app_running;
@@ -67,7 +77,7 @@ module ASIC_Top_tb;
     initial begin
         // 1. Asynchronous assert with the clock stopped
         #20 rst_n = 1'b0;
-        #1;
+        #(`TB_SETTLE_NS);
         check(reset_system === 1'b1, "reset_system rises with the clock stopped");
 
         // 2. Start the clock, release the pad reset 3 ns after a rising edge
@@ -75,9 +85,9 @@ module ASIC_Top_tb;
         repeat (4) @(posedge clk);
         #3 rst_n = 1'b1;
         @(posedge clk);
-        #1 check(reset_system === 1'b1, "reset_system still high after the first edge");
+        #(`TB_SETTLE_NS) check(reset_system === 1'b1, "reset_system still high after the first edge");
         @(posedge clk);
-        #1 check(reset_system === 1'b0, "reset_system falls on the second edge");
+        #(`TB_SETTLE_NS) check(reset_system === 1'b0, "reset_system falls on the second edge");
 
         // 3. Secure Boot through the wrapper
         boot(cyc);
@@ -88,14 +98,14 @@ module ASIC_Top_tb;
         // 4. Asynchronous assert between edges, then a second boot
         @(posedge clk);
         #2 rst_n = 1'b0;
-        #1 check(reset_system === 1'b1, "reset_system rises between clock edges");
+        #(`TB_SETTLE_NS) check(reset_system === 1'b1, "reset_system rises between clock edges");
         repeat (3) @(posedge clk);
-        #1 check(app_running === 1'b0, "App held in reset while the pad reset is low");
+        #(`TB_SETTLE_NS) check(app_running === 1'b0, "App held in reset while the pad reset is low");
         #4 rst_n = 1'b1;
         edges = 0;
         while (reset_system === 1'b1 && edges < 10) begin
             @(posedge clk);
-            #1 edges = edges + 1;
+            #(`TB_SETTLE_NS) edges = edges + 1;
         end
         check(edges == 2, "second release also takes two edges");
         boot(cyc);

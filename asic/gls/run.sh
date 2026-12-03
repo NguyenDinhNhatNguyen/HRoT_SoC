@@ -10,6 +10,16 @@
 #             the three files into fw/build on the server (MobaXterm SFTP)
 #   GLS_MACRO Verilog model of the SRAM macro, used only when the netlist holds sram_2k_macro
 #             (default ~/PDK_GPDK45/lib/sram_2k_macro.v, else the home model dv/models/sram_macro_model.v)
+#   SDF       SDF of the routed design (asic/out_innovus/ASIC_Top.sdf from make asic-innovus). When set, the
+#             run uses the routed netlist (NETLIST default asic/out_innovus/ASIC_Top_pnr.v), annotates the
+#             SDF on ASIC_Top_tb.dut with $sdf_annotate (MAXIMUM, the slow corner of av_setup), keeps the
+#             specify blocks and the timing checks, and writes to asic/out_gls_sdf. Not run yet (P-33)
+#   GLS_HALF  half clock period in ns for the SDF run (default 5.5, the 11 ns the layout was closed for)
+#   SAIF      1 = also write the switching activity of ASIC_Top_tb.dut over the whole run (both boots) to
+#             <out>/ASIC_Top.saif for the power step (make asic-power). Use it on the routed netlist, so the
+#             names match the database. Not run yet (P-33)
+#   TCHECKS   0 = SDF delays without timing checks. Use it only to find out whether a failure comes from
+#             a check, for example on the first flop of a synchronizer (UART RX, SPI MISO), and say so
 # The memories that are black boxes in the netlist are the RTL models of rtl/mem here.
 # A netlist of make asic-genus SRAM=1 ROM=1 has no black box: the two RAMs are sram_2k_macro
 # instances and the two ROMs are gates, so only the macro model is added.
@@ -20,15 +30,22 @@ set -u
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$root" || exit 1
-netlist=${NETLIST:-asic/out_genus/ASIC_Top_netlist.v}
+sdf=${SDF:-}
+if [ -n "$sdf" ]; then
+    netlist=${NETLIST:-asic/out_innovus/ASIC_Top_pnr.v}
+    out=asic/out_gls_sdf
+else
+    netlist=${NETLIST:-asic/out_genus/ASIC_Top_netlist.v}
+    out=asic/out_gls
+fi
 lib=${GLS_LIB:-${PDK_DIR:-$HOME/PDK_GPDK45}/lib/slow_vdd1v0_basiccells.v}
 hex=${HEX_DIR:-fw/build}
-out=asic/out_gls
 xrun=${XRUN:-xrun}
 
 command -v "$xrun" > /dev/null || { echo "ERROR: $xrun not found, asic-gls runs on the school server"; exit 1; }
 [ -f "$netlist" ] || { echo "ERROR: no netlist $netlist, run make asic-genus first"; exit 1; }
 [ -f "$lib" ] || { echo "ERROR: cannot find the cell model $lib (set GLS_LIB or PDK_DIR)"; exit 1; }
+[ -z "$sdf" ] || [ -f "$sdf" ] || { echo "ERROR: no SDF $sdf, run make asic-innovus first"; exit 1; }
 # What the netlist holds: memory black boxes (Data_Memory, Dual_Port_ROM) and SRAM macro instances
 # A word boundary, not a space, after the name: Genus writes some instances as name#( or name on its own line
 n_bb=$(grep -cE '^\s*(Data_Memory|Dual_Port_ROM)\w*\b' "$netlist")
@@ -56,6 +73,38 @@ case "$netlist" in
     *)  netlist_abs=$root/$netlist ;;
 esac
 mkdir -p "$out"
+# Zero delay by default. With SDF: delays and timing checks on, the clock at the layout period, and the checks
+# of ASIC_Top_tb a little later after each edge (TB_SETTLE_NS) because of the clock tree and reset delays
+timing="-nospecify -notimingchecks"
+sdf_top=""
+if [ -n "$sdf" ]; then
+    case "$sdf" in
+        /*) sdf_abs=$sdf ;;
+        *)  sdf_abs=$root/$sdf ;;
+    esac
+    timing="-define TB_HALF_NS=${GLS_HALF:-5.5} -define TB_SETTLE_NS=3"
+    [ "${TCHECKS:-1}" = 0 ] && timing="$timing -notimingchecks"
+    printf '%s\n' "// Written by asic/gls/run.sh: annotates the SDF of the routed design" "\`timescale 1ns / 1ps" \
+        "module gls_sdf;" \
+        "    initial \$sdf_annotate(\"$sdf_abs\", ASIC_Top_tb.dut, , \"sdf_annotate.log\", \"MAXIMUM\");" \
+        "endmodule" > "$out/sdf_annotate.v"
+    sdf_top="sdf_annotate.v -top gls_sdf"
+fi
+saif_top=""
+if [ "${SAIF:-0}" = 1 ]; then
+    printf '%s\n' "// Written by asic/gls/run.sh: switching activity of the netlist for asic-power" "\`timescale 1ns / 1ps" \
+        "module gls_saif;" \
+        "    initial begin" \
+        "        \$set_toggle_region(ASIC_Top_tb.dut);" \
+        "        \$toggle_start;" \
+        "    end" \
+        "    final begin" \
+        "        \$toggle_stop;" \
+        "        \$toggle_report(\"ASIC_Top.saif\", 1.0e-9, \"ASIC_Top_tb.dut\");" \
+        "    end" \
+        "endmodule" > "$out/saif_dump.v"
+    saif_top="saif_dump.v -top gls_saif"
+fi
 # The netlist of ASIC_Top has no parameters left, the memories load these names from the run folder
 for f in firmware_imem.hex firmware_dmem.hex app_firmware.hex; do
     [ -f "$hex/$f" ] && cp "$hex/$f" "$out/$f"
@@ -125,13 +174,20 @@ imem=""
 grep -qE '^[[:space:]]*IMEM[A-Za-z0-9_]*[[:space:]]+imem[[:space:]]*\(' "$netlist" && imem="$root/rtl/mem/IMEM.v"
 
 (cd "$out" && rm -rf xcelium.d xrun.log &&
-    "$xrun" -64bit -sv -define GLS -timescale 1ns/1ps -nospecify -notimingchecks \
+    "$xrun" -64bit -sv -define GLS -timescale 1ns/1ps $timing \
         "$root/dv/tb/ASIC_Top_tb.sv" "$netlist_abs" mem_shim.v \
         "$root/rtl/mem/Data_Memory.v" "$root/rtl/mem/Dual_Port_ROM.v" "$root/rtl/mem/SPI_Flash_ROM.v" "$root/rtl/mem/SPI_Flash_Model.v" $imem $macro "$lib" \
-        -top ASIC_Top_tb -top gls_mem_params -l xrun.log > /dev/null 2>&1)
+        -top ASIC_Top_tb -top gls_mem_params $sdf_top $saif_top -l xrun.log > /dev/null 2>&1)
 
 {
     echo "netlist: $n_bb memory black boxes (RTL models), $n_macro SRAM macros${macro_note:+, $macro_note}"
+    if [ -n "$sdf" ]; then
+        echo "SDF: $sdf, clock period $(awk "BEGIN {print 2 * ${GLS_HALF:-5.5}}") ns, timing checks $([ "${TCHECKS:-1}" = 0 ] && echo off || echo on)"
+        echo "SDF annotation messages: $(grep -cE '\*(W|E),SDF' "$out/xrun.log"), timing violations: $(grep -c 'Timing violation' "$out/xrun.log")"
+    fi
+    if [ "${SAIF:-0}" = 1 ]; then
+        [ -s "$out/ASIC_Top.saif" ] && echo "SAIF: $out/ASIC_Top.saif" || echo "SAIF: not written, see $out/xrun.log"
+    fi
     grep -E '^(ok  :|FAIL:|MACRO ERROR|Boot after|ASIC_Top_tb RESULT)|\*E,|\*F,' "$out/xrun.log" | head -n 30
 } | tee "$out/gls_summary.txt"
 grep -q 'ASIC_Top_tb RESULT: PASS' "$out/xrun.log" || { echo "GLS did not pass, see $out/xrun.log"; exit 1; }

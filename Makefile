@@ -17,11 +17,14 @@
 #   make asic-genus  Genus synthesis of ASIC_Top with GPDK45, school server only (asic/genus/synth.tcl)
 #   make asic-genus-sweep  period sweep 20 12 10 8 7 6 ns plus a run without clock gating (asic/genus/sweep.sh)
 #   make asic-genus-save  copy the text reports of asic-genus, the sweep and asic-gls into asic/reports
-#   make asic-lec    Conformal LEC of ASIC_Top, RTL against the Genus netlist, school server only
-#   make asic-gls    Xcelium gate-level simulation of the netlist with ASIC_Top_tb, school server only
+#   make asic-lec    Conformal LEC of ASIC_Top, RTL against the Genus netlist, school server only.
+#                    G2G=1: the Genus netlist against the routed Innovus netlist
+#   make asic-gls    Xcelium gate-level simulation of the netlist with ASIC_Top_tb, school server only.
+#                    SDF=asic/out_innovus/ASIC_Top.sdf: the routed netlist with delays, SAIF=1 for asic-power
 #   make asic-macro-info  size, pins and area of the school SRAM macro (asic/macro_info.sh)
 #   make asic-innovus  Innovus on ASIC_Top (floorplan to route) after asic-genus, school server only
 #   make asic-sta    Tempus STA of ASIC_Top, SPEF=<file> NETLIST=<file> SDC=<file> for after route
+#   make asic-power  post-layout power (Voltus engine in Innovus), vectorless and from the GLS SAIF
 #   make asic-lec-save, asic-pnr-save, asic-sta-save  copy only the text reports into asic/reports
 #   make clean       remove build output
 # Windows tools are called through WSL interop by absolute path, so PATH doesn't matter.
@@ -43,7 +46,7 @@ RAM_HEX  ?= $(HEX_DIR)/zero.hex
 APP_HEX  ?= $(HEX_DIR)/app.hex
 winpath   = $(shell wslpath -m $(abspath $(1)))
 
-.PHONY: test cov sim-unit sim-core sim-uvm sim-soc sim-ip sim-ram sim-rom rom-images vp fw hex de2 xilinx asic-yosys asic-genus asic-genus-sweep asic-genus-save asic-lec asic-lec-save asic-gls asic-macro-info asic-innovus asic-sta asic-pnr-save asic-sta-save clean
+.PHONY: test cov sim-unit sim-core sim-uvm sim-soc sim-ip sim-ram sim-rom rom-images vp fw hex de2 xilinx asic-yosys asic-genus asic-genus-sweep asic-genus-save asic-lec asic-lec-save asic-gls asic-macro-info asic-innovus asic-sta asic-power asic-pnr-save asic-sta-save clean
 
 test:
 	bash sim/regress.sh
@@ -137,6 +140,13 @@ asic-innovus:
 	@test -f asic/out_innovus/ASIC_Top_pnr.v || { echo "ERROR: Innovus stopped midway, see asic/run_innovus/innovus.log"; exit 1; }
 	@cat asic/out_innovus/reports/pd_checks.rpt asic/out_innovus/reports/slack_summary.txt 2>/dev/null || true
 	@grep -i violations asic/out_innovus/reports/drc.rpt 2>/dev/null || true
+
+# Step 10, after asic-innovus. Reports in asic/out_power (ignored by git), see asic/pnr/power.tcl
+asic-power:
+	@test -d asic/run_innovus/DBS/route.enc.dat || { echo "ERROR: no routed database, run make asic-innovus first"; exit 1; }
+	cd asic/run_innovus && rm -f power.log* power.cmd* && env -u DISPLAY innovus -nowin -batch -files ../pnr/power.tcl -log power.log < /dev/null
+	@cat asic/out_power/steps.txt 2>/dev/null | grep -E "ERROR|FAIL|no SAIF|done" || true
+	@grep -iE "^Total Power|Total Internal|Total Switching|Total Leakage" asic/out_power/*/power.rpt 2>/dev/null || true
 
 # STA stage: pre (Genus netlist) or spef (SPEF=<absolute path>, Tempus runs inside asic/run_sta)
 asic-sta:

@@ -19,6 +19,11 @@
 #                               rtl/mem/ROM_Logic.v and build/rom/rom_images.v (make rom-images, same
 #                               firmware hex as the Genus run)
 #   MEM_RTL="<files>"           extra golden RTL files, empty by default
+#   G2G=1                       netlist against netlist: the Genus netlist (golden) against the routed Innovus
+#                               netlist asic/out_innovus/ASIC_Top_pnr.v (revised, PNR_NETLIST to change it).
+#                               Checks that placement, CTS, hold fixing and ECO kept the function. SRAM, ROM
+#                               and MEM_RTL are not used, sram_2k_macro is a black box on both sides.
+#                               LEC_DIR defaults to asic/out_lec_pnr. Not run yet (P-33)
 #   DRY_RUN=1                   only check the inputs and write the dofile, do not start lec
 #
 # The copy of the netlist and the results stay in LEC_DIR (git ignores asic/out*).
@@ -27,7 +32,13 @@ set -u
 cd "$(dirname "$0")/../.." || { echo "ERROR: cannot change to the repo root"; exit 1; }
 
 SRC_DIR=${SRC_DIR:-asic/out_genus}
-LEC_DIR=${LEC_DIR:-asic/out_lec}
+G2G=${G2G:-0}
+PNR_NETLIST=${PNR_NETLIST:-asic/out_innovus/ASIC_Top_pnr.v}
+if [ "$G2G" = 1 ]; then
+    LEC_DIR=${LEC_DIR:-asic/out_lec_pnr}
+else
+    LEC_DIR=${LEC_DIR:-asic/out_lec}
+fi
 MEM_RTL=${MEM_RTL:-}
 SRAM=${SRAM:-0}
 ROM=${ROM:-0}
@@ -42,6 +53,50 @@ die() { echo "ERROR: $*"; exit 1; }
 [ -f "$LIB_V" ] || die "$LIB_V not found, set PDK_DIR"
 if [ "$DRY_RUN" != 1 ]; then
     command -v lec > /dev/null || die "lec (Conformal) not found, this runs on the school server"
+fi
+
+if [ "$G2G" = 1 ]; then
+    [ -f "$PNR_NETLIST" ] || die "$PNR_NETLIST not found, run make asic-innovus first (or set PNR_NETLIST)"
+    [ "$NETLIST_SRC" -nt "$PNR_NETLIST" ] && echo "WARNING: the Genus netlist is newer than $PNR_NETLIST, run make asic-innovus again"
+    DO=$LEC_DIR/asic_gate2gate.do
+    mkdir -p "$LEC_DIR/reports"
+    cp "$NETLIST_SRC" "$LEC_DIR/ASIC_Top_netlist.v"
+    cp "$PNR_NETLIST" "$LEC_DIR/ASIC_Top_pnr.v"
+    {
+        echo "// Written by asic/lec/run_lec.sh (G2G=1), do not edit. One run, one file."
+        echo "set dofile abort off"
+        echo "read library -both $LIB_V"
+        echo "// sram_2k_macro has no model here: a black box on both sides, the report below must list only it"
+        echo "set undefined cell black_box -noascend -both"
+        echo "read design -golden -verilog $LEC_DIR/ASIC_Top_netlist.v"
+        echo "read design -revised -verilog $LEC_DIR/ASIC_Top_pnr.v"
+        echo "set root module ASIC_Top -both"
+        echo "report black box -both"
+        echo "set flatten model -seq_constant"
+        echo "set flatten model -seq_constant_x_to 0"
+        echo "set flatten model -gated_clock"
+        echo "set system mode lec"
+        echo "set compare effort high"
+        echo "add compared points -all"
+        echo "compare"
+        echo "report compare data -class nonequivalent -verbose > $LEC_DIR/reports/lec_noneq.rpt"
+        echo "report compare data -class abort > $LEC_DIR/reports/lec_abort.rpt"
+        echo "report verification > $LEC_DIR/reports/lec_verification.rpt"
+        echo "report unmapped points > $LEC_DIR/reports/lec_unmapped.rpt"
+        echo "report verification"
+        echo "exit -force"
+    } > "$DO"
+    echo "== Dofile written: $DO (Genus netlist against $PNR_NETLIST)"
+    [ "$DRY_RUN" = 1 ] && { echo "DRY_RUN=1: lec not started"; exit 0; }
+    echo "== Starting lec at $(date '+%H:%M:%S'), log: $LEC_DIR/lec.txt"
+    start=$(date +%s)
+    lec -nogui -dofile "$DO" < /dev/null > "$LEC_DIR/lec.txt" 2>&1 || true
+    echo "== lec finished after $(( ($(date +%s) - start) / 60 )) min"
+    echo "== Result lines (pass needs 0 non-equivalent, 0 abort)"
+    grep -E 'Compare Results|Non-equivalent|Equivalent|Abort|Unmapped|// Error' "$LEC_DIR/lec.txt" | tail -20
+    echo "== Black boxes"
+    grep -n -i 'black box' "$LEC_DIR/lec.txt" | head -12
+    exit 0
 fi
 
 # Golden file list: the same set as asic/genus/synth.tcl (core bus periph crypto top, ASIC_Top.v)
