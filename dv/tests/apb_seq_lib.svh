@@ -88,24 +88,37 @@ class apb_rand_seq extends apb_base_seq;
         super.new(name);
     endfunction
 
+    // Mailbox offsets: the registers 0x00..0x14, the TX (0x80) or RX (0x100) burst buffer, or anywhere.
+    // Buffer words are mostly the first 4, so a word written on one side is often read back on the other
+    function bit [11:0] pick_mbox_off();
+        bit [11:0] off;
+        bit [4:0]  idx;
+        randcase
+            3: idx = $urandom_range(3, 0);
+            1: idx = $urandom_range(31, 0);
+        endcase
+        randcase
+            5: off = 12'h4 * $urandom_range(5, 0);
+            4: off = ($urandom_range(1, 0) ? 12'h100 : 12'h80) + 12'h4 * idx;
+            1: off = 12'h4 * $urandom_range(1023, 0);
+        endcase
+        return off;
+    endfunction
+
     function bit [31:0] pick_addr();
         bit [31:0] base;
         bit [11:0] off;
-        if (app) begin
-            base = MBOXA;
-            randcase
-                9: off = 12'h4 * $urandom_range(3, 0);
-                1: off = 12'h4 * $urandom_range(1023, 4);
-            endcase
-            return base + off;
-        end
+        if (app)
+            return MBOXA + pick_mbox_off();
         randcase
             3: base = GPIO;
             3: base = TMR;
-            3: base = MBOXS;
+            6: base = MBOXS;
             4: base = RAM;
             1: base = NONE + 32'h1000 * $urandom_range(11, 0);
         endcase
+        if (base == MBOXS)
+            return base + pick_mbox_off();
         randcase
             9: off = (base == RAM) ? 12'h4 * $urandom_range(255, 0) : 12'h4 * $urandom_range(3, 0);
             1: off = 12'h4 * $urandom_range(1023, 0);
@@ -125,6 +138,12 @@ class apb_rand_seq extends apb_base_seq;
                 3: t.strb = 4'hF;
                 1: t.strb = $urandom_range(14, 0);
             endcase
+            // BLEN: mostly a length near the valid range 1..32, so bursts are really sent
+            if (t.addr == (app ? MBOXA : MBOXS) + 32'h10)
+                randcase
+                    4: t.data = $urandom_range(34, 0);
+                    1: ;
+                endcase
             finish_item(t);
         end
     endtask
@@ -214,6 +233,39 @@ class apb_periph_seq extends apb_base_seq;
         check(d == 32'hBEEF_0001, $sformatf("Secure got %08h, expected beef0001", d));
         wait_cycles(1);
         check(sb.mbox_irq_s === 1'b0, "Secure side irq still high after reading IN");
+
+        // Burst both ways with the interrupt lines (IRQ_EN bit1). First release any burst left
+        wr(1'b0, MBOXS + 'h14, 32'h0);
+        wr(1'b1, MBOXA + 'h14, 32'h0);
+        wr(1'b0, MBOXS + 'hC, 32'h2);
+        wr(1'b1, MBOXA + 'hC, 32'h2);
+        wr(1'b0, MBOXS + 'h80, 32'hCAFE_0000);
+        wr(1'b0, MBOXS + 'h84, 32'hCAFE_0001);
+        wr(1'b0, MBOXS + 'h88, 32'h1122_3344);
+        wr(1'b0, MBOXS + 'h88, 32'hAABB_CCDD, 4'b0101);     // byte lanes 0 and 2 only
+        wr(1'b0, MBOXS + 'h10, 32'd3);
+        wait_cycles(1);
+        check(sb.mbox_irq_a === 1'b1, "App side irq low with a burst waiting");
+        check(sb.mbox_irq_s === 1'b0, "Secure side irq high with no burst for it");
+        // While BOUT_FULL a second BLEN and a TX write are ignored
+        wr(1'b0, MBOXS + 'h10, 32'd5);
+        wr(1'b0, MBOXS + 'h84, 32'h0000_0000);
+        rd(1'b1, MBOXA + 'h10, d);
+        check(d == 32'd3, $sformatf("App BLEN = %0d, expected 3 (BLEN while BOUT_FULL must be ignored)", d));
+        rd(1'b1, MBOXA + 'h104, d);
+        check(d == 32'hCAFE_0001, $sformatf("App burst word 1 = %08h, expected cafe0001", d));
+        rd(1'b1, MBOXA + 'h108, d);
+        check(d == 32'h11BB_33DD, $sformatf("App burst word 2 = %08h, expected 11bb33dd (byte strobes)", d));
+        wr(1'b1, MBOXA + 'h14, 32'h0);
+        wait_cycles(1);
+        check(sb.mbox_irq_a === 1'b0, "App side irq still high after BACK");
+        wr(1'b1, MBOXA + 'h80, 32'h0BAD_F00D);
+        wr(1'b1, MBOXA + 'h10, 32'd1);
+        wait_cycles(1);
+        check(sb.mbox_irq_s === 1'b1, "Secure side irq low with a burst waiting");
+        wr(1'b0, MBOXS + 'h14, 32'h0);
+        wait_cycles(1);
+        check(sb.mbox_irq_s === 1'b0, "Secure side irq still high after BACK");
 
         // Both sides at once for a while: the scoreboard checks the same-edge cases
         `uvm_info("APB_SEQ", $sformatf("directed checks done, %0d errors", n_errors), UVM_LOW)

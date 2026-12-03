@@ -13,6 +13,12 @@
 //   - Mailbox: OUT is ignored while OUT_FULL, reading IN clears IN_FULL, IRQ_EN (2 bits) needs PSTRB[0].
 //     A send and a read of the same slot on one edge: the send wins (it is later in the RTL always
 //     block), whatever order the two monitors deliver them in
+//   - Mailbox bursts (N-47): STATUS bit2 BIN_FULL, bit3 BOUT_FULL. BLEN = n (1 to 32, upper bits 0, PSTRB
+//     not looked at) sends a burst unless BOUT_FULL, a read gives n of the burst waiting for me or 0. Any
+//     write to BACK releases the burst I received. The TX buffer (0x80..0xFF) takes byte writes unless
+//     BOUT_FULL and reads 0, the RX buffer (0x100..0x17F) reads the other side's TX buffer. BOUT_FULL and
+//     the buffer are those before the edge, so a BACK and a BLEN on one edge: the BLEN is ignored if the
+//     flag was set before the edge, and wins over the BACK if it was clear
 //   - RAM model: byte strobes, keeps its content over a reset
 //   - offsets that are not registers read 0, windows without a slave give PSLVERR and read 0
 `uvm_analysis_imp_decl(_secure)
@@ -35,11 +41,15 @@ class apb_scoreboard extends uvm_component;
         bit [31:0]   m2a_data, a2m_data;
         bit          m2a_full, a2m_full;
         bit [1:0]    s_irq_en, a_irq_en;
+        bit [31:0]   m2a_buf[32], a2m_buf[32];
+        bit          m2a_bfull, a2m_bfull;
+        bit [5:0]    m2a_blen, a2m_blen;
     } state_t;
 
     state_t      cur, snap;
     time         snap_edge = -1;
     bit          m2a_sent, a2m_sent;   // a send was accepted on snap_edge
+    bit          m2a_bsent, a2m_bsent; // a burst was sent on snap_edge
     bit [31:0]   ram[256];
     time         period;
     bit          gpio_in_used;      // gpio_i went non-zero since the reset: DATA_IN/IRQ_STAT not predicted
@@ -123,6 +133,8 @@ class apb_scoreboard extends uvm_component;
             snap_edge = t.done_time;
             m2a_sent  = 1'b0;
             a2m_sent  = 1'b0;
+            m2a_bsent = 1'b0;
+            a2m_bsent = 1'b0;
         end
         exp = 32'h0;
         case (slave)
@@ -173,9 +185,22 @@ class apb_scoreboard extends uvm_component;
                 case (off)
                     12'h000: exp = app ? snap.a2m_data : snap.m2a_data;
                     12'h004: exp = app ? snap.m2a_data : snap.a2m_data;
-                    12'h008: exp = app ? {30'b0, snap.a2m_full, snap.m2a_full} : {30'b0, snap.m2a_full, snap.a2m_full};
+                    12'h008: exp = app ? {28'b0, snap.a2m_bfull, snap.m2a_bfull, snap.a2m_full, snap.m2a_full}
+                                       : {28'b0, snap.m2a_bfull, snap.a2m_bfull, snap.m2a_full, snap.a2m_full};
                     12'h00C: exp = {30'b0, app ? snap.a_irq_en : snap.s_irq_en};
-                    default: exp = 32'h0;
+                    12'h010: begin
+                        if (app)
+                            exp = snap.m2a_bfull ? {26'b0, snap.m2a_blen} : 32'h0;
+                        else
+                            exp = snap.a2m_bfull ? {26'b0, snap.a2m_blen} : 32'h0;
+                    end
+                    default: begin
+                        // RX buffer: the other side's TX buffer. TX buffer and other offsets read 0
+                        if (off[11:7] == 5'b00010)
+                            exp = app ? snap.m2a_buf[off[6:2]] : snap.a2m_buf[off[6:2]];
+                        else
+                            exp = 32'h0;
+                    end
                 endcase
                 if (!t.is_write && off == 12'h004) begin
                     if (app && !m2a_sent)
@@ -200,6 +225,33 @@ class apb_scoreboard extends uvm_component;
                         cur.a_irq_en = t.data[1:0];
                     else
                         cur.s_irq_en = t.data[1:0];
+                end
+                // BACK releases the burst I received, unless the sender sent a new one on this edge
+                if (t.is_write && off == 12'h014) begin
+                    if (app && !m2a_bsent)
+                        cur.m2a_bfull = 1'b0;
+                    if (!app && !a2m_bsent)
+                        cur.a2m_bfull = 1'b0;
+                end
+                if (t.is_write && off[11:7] == 5'b00001)
+                    for (int b = 0; b < 4; b++)
+                        if (t.strb[b]) begin
+                            if (app && !snap.a2m_bfull)
+                                cur.a2m_buf[off[6:2]][8*b +: 8] = t.data[8*b +: 8];
+                            if (!app && !snap.m2a_bfull)
+                                cur.m2a_buf[off[6:2]][8*b +: 8] = t.data[8*b +: 8];
+                        end
+                if (t.is_write && off == 12'h010 && t.data[31:6] == 26'b0 && t.data[5:0] != 6'd0 && t.data[5:0] <= 6'd32) begin
+                    if (app && !snap.a2m_bfull) begin
+                        cur.a2m_blen  = t.data[5:0];
+                        cur.a2m_bfull = 1'b1;
+                        a2m_bsent     = 1'b1;
+                    end
+                    if (!app && !snap.m2a_bfull) begin
+                        cur.m2a_blen  = t.data[5:0];
+                        cur.m2a_bfull = 1'b1;
+                        m2a_bsent     = 1'b1;
+                    end
                 end
             end
             3: begin
