@@ -44,29 +44,24 @@ def syscsr():
 
 
 def peripherals():
-    p = Page("08 Secure Peripherals and Interrupts", 1560, 760)
-    p.group("Ngoại vi Secure (rtl/periph, khe APB 1, 4, 5, 6)", 20, 20, 1520, 720, "bus")
-    uart = p.block("UART0 (+0x1000)", "8N1, lấy mẫu 16x, FIFO 8 byte. Ngắt RX_VALID hoặc TX_IDLE", 60, 100, 240, 70, "per")
-    wdt = p.block("WDT (+0x4000)", "LOAD, KICK key 0x5A5A_0002, reset khi hết giờ, cờ báo trước khi COUNT <= LOAD/2", 60, 260, 240, 100, "per")
-    mb = p.block("Mailbox, phía Secure (+0x6000)", "mbox_irq_s khi có từ hoặc burst đang chờ (IRQ_EN)", 60, 440, 240, 80, "per")
-    plic = p.block("PLIC-lite (+0x5000)", "8 nguồn mức, chỉ số nhỏ nhất thắng. Claim, Complete. Nguồn 0 UART0, 1 WDT báo trước, 3 Mailbox, 2 và 4-7 trống", 520, 200, 280, 150, "per")
+    p = Page("08 Secure Peripherals and Interrupts", 1560, 900)
+    p.group("Ngoại vi Secure (rtl/periph, khe APB 1, 4, 5, 6)", 20, 20, 1520, 860, "bus")
+    uart = p.block("UART0 (+0x1000)", "8N1, lấy mẫu 16x, FIFO 8 byte. Ngắt RX_VALID hoặc TX_IDLE", 60, 100, 250, 70, "per")
+    wdt = p.block("WDT (+0x4000)", "LOAD, KICK key 0x5A5A_0002, reset khi hết giờ, cờ báo trước khi COUNT <= LOAD/2", 60, 230, 250, 100, "per")
+    sysc = p.block("SYSCSR", "RST_CAUSE bit 1: WDT", 60, 390, 250, 60, "sys")
+    mb = p.block("Mailbox, phía Secure (+0x6000)", "mbox_irq_s khi có từ hoặc burst đang chờ (IRQ_EN)", 60, 510, 250, 80, "per")
+    plic = p.block("PLIC-lite (+0x5000)", "8 nguồn mức, chỉ số nhỏ nhất thắng. Claim, Complete. Nguồn 0 UART0, 1 WDT báo trước, 3 Mailbox, 2 và 4-7 trống", 520, 100, 290, 640, "per")
     core = p.block("Lõi Secure", "mip.MEIP (irq_ext). Không có ngắt timer (TIMER0 đã bỏ)", 1060, 100, 260, 80, "core")
     wfi = p.block("Ngủ trên WFI", "Sau khi nhả lõi Main, lõi Secure ngủ. UART0 rảnh, WDT báo trước, Mailbox đánh thức. Xung nhịp lõi dừng khi CORE_CLOCK_GATE = 1", 1060, 250, 260, 120, "sys")
-    sysc = p.block("SYSCSR", "RST_CAUSE bit 1: WDT", 1060, 440, 260, 60, "sys")
-    amb = p.block("Mailbox, phía Normal (0x4000_3000 trên bus Normal)", "irq_a vào irq_ext của lõi Main, cùng UART1 và GPIO1", 1060, 570, 260, 90, "per")
-    ex = p.px(plic, 0) - 50 / 1.3
-    p.wire(uart, plic, "Nguồn 0", "irq", pts=[(ex, p.py(uart, 0.5)), (ex, p.py(plic, 0.2))], exit=("1", "0.5"), entry=("0", "0.2"))
-    p.wire(wdt, plic, "Nguồn 1", "irq", pts=[(ex, p.py(wdt, 0.5)), (ex, p.py(plic, 0.5))], exit=("1", "0.5"), entry=("0", "0.5"))
-    p.wire(mb, plic, "Nguồn 3", "irq", pts=[(ex, p.py(mb, 0.5)), (ex, p.py(plic, 0.8))], exit=("1", "0.5"), entry=("0", "0.8"))
-    ex2 = p.px(core, 0) - 60 / 1.3
-    p.wire(plic, core, "irq_ext", "irq", pts=[(ex2, p.py(plic, 0.5)), (ex2, p.py(core, 0.5))], exit=("1", "0.5"), entry=("0", "0.5"))
-    p.wire(core, wfi, "wfi_sleep", "sys", exit=("0.5", "1"), entry=("0.5", "0"), dashed=True)
-    low = p.py(mb, 1) + 30 / 1.25
-    p.wire(wdt, sysc, "wdt_rst_req khi hết giờ", "sys", pts=[(p.px(wdt, 1) + 30 / 1.3, p.py(wdt, 0.85)), (p.px(wdt, 1) + 30 / 1.3, p.py(plic, 1) + 40 / 1.25),
-                                                            (p.px(sysc, 0) - 50 / 1.3, p.py(plic, 1) + 40 / 1.25), (p.px(sysc, 0) - 50 / 1.3, p.py(sysc, 0.5))],
-           exit=("1", "0.85"), entry=("0", "0.5"))
-    p.wire(mb, amb, "Từ và burst hai chiều", "mem", pts=[(p.px(mb, 0.5), p.py(amb, 0.5)), ], exit=("0.5", "1"), entry=("0", "0.5"), dashed=True)
-    p.text("Thế giới Normal có UART1, GPIO1, TIMER1 và Mailbox riêng (trang 09). TIMER1 vào irq_timer của lõi Main, các nguồn còn lại OR vào irq_ext.", 380, 680, 640, 40, 11)
+    amb = p.block("Mailbox, phía Normal (0x4000_3000 trên bus Normal)", "irq_a vào irq_ext của lõi Main, cùng UART1 và GPIO1", 1060, 700, 260, 90, "per")
+    p.wire(uart, plic, "Nguồn 0", "irq")
+    p.wire(wdt, plic, "Nguồn 1: báo trước", "irq")
+    p.wire(mb, plic, "Nguồn 3", "irq")
+    p.wire(plic, core, "irq_ext", "irq")
+    p.wire(core, wfi, "wfi_sleep", "sys", dashed=True)
+    p.wire(wdt, sysc, "wdt_rst_req khi hết giờ", "sys")
+    p.wire(mb, amb, "Từ và burst hai chiều", "mem", exit=("0.5", "1"), entry=("0", "0.5"), dashed=True)
+    p.text("Thế giới Normal có UART1, GPIO1, TIMER1 và Mailbox riêng (trang 09). TIMER1 vào irq_timer của lõi Main, các nguồn còn lại OR vào irq_ext.", 60, 810, 800, 40, 11)
     return p
 
 

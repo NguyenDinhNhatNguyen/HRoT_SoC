@@ -57,5 +57,5 @@ Biến môi trường `DRAWIO` đặt đường dẫn tới `draw.io.exe` nếu 
 
 - Vẽ lại ngày 04/12/2026 theo RTL `4da23c8` (có reset SPI của Phát) và firmware `secure_boot.c` ở `bd8ccb7`. Lưu đồ trang 11, 12, 16 bám firmware của Phát, khi anh ấy đổi cần đối chiếu lại.
 - Số liệu trong sơ đồ (địa chỉ, mã `SB_*`, số kiểm tra, số chu kỳ) lấy từ file nguồn ở cột "Nguồn", không có số đo mới. Số chu kỳ Ascon ở trang 13 lấy từ `SoC_App_tb`.
-- Khoảng cách và vị trí được giãn bằng hằng `SX`, `SY` trong `gen/dlib.py` (vị trí và kích thước nhóm nhân hệ số, kích thước khối giữ nguyên, khối tự cao thêm khi chữ dài). Dây nối dùng hàm `px`, `py` để điểm uốn khớp mép khối. Bố cục kiểm bằng ảnh xuất từ draw.io Desktop, trang 08 còn một chỗ dây cắt nhau, các trang 03, 09, 13, 16 chỉ còn đường thẳng hoặc gấp một lần.
+- Khoảng cách và vị trí được giãn bằng hằng `SX`, `SY` trong `gen/dlib.py` (vị trí và kích thước nhóm nhân hệ số, kích thước khối giữ nguyên, khối tự cao thêm khi chữ dài). Dây nối dùng hàm `px`, `py` để điểm uốn khớp mép khối. Bố cục kiểm bằng ảnh xuất từ draw.io Desktop, các trang 03, 08, 09, 13, 16 chỉ còn đường thẳng hoặc gấp một lần.
 - Chưa thử trên board nào, nên trang 19 và 21 chỉ mô tả cách nối và kiểm.
