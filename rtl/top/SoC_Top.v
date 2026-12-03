@@ -19,9 +19,10 @@
 //    The CPU is the only master of this bus.
 //  - App: App Core fetching from the IMEM + its own RAM and APB peripherals. No path onto the Master bus
 //      0x1000_0000 App RAM 4 KB, 0x4000_0000 UART1, 0x4000_1000 GPIO1, 0x4000_2000 TIMER1,
-//      0x4000_3000 Mailbox (App side). Anything else answers an error and traps the App Core
-//  - Bridges between the worlds: IMEM (Master writes while the App is held), Mailbox (one word each way),
-//    and Boot Guard in SYSCSR (Master locks the App out and clears its RAM and IMEM)
+//      0x4000_3000 Mailbox (App side), 0x4000_4000 SPI. Anything else answers an error and traps the App Core
+//  - Bridges between the worlds: IMEM and the two Firewalls (App RAM, SPI), which the Master reaches only while
+//    the App is held, Mailbox (a word or a burst each way), and Boot Guard in SYSCSR (Master locks the App out
+//    and clears its RAM and IMEM)
 module SoC_Top #(
     parameter BOOT_HEX = "../fw/build/firmware_imem.hex",   // secure_boot .text (fw/CMakeLists.txt)
     parameter RAM_HEX  = "../fw/build/firmware_dmem.hex",   // .rodata/.data, word 0 = 0x1000_0000
@@ -108,7 +109,7 @@ module SoC_Top #(
     wire [31:0] bus_err_addr;
 
     wire        axi_req_valid = master_data_we | master_data_re;
-    wire        axi_req_ready, axi_resp_valid;
+    wire        axi_resp_valid;
     wire [31:0] axi_resp_rdata;
 
     assign master_resp_valid = axi_resp_valid;
@@ -125,7 +126,7 @@ module SoC_Top #(
         .req_addr(master_data_addr),
         .req_wdata(master_data_wdata),
         .req_wstrb(master_data_wstrb),
-        .req_ready(axi_req_ready),
+        .req_ready(),
         .resp_valid(axi_resp_valid),
         .resp_rdata(axi_resp_rdata),
         .err_valid(bus_err),
@@ -215,8 +216,7 @@ module SoC_Top #(
                     .S_AXI_WVALID(M_AXI_WVALID & sel_w[k]),   .S_AXI_WREADY(s_wready[k]),   .S_AXI_WDATA(M_AXI_WDATA),
                     .S_AXI_BVALID(s_bvalid[k]),               .S_AXI_BREADY(M_AXI_BREADY),
                     .S_AXI_ARVALID(M_AXI_ARVALID & sel_r[k]), .S_AXI_ARREADY(s_arready[k]), .S_AXI_ARADDR(M_AXI_ARADDR),
-                    .S_AXI_RVALID(s_rvalid[k]),               .S_AXI_RREADY(M_AXI_RREADY),  .S_AXI_RDATA(s_rdata[k]),
-                    .digest_out(), .done_out(), .busy_out()
+                    .S_AXI_RVALID(s_rvalid[k]),               .S_AXI_RREADY(M_AXI_RREADY),  .S_AXI_RDATA(s_rdata[k])
                 );
                 assign s_bresp[k] = 2'b00;
                 assign s_rresp[k] = 2'b00;
@@ -355,7 +355,7 @@ module SoC_Top #(
     );
 
     // PLIC-lite sources: 0 UART0, 1 WDT warning (wakes the Secure core in time to kick, P-38), 2 unused,
-    // 3 Mailbox (a word from the App is waiting)
+    // 3 Mailbox (a word or a burst from the App is waiting)
     PLIC plic (
         .clk(clk), .reset(sys_rst), .src({4'b0, mbox_irq_s, 1'b0, wdt_warn, uart0_irq}), .irq(plic_irq),
         .PADDR(PADDR[11:0]), .PSEL(psel_s[5]), .PENABLE(PENABLE), .PWRITE(PWRITE),
@@ -406,7 +406,7 @@ module SoC_Top #(
     // ---------------- AXI4-Lite bus of the App world, one master: the App Core ----------------
     //      0x1000_0000 : App RAM 4 KB
     //      0x4000_0000 : AXI-to-APB bridge: UART1, GPIO1 (0x4000_1000), TIMER1 (0x4000_2000),
-    //                    Mailbox (0x4000_3000), above: SLVERR
+    //                    Mailbox (0x4000_3000), SPI (0x4000_4000), above: SLVERR
     //      elsewhere   : DECERR
     // The whole bus is held in reset with the App Core, so a transaction cut by Boot Guard leaves nothing behind
     wire        A_AXI_AWVALID, A_AXI_AWREADY, A_AXI_WVALID, A_AXI_WREADY;
@@ -621,20 +621,26 @@ module SoC_Top #(
     // the App Core at 0x4000_4000 once it is released. The flash is outside SoC_Top, on the four SPI pins
     wire        sp_wen;
     wire [31:0] sp_waddr, sp_wdata, sp_raddr;
-    wire [3:0]  sp_wstrb;
     wire [31:0] spi_rdata;
 
     Firewall spi_firewall (
         .held(app_rst), .zero_busy(1'b0),
         .reg_wen(reg_wen[7]), .reg_waddr(reg_waddr[7]), .reg_wdata(reg_wdata[7]), .reg_wstrb(reg_wstrb[7]),
         .reg_raddr(reg_raddr[7]), .reg_rdata(reg_rdata[7]), .werr(spifw_werr), .rerr(spifw_rerr),
-        .ram_wen(sp_wen), .ram_waddr(sp_waddr), .ram_wdata(sp_wdata), .ram_wstrb(sp_wstrb),
+        .ram_wen(sp_wen), .ram_waddr(sp_waddr), .ram_wdata(sp_wdata), .ram_wstrb(),
         .ram_raddr(sp_raddr), .ram_rdata(spi_rdata)
     );
 
+    // No SPI state crosses between the worlds: one reset cycle when the App Core is released and again when it is
+    // held, so neither core sees the CS, CLKDIV or RX bytes left by the other one
+    reg         app_rst_q;
+    always @(posedge clk)
+        app_rst_q <= app_rst;
+    wire        spi_rst = sys_rst | (app_rst ^ app_rst_q);
+
     wire        spi_app_wr = app_psel_s[4] & A_PENABLE & A_PWRITE;
     SPI spi (
-        .clk(clk), .rst(sys_rst),
+        .clk(clk), .rst(spi_rst),
         .wen(app_rst ? sp_wen : spi_app_wr),
         .waddr(app_rst ? sp_waddr[11:0] : A_PADDR[11:0]),
         .wdata(app_rst ? sp_wdata : A_PWDATA),

@@ -71,7 +71,9 @@ Bộ điều khiển một flash, mode 0 (SCK nghỉ ở mức thấp, MOSI đ�
 | `0x10` | STATUS | RO | bit0 `BUSY` |
 | `0x14` | CLKDIV | RW | [7:0] nửa chu kỳ SCK là `CLKDIV + 1` chu kỳ clk, reset 5 |
 
-Mặt tiền flash trên chip trả lời chậm 3 chu kỳ clk sau mỗi cạnh SCK và MISO còn qua hai tầng đồng bộ, nên nửa chu kỳ SCK phải từ 6 chu kỳ clk, tức `CLKDIV` từ 5. Flash thật chịu được nhanh hơn (tới 50 MHz với W25Q32FV).
+Ngoài reset hệ thống, SPI còn được reset một chu kỳ mỗi lần lõi App được nhả và mỗi lần lõi App bị giữ lại (từ 03/12). Vì vậy CS, CLKDIV và các byte nhận cuối cùng của vùng này không sang được vùng kia.
+
+Mô hình flash (`SPI_Flash_Model`, ngoài `SoC_Top`) trả lời chậm 3 chu kỳ clk sau mỗi cạnh SCK và MISO còn qua hai tầng đồng bộ, nên nửa chu kỳ SCK phải từ 6 chu kỳ clk, tức `CLKDIV` từ 5. Flash thật chịu được nhanh hơn (tới 50 MHz với W25Q32FV).
 
 ## WDT (`0x4000_4000`)
 
