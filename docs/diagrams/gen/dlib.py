@@ -55,6 +55,7 @@ class Page:
         st = (f"rounded=0;whiteSpace=wrap;html=1;fillColor={f};strokeColor={s};strokeWidth=2;"
               f"verticalAlign=top;fontSize={size};fontColor=#1F2937;{'dashed=1;' if dashed else ''}{FONT}")
         i = self._id(key)
+        self.geo[i] = (x, y, w, h)
         self.cells.append(f'<mxCell id="{i}" value={quoteattr("<b>%s</b>" % title)} style={quoteattr(st)} vertex="1" parent="1">'
                           f'<mxGeometry x="{x}" y="{y}" width="{w}" height="{h}" as="geometry"/></mxCell>')
         return i
@@ -75,6 +76,11 @@ class Page:
         self.cells.append(f'<mxCell id="{i}" value={quoteattr(label)} style={quoteattr(st)} vertex="1" parent="1">'
                           f'<mxGeometry x="{x}" y="{y}" width="{w}" height="{h}" as="geometry"/></mxCell>')
         return i
+
+    def cx(self, g, w):
+        """unscaled x of a block of width w (real size) that is centred horizontally in group g"""
+        x, y, gw, gh = self.geo[g]
+        return (x + (gw - w) / 2.0) / SX
 
     def px(self, i, f):
         """x, in the unscaled coordinates that wire points use, at fraction f of the width of block i"""
@@ -138,23 +144,72 @@ class Page:
                           f'<mxGeometry x="{x}" y="{y}" width="{w}" height="{h}" as="geometry"/></mxCell>')
         return i
 
-    def wire(self, a, b, label="", kind="n", pts=None, exit=None, entry=None, dashed=None, key=None, width=2):
+    def wire(self, a, b, label="", kind="n", pts=None, exit=None, entry=None, dashed=None, key=None, width=2, lpos=None):
         color, dflt = WIRE[kind]
         dash = dflt if dashed is None else dashed
+        ga, gb = self.geo.get(a), self.geo.get(b)
+        if not pts and ga and gb:
+            exit, entry = self._straight(ga, gb, exit, entry)
+        pl = [list(self._p(*q)) for q in pts] if pts else []
+        if pl and ga and exit:
+            fx, fy = float(exit[0]), float(exit[1])
+            if fx in (0.0, 1.0):
+                pl[0][1] = ga[1] + fy * ga[3]
+            elif fy in (0.0, 1.0):
+                pl[0][0] = ga[0] + fx * ga[2]
+        if pl and gb and entry:
+            fx, fy = float(entry[0]), float(entry[1])
+            if fx in (0.0, 1.0):
+                pl[-1][1] = gb[1] + fy * gb[3]
+            elif fy in (0.0, 1.0):
+                pl[-1][0] = gb[0] + fx * gb[2]
         st = (f"edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=classic;strokeColor={color};strokeWidth={width};"
               f"fontSize=12;fontStyle=1;fontColor=#1F2937;labelBackgroundColor=#FFFFFF;spacing=6;{FONT}{'dashed=1;' if dash else ''}")
         if exit:
-            st += "exitX=%s;exitY=%s;exitDx=0;exitDy=0;" % exit
+            st += "exitX=%s;exitY=%s;exitDx=0;exitDy=0;" % (exit[0], exit[1])
         if entry:
-            st += "entryX=%s;entryY=%s;entryDx=0;entryDy=0;" % entry
+            st += "entryX=%s;entryY=%s;entryDx=0;entryDy=0;" % (entry[0], entry[1])
         i = self._id(key)
-        g = '<mxGeometry relative="1" as="geometry">'
-        if pts:
-            g += '<Array as="points">' + "".join('<mxPoint x="%s" y="%s"/>' % self._p(*q) for q in pts) + "</Array>"
+        g = '<mxGeometry %srelative="1" as="geometry">' % ('x="%s" ' % lpos if lpos is not None else "")
+        if pl:
+            g += '<Array as="points">' + "".join('<mxPoint x="%d" y="%d"/>' % (round(q[0]), round(q[1])) for q in pl) + "</Array>"
         g += "</mxGeometry>"
         self.cells.append(f'<mxCell id="{i}" value={quoteattr(label)} style={quoteattr(st)} edge="1" parent="1" '
                           f'source="{a}" target="{b}">{g}</mxCell>')
         return i
+
+    @staticmethod
+    def _straight(ga, gb, exit, entry):
+        """Pick the sides and slide the anchors so a wire between two facing blocks is one straight line whenever the
+        blocks overlap across the wire. Anchors given with a fraction other than 0.5 are left as they are."""
+        ax, ay, aw, ah = ga
+        bx, by, bw, bh = gb
+        if exit is None and entry is None:
+            if bx >= ax + aw - 2:
+                exit, entry = (1, 0.5), (0, 0.5)
+            elif bx + bw <= ax + 2:
+                exit, entry = (0, 0.5), (1, 0.5)
+            elif by >= ay + ah - 2:
+                exit, entry = (0.5, 1), (0.5, 0)
+            elif by + bh <= ay + 2:
+                exit, entry = (0.5, 0), (0.5, 1)
+        if not (exit and entry):
+            return exit, entry
+        e = [float(exit[0]), float(exit[1])]
+        n = [float(entry[0]), float(entry[1])]
+        if e[0] in (0.0, 1.0) and n[0] in (0.0, 1.0) and e[0] != n[0] and e[1] == 0.5 and n[1] == 0.5:
+            lo, hi = max(ay, by), min(ay + ah, by + bh)
+            if hi - lo >= 12:
+                cb, ca = by + bh / 2.0, ay + ah / 2.0
+                y = cb if ay + 6 <= cb <= ay + ah - 6 else (ca if by + 6 <= ca <= by + bh - 6 else (lo + hi) / 2.0)
+                return (e[0], round((y - ay) / ah, 4)), (n[0], round((y - by) / bh, 4))
+        if e[1] in (0.0, 1.0) and n[1] in (0.0, 1.0) and e[1] != n[1] and e[0] == 0.5 and n[0] == 0.5:
+            lo, hi = max(ax, bx), min(ax + aw, bx + bw)
+            if hi - lo >= 12:
+                cb, ca = bx + bw / 2.0, ax + aw / 2.0
+                x = cb if ax + 6 <= cb <= ax + aw - 6 else (ca if bx + 6 <= ca <= bx + bw - 6 else (lo + hi) / 2.0)
+                return (round((x - ax) / aw, 4), e[1]), (round((x - bx) / bw, 4), n[1])
+        return (e[0], e[1]), (n[0], n[1])
 
     def xml(self, idx):
         head = (f'<diagram id="p{idx}" name={quoteattr(self.name)}><mxGraphModel dx="1400" dy="800" grid="0" gridSize="10" '
