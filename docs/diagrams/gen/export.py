@@ -15,12 +15,12 @@ from dlib import write  # noqa: E402
 
 DRAWIO = os.environ.get("DRAWIO", "C:/Program Files/draw.io/draw.io.exe")
 REGISTRY = [
-    ("pg_arch1", "overview"), ("pg_arch2", "memory_map"), ("pg_arch1", "bus_fabric"), ("pg_arch2", "master_core"),
-    ("pg_arch2", "dma_sha"), ("pg_arch3", "boot_verifier"), ("pg_arch3", "syscsr"), ("pg_arch3", "peripherals"),
-    ("pg_arch3", "app_world"), ("pg_arch3", "security_arch"),
-    ("pg_flow1", "secure_boot_flow"), ("pg_flow2", "tamper_flow"), ("pg_flow2", "check_fsm"), ("pg_flow3", "dma_fsm"),
-    ("pg_flow2", "bus_flow"), ("pg_flow2", "irq_flow"), ("pg_flow2", "reset_flow"), ("pg_flow3", "verif_flow"),
-    ("pg_arch4", "pmod_j2"), ("pg_arch4", "vp_arch"), ("pg_arch4", "fpga_testbed"),
+    ("pg_two1", "overview"), ("pg_two1", "memory_map"), ("pg_two1", "bus_fabric"), ("pg_arch2", "master_core"),
+    ("pg_two1", "firewall"), ("pg_two1", "spi_flash"), ("pg_two2", "syscsr"), ("pg_two2", "peripherals"),
+    ("pg_two1", "app_world"), ("pg_two2", "security_arch"),
+    ("pg_two3", "secure_boot_flow"), ("pg_two3", "tamper_flow"), ("pg_two2", "mailbox_flow"), ("pg_two2", "firewall_flow"),
+    ("pg_two3", "bus_flow"), ("pg_two3", "irq_flow"), ("pg_two3", "reset_flow"), ("pg_two3", "verif_flow"),
+    ("pg_arch4", "pmod_j2"), ("pg_two2", "vp_arch"), ("pg_two2", "fpga_testbed"),
 ]
 
 pages = [getattr(importlib.import_module(m), f)() for m, f in REGISTRY]
