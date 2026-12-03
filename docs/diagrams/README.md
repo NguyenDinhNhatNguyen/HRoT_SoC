@@ -11,7 +11,7 @@ File `HRoT_SoC_Diagrams.drawio` gồm 21 trang, mở bằng [draw.io](https://ap
 | 03 | `03_secure_bus_fabric.png` | AXI4-Lite Master, giải mã 9 slave, cầu APB, bắt lỗi bus | Bus và kết nối | `SoC_Top.v`, `rtl/bus/` |
 | 04 | `04_master_core.png` | Pipeline 5 tầng, Hazard, Forwarding, CSR_Unit, ngắt, `data_err`, WFI | Lõi RISC-V | `rtl/top/RISCV_Core.v`, `rtl/core/` |
 | 05 | `05_firewall.png` | Firewall: `held`, `zero_busy`, cổng thanh ghi RAM App và SPI, bảng quyết định | Cách ly hai thế giới | `rtl/bus/Firewall.v`, `SoC_Top.v` |
-| 06 | `06_spi_and_flash.png` | SPI: thanh ghi, chủ thanh ghi, 4 chân, `SPI_Flash_ROM`, giới hạn `CLKDIV` | Flash và khởi động | `rtl/periph/SPI.v`, `rtl/mem/SPI_Flash_ROM.v` |
+| 06 | `06_spi_and_flash.png` | SPI: thanh ghi, chủ thanh ghi, reset mỗi lần nhả hay giữ lõi Main (Phát, 04/12), 4 chân, `SPI_Flash_ROM`, giới hạn `CLKDIV` | Flash và khởi động | `rtl/periph/SPI.v`, `rtl/mem/SPI_Flash_ROM.v` |
 | 07 | `07_syscsr_and_boot_guard.png` | SYSCSR: reset, RST_CAUSE, BUS_ERR, LOCK, Zeroization, BOOT_STATUS | Khối bảo mật phần cứng | `rtl/periph/SYSCSR.v` |
 | 08 | `08_secure_peripherals_and_interrupts.png` | UART0, WDT, PLIC-lite, Mailbox, đường ngắt, ngủ WFI | Ngoại vi | `rtl/periph/`, `SoC_Top.v` |
 | 09 | `09_app_world.png` | Thế giới Normal: lõi Main, IMEM, bus AXI4-Lite riêng, RAM, ngoại vi, SPI, ngắt | Cách ly hai lõi | `SoC_Top.v` |
@@ -55,7 +55,7 @@ Biến môi trường `DRAWIO` đặt đường dẫn tới `draw.io.exe` nếu 
 
 ## Giới hạn
 
-- Vẽ lại ngày 04/12/2026 theo RTL `e995287` và firmware `secure_boot.c` ở `bd8ccb7`. Lưu đồ trang 11, 12, 16 bám firmware của Phát, khi anh ấy đổi cần đối chiếu lại.
+- Vẽ lại ngày 04/12/2026 theo RTL `4da23c8` (có reset SPI của Phát) và firmware `secure_boot.c` ở `bd8ccb7`. Lưu đồ trang 11, 12, 16 bám firmware của Phát, khi anh ấy đổi cần đối chiếu lại.
 - Số liệu trong sơ đồ (địa chỉ, mã `SB_*`, số kiểm tra, số chu kỳ) lấy từ file nguồn ở cột "Nguồn", không có số đo mới. Số chu kỳ Ascon ở trang 13 lấy từ `SoC_App_tb`.
-- Khoảng cách và vị trí được giãn bằng hằng `SX`, `SY` trong `gen/dlib.py` (vị trí và kích thước nhóm nhân hệ số, kích thước khối giữ nguyên, khối tự cao thêm khi chữ dài). Dây nối dùng hàm `px`, `py` để điểm uốn khớp mép khối. Bố cục kiểm bằng ảnh xuất từ draw.io Desktop, vài đường dây còn cắt nhau (trang 08, 13), chấp nhận được.
+- Khoảng cách và vị trí được giãn bằng hằng `SX`, `SY` trong `gen/dlib.py` (vị trí và kích thước nhóm nhân hệ số, kích thước khối giữ nguyên, khối tự cao thêm khi chữ dài). Dây nối dùng hàm `px`, `py` để điểm uốn khớp mép khối. Bố cục kiểm bằng ảnh xuất từ draw.io Desktop, trang 08 còn một chỗ dây cắt nhau, các trang 03, 09, 13, 16 chỉ còn đường thẳng hoặc gấp một lần.
 - Chưa thử trên board nào, nên trang 19 và 21 chỉ mô tả cách nối và kiểm.

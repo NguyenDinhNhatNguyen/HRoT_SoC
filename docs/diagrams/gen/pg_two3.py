@@ -198,7 +198,7 @@ def irq_flow():
     (i0, i1, i2, i3, i4) = ids
     for a, b in zip(ids, ids[1:]):
         p.wire(a, b, "", "n")
-    p.text("Không: ngắt chờ. Sau reset MIE = 0 và mie = 0, nên firmware không bật ngắt vẫn chạy như cũ. Load hoặc store không bao giờ bị cắt hay chạy lại.", 110, 700, 400, 70, 11)
+    p.text("Không: ngắt chờ. Sau reset MIE = 0 và mie = 0, nên firmware không bật ngắt vẫn chạy như cũ. Load hoặc store không bao giờ bị cắt hay chạy lại.", 40, 690, 230, 110, 11)
     ex = [("lệnh không hợp lệ", "2"), ("EBREAK", "3"), ("ECALL", "11"), ("access fault khi load (data_err)", "5, mtval = địa chỉ"),
           ("access fault khi store (data_err)", "7, mtval = địa chỉ")]
     e0 = p.term("Lệnh ở tầng MEM gây ngoại lệ", 640, 100, 340, 44, "core")
@@ -214,8 +214,8 @@ def irq_flow():
     wfi = p.step("WFI: pipeline đứng tới khi có ngắt bật trong mie.<br>Lõi Secure ngủ sau khi nhả lõi Main, xung nhịp dừng khi CORE_CLOCK_GATE = 1.<br>Mailbox, WDT báo trước hoặc UART0 rảnh đánh thức", 1090, 100, 420, 110, "sys")
     h1 = p.step("crt0.S trap_entry: lập stack mới, đọc mcause, mepc, mtval", 340, 990, 360, 56, "bus")
     h2 = p.step("gọi trap_handler(mcause, mepc, mtval)", 340, 1090, 360, 44, "bus")
-    p.wire(i4, h1, "", "n", pts=[(p.px(i4, 0) - 25 / 1.3, p.py(i4, 0.5)), (p.px(i4, 0) - 25 / 1.3, 960), (p.px(h1, 0.5), 960)], exit=("0", "0.5"), entry=("0.5", "0"))
-    p.wire(tr, h1, "", "n", pts=[(p.px(tr, 1) + 25 / 1.3, p.py(tr, 0.5)), (p.px(tr, 1) + 25 / 1.3, 960), (p.px(h1, 0.5), 960)], exit=("1", "0.5"), entry=("0.5", "0"))
+    p.wire(i4, h1, "", "n", exit=("0.5", "1"), entry=("0", "0.5"))
+    p.wire(tr, h1, "", "n", pts=[(p.px(tr, 1) + 40 / 1.3, p.py(h1, 0.5))], exit=("1", "0.5"), entry=("1", "0.5"))
     p.wire(h1, h2, "", "n")
     d = p.decision("Firmware nào?", 380, 1160, 280, 70)
     p.wire(h2, d, "", "n")

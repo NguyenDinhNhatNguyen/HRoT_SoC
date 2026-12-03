@@ -103,38 +103,39 @@ def memory_map():
 
 
 def bus_fabric():
-    p = Page("03 Secure Bus Fabric", 1500, 860)
-    p.group("Secure Bus Fabric (rtl/top/SoC_Top.v, rtl/bus)", 20, 20, 1460, 820, "bus")
-    cpu = p.block("Master Core", "Cổng dữ liệu (lw / sw)", 60, 150, 170, 56, "core")
-    axi = p.block("AXI4-Lite Master", "FSM: IDLE, WRITE_ADDR_DATA, WRITE_RESP, READ_ADDR, READ_DATA", 310, 150, 260, 70, "bus")
-    dec = p.block("Address Decoder", "8 KB: RAM, Boot ROM. 4 KB: IMEM, Firewall. 64 KB: APB, SHA. Còn lại: DECERR", 650, 150, 270, 70, "bus")
-    sl = [("S0 Master RAM", "0x1000_0000, 8 KB", "mem"), ("S1 AXI to APB Bridge", "0x4000_0000, 64 KB", "bus"),
-          ("S2 SHA-256", "0x5000_0000, 64 KB", "sha"), ("S3 (không dùng)", "0x6000_0000 đã bỏ: DECERR", "neutral"),
-          ("S4 Boot ROM Port B", "0x0000_0000, chỉ đọc", "mem"), ("S5 IMEM", "0x2000_0000, 4 KB, tự chặn khi App chạy", "mem"),
-          ("S6 Firewall: RAM App", "0x2001_0000, 4 KB", "sec"), ("S7 Firewall: SPI", "0x2002_0000, 4 KB", "sec"),
-          ("S8 Default Slave", "DECERR", "neutral")]
+    p = Page("03 Secure Bus Fabric", 1500, 1000)
+    p.group("Secure Bus Fabric (rtl/top/SoC_Top.v, rtl/bus)", 20, 20, 1460, 960, "bus")
+    cpu = p.block("Master Core", "Cổng dữ liệu (lw / sw)", 60, 180, 170, 70, "core")
+    axi = p.block("AXI4-Lite Master", "FSM: IDLE, WRITE_ADDR_DATA, WRITE_RESP, READ_ADDR, READ_DATA", 290, 180, 260, 70, "bus")
+    dec = p.block("Address Decoder", "8 KB: RAM, Boot ROM. 4 KB: IMEM, Firewall. 64 KB: APB, SHA. Còn lại: DECERR", 620, 50, 190, 770, "bus")
+    sl = [("S0 Master RAM", "0x1000_0000, 8 KB", "mem"), ("S2 SHA-256", "0x5000_0000, 64 KB", "sha"),
+          ("S3 (không dùng)", "0x6000_0000 đã bỏ: DECERR", "neutral"), ("S4 Boot ROM Port B", "0x0000_0000, chỉ đọc", "mem"),
+          ("S5 IMEM", "0x2000_0000, 4 KB, tự chặn khi App chạy", "mem"), ("S6 Firewall: RAM App", "0x2001_0000, 4 KB", "sec"),
+          ("S7 Firewall: SPI", "0x2002_0000, 4 KB", "sec"), ("S8 Default Slave", "DECERR", "neutral"),
+          ("S1 AXI to APB Bridge", "0x4000_0000, 64 KB", "bus")]
     ids = []
-    for i, (n, d, k) in enumerate(sl):
-        ids.append(p.block(n, d, 1240, 50 + i * 68, 210, 52, k))
-    for i in ids:
-        p.wire(dec, i, "", "bus", exit=("1", "0.5"), entry=("0", "0.5"), width=1)
+    for k, (n, d, kind) in enumerate(sl):
+        ids.append(p.block(n, d, 1000, 50 + k * 70, 250, 56, kind))
+    for b in ids:
+        p.wire(dec, b, "", "bus", width=1)
     p.wire(cpu, axi, "Request", "core")
     p.wire(axi, dec, "AXI4-Lite", "bus")
-    ber = p.block("Bus Error Capture", "Phản hồi SLVERR hoặc DECERR", 310, 330, 260, 56, "sec")
-    p.wire(axi, ber, "Response Code", "sec", exit=("0.5", "1"), entry=("0.5", "0"))
-    sy = p.block("SYSCSR BUS_ERR, BUS_ERR_ADDR", "Lỗi đầu tiên, W1C", 100, 450, 220, 56, "sys")
-    de = p.block("Master Core data_err", "Trap mcause 5 (load) / 7 (store)", 380, 450, 230, 56, "core")
+    ber = p.block("Bus Error Capture", "Phản hồi SLVERR hoặc DECERR", 290, 340, 260, 60, "sec")
+    p.wire(axi, ber, "Response Code", "sec")
+    sy = p.block("SYSCSR BUS_ERR, BUS_ERR_ADDR", "Lỗi đầu tiên, W1C", 60, 480, 230, 70, "sys")
+    de = p.block("Master Core data_err", "Trap mcause 5 (load) / 7 (store)", 340, 480, 230, 70, "core")
     p.wire(ber, sy, "Capture", "sys", exit=("0.2", "1"), entry=("0.5", "0"))
     p.wire(ber, de, "Chỉ khi CPU truy cập", "core", exit=("0.8", "1"), entry=("0.5", "0"))
-    p.text("Phản hồi (RDATA, BRESP, RRESP) về lại qua cùng bộ giải mã. Chỉ có một master là lõi Master, không còn arbiter hay DMA.", 650, 270, 300, 70, 11)
-    dec2 = p.block("APB Decoder", "7 khe 4 KB, PSLVERR cho khe trống", 590, 560, 300, 56, "bus")
-    p.wire(ids[1], dec2, "APB", "bus", pts=[(1465, 119), (1465, 588)], exit=("1", "0.5"), entry=("1", "0.5"))
+    p.text("Phản hồi (RDATA, BRESP, RRESP) về lại qua cùng bộ giải mã. Chỉ có một master là lõi Master, không còn arbiter hay DMA.", 290, 600, 300, 70, 11)
+    dec2 = p.block("APB Decoder", "7 khe 4 KB, PSLVERR cho khe trống", 1000, 730, 250, 60, "bus")
+    p.wire(ids[-1], dec2, "APB", "bus")
     names = [("SYSCSR", "+0x0000"), ("UART0", "+0x1000"), ("(trống)", "+0x2000"), ("(trống)", "+0x3000"),
              ("WDT", "+0x4000"), ("PLIC-lite", "+0x5000"), ("Mailbox", "+0x6000")]
-    for i, (n, a) in enumerate(names):
-        k = "neutral" if n == "(trống)" else ("sys" if n == "SYSCSR" else "per")
-        b = p.block(n, a, 70 + i * 195, 700, 160, 56, k)
-        p.wire(dec2, b, "", "bus", pts=[(740, 650), (150 + i * 195, 650)], exit=("0.5", "1"), entry=("0.5", "0"))
+    ty = p.py(dec2, 1) + 40 / 1.25
+    for k, (n, a) in enumerate(names):
+        kind = "neutral" if n == "(trống)" else ("sys" if n == "SYSCSR" else "per")
+        b = p.block(n, a, 70 + k * 195, 860, 160, 56, kind)
+        p.wire(dec2, b, "", "bus", pts=[(p.px(dec2, 0.5), ty), (p.px(b, 0.5), ty)], exit=("0.5", "1"), entry=("0.5", "0"))
     return p
 
 
@@ -177,6 +178,8 @@ def spi_flash():
     eng = p.block("Bộ dịch", "Mode 0, MSB trước. 1 byte (TXDATA) hoặc 4 byte (TXWORD, byte 0 ở bit 7:0). Nửa chu kỳ SCK = CLKDIV + 1 chu kỳ clk", 470, 440, 330, 130, "bus")
     pins = p.block("4 chân SPI của SoC_Top", "spi_sck, spi_cs_n, spi_mosi (ra), spi_miso (vào)", 930, 440, 260, 130, "neutral")
     flash = p.block("SPI_Flash_ROM (ngoài SoC_Top)", "SPI_Flash_Model + ROM 4 KB chứa gói đã ký. Chỉ lệnh 0x03, địa chỉ 24 bit, byte ra liên tục, địa chỉ tự tăng. /CS cao thì reset", 1290, 420, 300, 170, "mem")
+    rst = p.block("Reset của SPI (SoC_Top)", "spi_rst = sys_rst hoặc app_rst vừa đổi. Một chu kỳ reset mỗi lần nhả hay giữ lõi Main, nên CS, CLKDIV và byte RX của lõi này không sang lõi kia", 50, 440, 300, 130, "sys")
+    p.wire(rst, eng, "spi_rst", "sys")
     p.wire(own1, regs, "Đọc, ghi thanh ghi", "core")
     p.wire(own2, regs, "", "core")
     p.wire(regs, eng, "Lệnh dịch", "bus")
@@ -193,31 +196,25 @@ def spi_flash():
 def app_world():
     p = Page("09 App World", 1560, 780)
     p.group("Normal World của lõi Main (bus AXI4-Lite riêng, không có đường sang bus Secure)", 20, 20, 1520, 740, "app")
-    imem = p.block("IMEM 4 KB", "Cổng lệnh riêng, đọc trước lệnh kế. Chỉ lấy lệnh, Secure ghi qua Firewall khi lõi Main còn reset", 60, 100, 250, 90, "mem")
-    core = p.block("Main Core", "RISCV_Core, cùng RTL với lõi Secure. Reset bởi app_rst", 60, 300, 250, 90, "core")
-    dec = p.block("Normal Bus", "AXI4-Lite, 1 master. Địa chỉ lạ: DECERR, khe trống: SLVERR, cả hai làm lõi trap", 420, 300, 250, 100, "bus")
-    ram = p.block("RAM App 4 KB", "0x1000_0000. Secure ghi trước khi nhả (Firewall), Boot Guard xóa", 420, 560, 250, 90, "mem")
-    u1 = p.block("UART1 (+0x0000)", "Cùng bố cục UART0", 800, 90, 220, 52, "per")
-    g1 = p.block("GPIO1 (+0x1000)", "8 vào, 8 ra", 800, 165, 220, 52, "per")
-    t1 = p.block("TIMER1 (+0x2000)", "Cùng bố cục TIMER0", 800, 240, 220, 52, "per")
-    s1 = p.block("SPI (+0x4000)", "Dùng khi lõi Main đã chạy", 800, 315, 220, 52, "per")
-    m1 = p.block("Mailbox (+0x3000)", "Phía Normal, một từ và burst", 800, 390, 220, 52, "per")
-    orr = p.block("irq_ext = OR", "UART1, GPIO1, Mailbox", 1160, 200, 200, 70, "bus")
-    sysc = p.block("SYSCSR (Secure)", "app_rst (giữ) và xóa RAM App", 60, 560, 250, 70, "sys")
-    smb = p.block("Mailbox, phía Secure", "Khe APB 6 của bus Secure", 800, 560, 220, 52, "per")
-    p.wire(imem, core, "Lấy lệnh", "core", pts=[(235, 245)], exit=("0.75", "1"), entry=("0.75", "0"))
+    imem = p.block("IMEM 4 KB", "Cổng lệnh riêng, đọc trước lệnh kế. Chỉ lấy lệnh, Secure ghi qua Firewall khi lõi Main còn reset", 60, 100, 270, 100, "mem")
+    core = p.block("Main Core", "RISCV_Core, cùng RTL với lõi Secure. Reset bởi app_rst. irq_ext = OR của UART1, GPIO1, Mailbox. irq_timer = TIMER1", 60, 300, 270, 130, "core")
+    dec = p.block("Normal Bus", "AXI4-Lite, 1 master. Địa chỉ lạ: DECERR, khe trống: SLVERR, cả hai làm lõi trap", 470, 300, 260, 110, "bus")
+    ram = p.block("RAM App 4 KB", "0x1000_0000. Secure ghi trước khi nhả (Firewall), Boot Guard xóa", 470, 560, 260, 90, "mem")
+    u1 = p.block("UART1 (+0x0000)", "Cùng bố cục UART0. Ngắt vào irq_ext", 900, 90, 250, 56, "per")
+    g1 = p.block("GPIO1 (+0x1000)", "8 vào, 8 ra. Ngắt vào irq_ext", 900, 165, 250, 56, "per")
+    t1 = p.block("TIMER1 (+0x2000)", "Cùng bố cục TIMER0. Ngắt vào irq_timer", 900, 240, 250, 56, "per")
+    s1 = p.block("SPI (+0x4000)", "Dùng khi lõi Main đã chạy", 900, 315, 250, 56, "per")
+    m1 = p.block("Mailbox (+0x3000)", "Phía Normal, một từ và burst. irq_a vào irq_ext", 900, 390, 250, 56, "per")
+    sysc = p.block("SYSCSR (Secure)", "app_rst (giữ) và xóa RAM App", 60, 560, 270, 90, "sys")
+    smb = p.block("Mailbox, phía Secure", "Khe APB 6 của bus Secure", 900, 560, 250, 56, "per")
+    p.wire(imem, core, "Lấy lệnh", "core")
     p.wire(core, dec, "Load / Store", "core")
-    for b in (u1, g1, t1, m1, s1):
-        p.wire(dec, b, "", "bus", exit=("1", "0.5"), entry=("0", "0.5"), width=1)
-    p.wire(dec, ram, "0x1000_0000", "mem", exit=("0.5", "1"), entry=("0.5", "0"))
-    p.wire(u1, orr, "", "irq", exit=("1", "0.5"), entry=("0", "0.2"))
-    p.wire(g1, orr, "", "irq", exit=("1", "0.5"), entry=("0", "0.5"))
-    p.wire(m1, orr, "irq_a", "irq", pts=[(1070, 416), (1070, 255)], exit=("1", "0.5"), entry=("0", "0.8"))
-    p.wire(orr, core, "irq_ext", "irq", pts=[(1260, 60), (40, 60), (40, 345)], exit=("0.5", "0"), entry=("0", "0.5"))
-    p.wire(t1, core, "irq_timer", "irq", pts=[(1090, 266), (1090, 80), (30, 80), (30, 370)], exit=("1", "0.5"), entry=("0", "0.8"))
-    p.wire(sysc, core, "app_rst (giữ)", "sys", exit=("0.5", "0"), entry=("0.5", "1"))
-    p.wire(sysc, ram, "Xóa RAM", "sys", exit=("1", "0.5"), entry=("0", "0.5"))
-    p.wire(smb, m1, "Từ và burst hai chiều", "mem", exit=("0.5", "0"), entry=("0.5", "1"))
+    for b in (u1, g1, t1, s1, m1):
+        p.wire(dec, b, "", "bus", width=1)
+    p.wire(dec, ram, "0x1000_0000", "mem", dashed=True)
+    p.wire(sysc, core, "app_rst (giữ)", "sys")
+    p.wire(sysc, ram, "Xóa RAM", "sys")
+    p.wire(smb, m1, "Từ và burst hai chiều", "mem", dashed=True)
     p.text("Ngoại vi của thế giới Normal và bus được reset bởi app_rst, Mailbox bởi sys_rst. Sau khi lõi Main được nhả, lõi Secure không còn vào được IMEM, RAM App và SPI (Firewall trả SLVERR).",
-           700, 660, 800, 70, 11)
+           470, 680, 700, 60, 11)
     return p
