@@ -27,6 +27,9 @@ void mbox_service_set_wait(mbp_wait_fn wait);
 /* Serve one frame whose header word was already read from the Secure side of the Mailbox */
 void mbox_service_frame(uint32_t header);
 
+/* Forget the key exchange in progress and the session key (call when the App is locked out) */
+void mbox_service_wipe_session(void);
+
 /* Encryptions done since the reset (the nonce counter), for tests */
 uint32_t mbox_service_count(void);
 

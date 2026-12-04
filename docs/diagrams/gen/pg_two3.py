@@ -279,3 +279,35 @@ def verif_flow():
     p.text("Kiểm sau mỗi lần đổi RTL: bộ nhớ DE2 vẫn 233.472 bit, RISCV_Core:master_core có trong báo cáo map, WNS và WHS trên Vivado dương. Mô phỏng không thấy được các lỗi này: Quartus từng bỏ cả lõi vì cổng đọc thứ ba của ROM.",
            1060, 800, 560, 120, 12)
     return p
+
+
+def kx_flow():
+    """Page 22: Host - Main - Secure key exchange (docs/spec/Mailbox_Ascon_Protocol.md section 8)."""
+    p = Page("22 Key Exchange Host Main Secure", 1560, 1060)
+    p.text("Trao đổi khóa Host - Main - Secure (M9, fw/app/host_link.c, fw/secure_boot/mbox_service.c, fw/tools/kx_host.py)", 40, 8, 1500, 28, 16, True)
+    p.group("Host (máy tính, UART1)", 20, 50, 440, 860, "zone")
+    p.group("Lõi Main (host_link.c, không giữ khóa)", 500, 50, 520, 860, "core")
+    p.group("Lõi Secure (mbox_service.c, giữ mọi khóa)", 1060, 50, 480, 860, "sec")
+    h1 = p.step("Chọn Nh (16 byte ngẫu nhiên)<br>Gửi HELLO 01", 50, 110, 380, 56, "bus")
+    m1 = p.step("Nhận khung A5 TYPE LEN<br>KX_START (Mailbox) chuyển Nh", 540, 110, 440, 56, "core")
+    s1 = p.step("Ns = HRoTKX01 || bộ đếm<br>Ts = HMAC(psk, nhãn soc || Nh || Ns)<br>PENDING", 1090, 100, 420, 76, "sha")
+    m2 = p.step("Gửi SERVER 81: Ns || Ts (48 byte)", 540, 215, 440, 50, "core")
+    h2 = p.step("Kiểm Ts. Tính Ks = HMAC(psk, nhãn key || Nh || Ns)[0:16]<br>Th = HMAC(psk, nhãn hst || Nh || Ns). Gửi FINISH 02", 50, 300, 380, 76, "bus")
+    m3 = p.step("KX_FINISH (Mailbox) chuyển Th", 540, 310, 440, 50, "core")
+    s2 = p.step("Tính lại Th, so sánh<br>Đúng: Ks vào Secure RAM, xóa Nh và Ns, ACTIVE<br>Sai: xóa hết, STATUS 1", 1090, 290, 420, 86, "sha")
+    m4 = p.step("Gửi READY 82 (hoặc ERR 8F + STATUS)", 540, 415, 440, 50, "core")
+    h3 = p.step("Bản rõ 1 byte (LED), Ascon-AEAD128 khóa Ks<br>AD HRoT-SH1, nonce HRoTHN01 || bộ đếm<br>Gửi CMD 03", 50, 500, 380, 86, "bus")
+    m5 = p.step("SESS_DEC chuyển nonce || bản mã || tag", 540, 510, 440, 50, "core")
+    s3 = p.step("Kiểm tag rồi bộ đếm Host (cũ: STATUS 7)<br>Trả bản rõ (LED)", 1090, 500, 420, 66, "sha")
+    m6 = p.step("GPIO1 = LED. Đọc công tắc<br>SESS_ENC chuyển {LED, công tắc}", 540, 620, 440, 60, "core")
+    s4 = p.step("Ascon khóa Ks, AD HRoT-SS1<br>nonce HRoTSN01 || bộ đếm riêng", 1090, 620, 420, 60, "sha")
+    m7 = p.step("Gửi SEALED 83: nonce || bản mã || tag", 540, 730, 440, 50, "core")
+    h4 = p.step("Mở SEALED bằng Ks: thấy {LED, công tắc}", 50, 720, 380, 56, "bus")
+    for a, b, k in ((h1, m1, "n"), (m1, s1, "mem"), (s1, m2, "mem"), (m2, h2, "n"), (h2, m3, "n"), (m3, s2, "mem"),
+                    (s2, m4, "mem"), (m4, h3, "n"), (h3, m5, "n"), (m5, s3, "mem"), (s3, m6, "mem"), (m6, s4, "mem"),
+                    (s4, m7, "mem"), (m7, h4, "n")):
+        p.wire(a, b, "", k, dashed=True)
+    p.text("Cả hai bên dùng chung khóa gốc psk (32 byte, khóa thử trong kx_key.h). Ts chứng minh SoC có psk, Th chứng minh Host có psk. Ks sinh mới mỗi lần bắt tay và không rời lõi Secure. Lõi Main chỉ chuyển gói.", 40, 925, 1480, 30, 12)
+    p.text("Giới hạn L18: Ns là bộ đếm về 0 sau reset, nên một cặp Nh và SERVER cũ có thể bị phát lại sau reset. Phát lại gói CMD trong phiên bị chặn bằng bộ đếm nonce (STATUS 7).", 40, 965, 1480, 30, 12)
+    p.text("Test: SoC_Link_tb (Host giả bằng vector của kx_host.py), mbox_host_test t_kx.", 40, 1005, 1480, 30, 12)
+    return p

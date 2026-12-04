@@ -10,6 +10,7 @@
 #   vsim -c -do "set TB SoC_App_tb; do run_fw.do"                        firmware of both cores (P-16), add
 #                                                                        "set PLUSARGS +TAMPER" for a tampered App ROM,
 #                                                                        +TAMPERDATA for a tampered data section (P-25)
+#   vsim -c -do "set TB SoC_Link_tb; do run_fw.do"                      Host link on UART1 and key exchange with the Secure core (M9)
 #   vsim -c -do "set TB ASIC_Top_tb; do run_fw.do"                       ASIC wrapper: reset synchronizer, then both firmwares
 #   vsim -c -do "set TB ASIC_Top_tb; set DEFS +define+SRAM_MACRO; do run_fw.do"   same, RAMs on the SRAM macro model (P-21)
 #   vsim -c -do "set TB ASIC_Top_tb; set DEFS +define+SRAM_MACRO+ROM_LOGIC; do run_fw.do"   and the ROMs as logic (P-21).
@@ -39,7 +40,7 @@ if {[string match *ROM_LOGIC* $DEFS]} {          ;# ROM as logic from the firmwa
 }
 vlog -sv {*}$DEFS ../rtl/top/RISCV_Core.v ../rtl/top/SoC_Top.v ../asic/ASIC_Top.v
 vlog -sv ../dv/tb/RISCV_Core_sva.sv              ;# assertions on both cores (P-19)
-vlog -sv {*}$DEFS ../dv/tb/$TB.sv
+vlog -sv {*}$DEFS +incdir+../dv/tb ../dv/tb/$TB.sv     ;# +incdir: SoC_Link_tb includes kx_vectors.svh
 
 vsim -voptargs="+acc" work.$TB work.RISCV_Core_sva_bind {*}$PLUSARGS
 if {[batch_mode]} {log -r /*} else {add wave -position insertpoint sim:/$TB/dut/*}

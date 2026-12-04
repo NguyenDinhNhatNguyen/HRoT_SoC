@@ -46,9 +46,11 @@ static void idle_wait(void)
 #endif
 }
 
-/* Every trap: lock the App out and report (secure_boot_trap), then wait for ever with the WDT kicked */
+/* Every trap: end any Host session (its key goes), lock the App out and report (secure_boot_trap), then wait for
+ * ever with the WDT kicked */
 void trap_handler(uint32_t mcause, uint32_t mepc, uint32_t mtval)
 {
+    mbox_service_wipe_session();
     secure_boot_trap(mcause, mepc, mtval);
     for (;;)
         wdt_kick();

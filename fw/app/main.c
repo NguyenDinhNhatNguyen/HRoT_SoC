@@ -12,6 +12,8 @@
  *    have the Secure core seal it (ENCRYPT), open it again (DECRYPT) to check it, then send the sealed record
  *    out on UART1 as "SW <hex>" and "Sealed <nonce || ciphertext || tag in hex>", or "Seal err"
  * 4. APP_MSG_HELLO to the Secure world through the Mailbox, the Master logs it on UART0
+ * 4b. "Link ready" on UART1, then the Host frames of host_link.c (M9): key exchange with the Secure core,
+ *    then CMD frames that set the LEDs, all served while the light waits for its next step
  * 5. Running light on the GPIO1 LEDs (LEDG[8:1] on the DE2), one step every APP_STEP_TICKS of
  *    TIMER1, and APP_MSG_STEP | step count to the Secure world after each step
  * The App Core cannot read the IMEM as data, so its constants and initialised data sit in the App RAM,
@@ -24,6 +26,7 @@
 #include "hal_io.h"
 #include "soc_map.h"
 #include "app_msg.h"
+#include "host_link.h"
 
 #ifndef APP_STEP_TICKS
 #define APP_STEP_TICKS  12500000u       /* 0.25 s at 50 MHz */
@@ -38,6 +41,7 @@ static const char msg_sw[] = "SW ";
 static const char msg_sealed[] = "Sealed ";
 static const char msg_seal_err[] = "Seal err\n";
 static const char msg_nl[] = "\n";
+static const char msg_link[] = "Link ready\n";
 static const uint8_t ascon_msg[] = "Data sealed by the HRoT";     /* 23 characters + NUL = 24 bytes */
 static uint32_t ascon_seq = 1u;                                   /* SEQ of the next request */
 static uint32_t seal_count = 1u;                                  /* number of the next switch reading */
@@ -150,10 +154,13 @@ static void seal_switches(void)
     (void)uart_puts(APP_UART1_BASE, msg_nl);
 }
 
-/* Wait until TIMER1 is ticks past start (unsigned difference, so the 32-bit wrap does no harm) */
-static void wait_until(uint32_t start, uint32_t ticks)
+/* Wait until TIMER1 is ticks past start (unsigned difference, so the 32-bit wrap does no harm). The Host
+ * frames on UART1 are served meanwhile (M9): a CMD frame sets *led, and the running light goes on from it */
+static void wait_until(uint32_t start, uint32_t ticks, uint8_t *led)
 {
     while ((uint32_t)(HAL_RD32(APP_TIMER1_BASE, TIMER_MTIME_LO) - start) < ticks) {
+        host_link_poll();
+        (void)host_link_take_led(led);
     }
 }
 
@@ -169,10 +176,11 @@ int main(void)
     seal_switches();
     gpio_write(APP_GPIO1_BASE, led);
     (void)mbox_send(APP_MAILBOX_BASE, APP_MSG_HELLO);
+    (void)uart_puts(APP_UART1_BASE, msg_link);      /* the Host waits for this line, then speaks frames */
 
     t = HAL_RD32(APP_TIMER1_BASE, TIMER_MTIME_LO);
     for (;;) {
-        wait_until(t, APP_STEP_TICKS);
+        wait_until(t, APP_STEP_TICKS, &led);
         t += APP_STEP_TICKS;
         led = (uint8_t)((led << 1) | (led >> 7));
         gpio_write(APP_GPIO1_BASE, led);

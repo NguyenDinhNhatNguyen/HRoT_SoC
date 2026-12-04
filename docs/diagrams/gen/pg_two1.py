@@ -12,7 +12,7 @@ def overview():
     p.group("Normal World", 1000, 50, 680, 850, "core")
 
     score = p.block("Secure Core", "RV32I, trap, WFI (Page 04)", 50, 100, 230, 60, "core")
-    srom = p.block("Secure ROM 8 KB", "Mã boot, khóa HMAC thử, Port A lấy lệnh", 50, 200, 230, 56, "mem")
+    srom = p.block("Secure ROM 16 KB", "Mã boot, khóa HMAC thử, Port A lấy lệnh", 50, 200, 230, 56, "mem")
     sram = p.block("Secure RAM 8 KB", "0x1000_0000", 50, 290, 230, 56, "mem")
     sha = p.block("SHA-256", "0x5000_0000, dùng cho HMAC của gói", 50, 380, 230, 56, "sha")
     sysc = p.block("SYSCSR + Boot Guard", "App reset, LOCK, BOOT_STATUS (Page 07)", 50, 580, 230, 70, "sys")
@@ -63,7 +63,7 @@ def memory_map():
     p = Page("02 Memory Map", 1500, 940)
     p.text("Memory Map (docs/spec/SoC_Memory_Map.md)", 30, 10, 700, 28, 16, True)
     p.group("Secure World: Secure bus (AXI4-Lite, 1 master)", 20, 50, 560, 860, "zone")
-    rows = [("0x0000_0000", "Boot ROM 8 KB", "Port A lấy lệnh, port B cho lw. Ghi: SLVERR. Từ 0x2000: DECERR", "mem", 80),
+    rows = [("0x0000_0000", "Boot ROM 16 KB", "Port A lấy lệnh, port B cho lw. Ghi: SLVERR. Từ 0x4000: DECERR", "mem", 80),
             ("0x1000_0000", "Master RAM 8 KB", ".data, .bss, stack. Từ 0x1000_2000: DECERR", "mem", 80),
             ("0x2000_0000", "IMEM 4 KB", "Secure ghi khi App còn reset. Đã nhả: SLVERR, đọc 0", "mem", 80),
             ("0x2001_0000", "Firewall: RAM App 4 KB", "Secure đọc, ghi khi App còn reset. Đã nhả hoặc đang xóa: SLVERR", "sec", 80),
@@ -107,7 +107,7 @@ def bus_fabric():
     p.group("Secure Bus Fabric (rtl/top/SoC_Top.v, rtl/bus)", 20, 20, 1460, 960, "bus")
     cpu = p.block("Master Core", "Cổng dữ liệu (lw / sw)", 60, 180, 170, 70, "core")
     axi = p.block("AXI4-Lite Master", "FSM: IDLE, WRITE_ADDR_DATA, WRITE_RESP, READ_ADDR, READ_DATA", 290, 180, 260, 70, "bus")
-    dec = p.block("Address Decoder", "8 KB: RAM, Boot ROM. 4 KB: IMEM, Firewall. 64 KB: APB, SHA. Còn lại: DECERR", 620, 50, 190, 770, "bus")
+    dec = p.block("Address Decoder", "16 KB: Boot ROM. 8 KB: RAM. 4 KB: IMEM, Firewall. 64 KB: APB, SHA. Còn lại: DECERR", 620, 50, 190, 770, "bus")
     sl = [("S0 Master RAM", "0x1000_0000, 8 KB", "mem"), ("S2 SHA-256", "0x5000_0000, 64 KB", "sha"),
           ("S3 (không dùng)", "0x6000_0000 đã bỏ: DECERR", "neutral"), ("S4 Boot ROM Port B", "0x0000_0000, chỉ đọc", "mem"),
           ("S5 IMEM", "0x2000_0000, 4 KB, tự chặn khi App chạy", "mem"), ("S6 Firewall: RAM App", "0x2001_0000, 4 KB", "sec"),

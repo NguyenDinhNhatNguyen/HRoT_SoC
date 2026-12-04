@@ -43,7 +43,7 @@ SYSTEMC_HOME=/usr/local/systemc-2.3.4 QUESTA=<đường dẫn tới vsim.exe> ma
 
 | Lệnh | Việc |
 | --- | --- |
-| `make test` | Regression toàn bộ bằng QuestaSim + SystemC (39 bước: TB đơn vị, lõi, UVM, test host của firmware, ngoại vi APB, SPI, Firewall, IMEM, wrapper SRAM, SoC secure boot, firmware thật của hai lõi, các bài tấn công, ngắt, top ASIC `ASIC_Top`, VP). Log ở `build/logs/` |
+| `make test` | Regression toàn bộ bằng QuestaSim + SystemC (40 bước: TB đơn vị, lõi, UVM, test host của firmware, ngoại vi APB, SPI, Firewall, IMEM, wrapper SRAM, SoC secure boot, firmware thật của hai lõi, các bài tấn công, ngắt, top ASIC `ASIC_Top`, VP). Log ở `build/logs/` |
 | `make cov` | Coverage trên QuestaSim (code coverage và covergroup của lõi, SHA-256, APB), báo cáo ở `build/cov/` |
 | `make -C fw/hal/test test` | Test host của firmware: driver, Secure Boot, HMAC, Ascon, giao thức mailbox, ảnh ROM, HAL SHA-256 (thêm `crosscheck`, `rv32`) |
 | `make sim-unit` | 11 testbench đơn vị của lõi |

@@ -1,6 +1,6 @@
 # Bộ sơ đồ kiến trúc và lưu đồ vận hành
 
-File `HRoT_SoC_Diagrams.drawio` gồm 21 trang, mở bằng [draw.io](https://app.diagrams.net) hoặc draw.io Desktop. Mỗi trang có một ảnh PNG (độ phân giải 2x) trong `png/` để chèn thẳng vào báo cáo. Tên khối và tên dây viết bằng tiếng Anh, mô tả bằng tiếng Việt khi cần.
+File `HRoT_SoC_Diagrams.drawio` gồm 22 trang, mở bằng [draw.io](https://app.diagrams.net) hoặc draw.io Desktop. Mỗi trang có một ảnh PNG (độ phân giải 2x) trong `png/` để chèn thẳng vào báo cáo. Tên khối và tên dây viết bằng tiếng Anh, mô tả bằng tiếng Việt khi cần.
 
 ## Danh sách trang
 
@@ -23,10 +23,11 @@ File `HRoT_SoC_Diagrams.drawio` gồm 21 trang, mở bằng [draw.io](https://ap
 | 15 | `15_bus_transaction_and_error_flow.png` | Một giao dịch bus, OKAY, SLVERR, DECERR, `BUS_ERR`, trap | Bus, xử lý lỗi | `AXI4_Lite_Master.v`, `SoC_Top.v`, `SYSCSR.v` |
 | 16 | `16_interrupt_and_trap_flow.png` | Ngắt, WFI và ngoại lệ, vào trap, `trap_handler`, MRET | Lõi, firmware | `CSR_Unit.v`, `fw/startup/crt0.S` |
 | 17 | `17_reset_and_power_flow.png` | POR, WDT, SW_RESET: cái nào xóa gì, ngủ và dừng xung nhịp lõi Secure | Reset và nguồn | `SYSCSR.v`, `Clock_Gate.v` |
-| 18 | `18_verification_flow.png` | `make test` (39 bước), `regress.sh`, luồng FPGA 10 kit | Kiểm chứng | `sim/regress.sh`, `Makefile` |
+| 18 | `18_verification_flow.png` | `make test` (40 bước), `regress.sh`, luồng FPGA 10 kit | Kiểm chứng | `sim/regress.sh`, `Makefile` |
 | 19 | `19_kv260_pmod_j2.png` | Chân Pmod J2 của KV260: chân connector, net, chân FPGA, cổng SoC | FPGA, nạp board | sơ đồ AMD XTP682, `fpga/xilinx/kv260/kv260.xdc` |
 | 20 | `20_vp_architecture.png` | Virtual Platform: firmware Secure Boot thật, `VP_Bus`, các target, phần chưa mô hình hóa | Virtual Platform | `vp/src/` |
 | 21 | `21_fpga_testbed.png` | Testbed FPGA: top bọc, `SoC_Top`, `SPI_Flash_ROM`, 10 kit, nạp và kiểm | FPGA | `fpga/`, `docs/project/PPA_FPGA.md` |
+| 22 | `22_key_exchange_host_main_secure.png` | Trao đổi khóa Host - Main - Secure: HELLO, SERVER, FINISH, READY, rồi CMD và SEALED bằng khóa phiên | Trao đổi khóa | `docs/spec/Mailbox_Ascon_Protocol.md` mục 8, `fw/app/host_link.c`, `fw/secure_boot/mbox_service.c` |
 
 ## Quy ước hình
 

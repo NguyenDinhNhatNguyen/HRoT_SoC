@@ -126,7 +126,7 @@ import sys
 text = open(sys.argv[1]).read()
 init = {"master_ram": "firmware_dmem.hex", "boot_rom": "firmware_imem.hex", "app_ram": ""}
 # The 8 KB memories of the Secure world need their size when the netlist lost the parameter
-size = {"master_ram": ("MEM_SIZE", 2048), "boot_rom": ("WORDS", 2048)}
+size = {"master_ram": ("MEM_SIZE", 2048), "boot_rom": ("WORDS", 4096)}
 found = re.findall(r"^\s*((?:Data_Memory|Dual_Port_ROM)\w*)\s*(#\s*\(.*?\)\s*)?(\\?\w+)\s*\(", text, re.M | re.S)
 shim = ["// Written by asic/gls/run.sh: maps the memory module names of the netlist to the RTL models", "`timescale 1ns / 1ps"]
 seen = set()

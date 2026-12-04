@@ -35,7 +35,7 @@ int sc_main(int argc, char* argv[]) {
     CPU_Dummy_Initiator cpu("cpu");
     VP_Bus              bus("bus", {{"to_syscsr",  vp_map::SYSCSR,   0x1000},
                                     {"to_sha",     vp_map::SHA256,   0x1000},
-                                    {"to_bootrom", vp_map::BOOT_ROM, 0x2000},
+                                    {"to_bootrom", vp_map::BOOT_ROM, 0x4000},
                                     {"to_uart0",   vp_map::UART0,    0x1000},
                                     {"to_wdt",     vp_map::WDT,      0x1000},
                                     {"to_imem",    vp_map::IMEM,     0x1000},
@@ -47,7 +47,7 @@ int sc_main(int argc, char* argv[]) {
     Memory_VP           imem("imem", 4096, false);      // written by the Secure firmware before the release
     Memory_VP           app_ram("app_ram", 4096, false);    // seen by the Secure core through the Firewall
     SPI_VP              spi("spi");                         // the flash image is a plain byte vector
-    Memory_VP           boot_rom("boot_rom", 8192, true);
+    Memory_VP           boot_rom("boot_rom", 16384, true);
     UART0_VP            uart0("uart0");
     WDT_VP              wdt("wdt");
     g_cpu = &cpu;

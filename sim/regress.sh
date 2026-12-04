@@ -118,6 +118,9 @@ if command -v riscv64-unknown-elf-gcc > /dev/null && make -s fw            > $LO
     check "SoC: App firmware, tampered" $LOG/app_tamper.log "SoC_App_tb RESULT: PASS"
     (cd sim && "$QUESTA" -c -do "set TB SoC_App_tb; set PLUSARGS +TAMPERDATA; do run_fw.do" < /dev/null) > $LOG/app_tamper_data.log 2>&1
     check "SoC: App data section edited" $LOG/app_tamper_data.log "SoC_App_tb RESULT: PASS"
+    # Host link on UART1 and the key exchange with the Secure core (M9)
+    (cd sim && "$QUESTA" -c -do "set TB SoC_Link_tb; do run_fw.do" < /dev/null)            > $LOG/link.log 2>&1
+    check "SoC: Host link, key exchange" $LOG/link.log "SoC_Link_tb RESULT: PASS"
     # ASIC wrapper (N-30): reset synchronizer, then both firmwares through ASIC_Top
     (cd sim && "$QUESTA" -c -do "set TB ASIC_Top_tb; do run_fw.do" < /dev/null)            > $LOG/asic_top.log 2>&1
     check "ASIC_Top: reset sync + boot" $LOG/asic_top.log  "ASIC_Top_tb RESULT: PASS"

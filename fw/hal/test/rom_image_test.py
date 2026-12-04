@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Host test of fw/tools/rom_image.py (P-16, P-25): the signed Normal firmware image of fw/hal/fw_image.h
-(header || code || data || HMAC tag, padded to the 4 KB App ROM) and the 8 KB Boot ROM image.
+(header || code || data || HMAC tag, padded to the 4 KB App ROM) and the 16 KB Boot ROM image.
 The tag is checked against Python's hmac with the key bytes typed again here, so a change of the key
 in fw/secure_boot/fw_key.h (or of how rom_image.py reads it) shows up. R6 checks that the image constants
 written in four places (fw_image.h, secure_boot.h, app.ld, rom_image.py) still agree. Prints "ROM RESULT: PASS|FAIL"."""
@@ -78,7 +78,7 @@ with tempfile.TemporaryDirectory() as d:
         f.write("@00000000\n" + " ".join("%08X" % w for w in boot_code) + "\n")
     check(run("boot", p("fw.hex"), p("imem.hex")).returncode == 0, "boot failed")
     boot = words(p("imem.hex"))
-    check(len(boot) == 2048 and boot[:300] == boot_code and not any(boot[300:]), "Boot ROM image is not code + zeros")
+    check(len(boot) == 4096 and boot[:300] == boot_code and not any(boot[300:]), "Boot ROM image is not code + zeros")
 
     print("[R5] pack with a data section (P-25)")
     for n, m in ((40, 6), (2000, 1024), (12, 0)):
@@ -113,8 +113,8 @@ with tempfile.TemporaryDirectory() as d:
         pass
     check(run("pack", p("empty.bin"), p("x.hex"), p("x.bin")).returncode != 0, "empty code accepted")
     with open(p("long.hex"), "w") as f:
-        f.write("@00000800\n00000001\n")
-    check(run("boot", p("long.hex"), p("y.hex")).returncode != 0, "code past the 8 KB Boot ROM accepted")
+        f.write("@00001000\n00000001\n")
+    check(run("boot", p("long.hex"), p("y.hex")).returncode != 0, "code past the 16 KB Boot ROM accepted")
 
 print("[R6] image constants agree: fw_image.h, secure_boot.h, app.ld, rom_image.py (P-35)")
 spec = importlib.util.spec_from_file_location("rom_image", TOOL)

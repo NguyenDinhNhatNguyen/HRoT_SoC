@@ -10,11 +10,18 @@
  *  - LEN 0, 257, DECRYPT of 32 bytes, LEN past the buffer, unknown CMD, a frame cut short (STATUS 4),
  *    a burst of the wrong length (STATUS 2, released), how the words are cut into bursts
  *  - every length 1..256 round trips, words that are not requests are left for the log path
+ *  - key exchange (M9): KX_START and KX_FINISH against the Python vectors (kx_vectors.h), SESS_ENC and SESS_DEC
+ *    with the session key, NOKEY before and after an exchange, a wrong Th, a replayed or foreign Host nonce,
+ *    a new KX_START that ends the old session
  * Prints "MBOX RESULT: PASS|FAIL". */
 #include "mbox_proto.h"
 #include "mbox_service.h"
 #include "mbox_key.h"
+#include "kx_key.h"
+#include "kx_vectors.h"
 #include "ascon_aead.h"
+#include "hmac_sha256.h"
+#include "sha256_mock.h"
 #include "soc_map.h"
 #include <stdio.h>
 #include <string.h>
@@ -295,7 +302,7 @@ static void t_bad_frames(void)
           "ENCRYPT 257");
     CHECK(mbp_call(APP_MAILBOX_BASE, MBP_CMD_DECRYPT, 1, blob, 32, back, sizeof back, &len, 0) == MBP_ST_LEN,
           "DECRYPT 32");
-    CHECK(mbp_call(APP_MAILBOX_BASE, 5, 1, blob, 8, back, sizeof back, &len, 0) == MBP_ST_CMD, "CMD 5");
+    CHECK(mbp_call(APP_MAILBOX_BASE, 7, 1, blob, 8, back, sizeof back, &len, 0) == MBP_ST_CMD, "CMD 7");
     CHECK(mbp_call(APP_MAILBOX_BASE, MBP_CMD_ENCRYPT, 1, blob, MBP_DATA_MAX + 1u, back, sizeof back, &len, 0)
           == MBP_ST_LEN && q_count(&q_as) == 0u, "client must not send LEN 289");
     CHECK(q_count(&q_as) == 0u && q_count(&q_sa) == 0u, "frames fully taken");
@@ -410,8 +417,141 @@ static void t_header(void)
     CHECK(!mbp_is_request(0x41505031u) && !mbp_is_request(0x53540003u), "demo words are not requests");
 }
 
+
+/* Th, Ts or Ks of an exchange, computed here with the HMAC HAL (tested on its own against RFC 4231) */
+static void kx_mac_ref(const uint8_t *label, const uint8_t *nh, const uint8_t *ns, uint8_t out[32])
+{
+    uint8_t m[KX_LABEL_SIZE + KX_NH_SIZE + KX_NS_SIZE];
+
+    memcpy(m, label, KX_LABEL_SIZE);
+    memcpy(m + KX_LABEL_SIZE, nh, KX_NH_SIZE);
+    memcpy(m + KX_LABEL_SIZE + KX_NH_SIZE, ns, KX_NS_SIZE);
+    hmac_sha256(kx_psk, KX_PSK_SIZE, m, sizeof m, out);
+}
+
+static uint32_t call(uint32_t cmd, const uint8_t *data, uint32_t n, uint8_t *out, uint32_t *olen)
+{
+    uint32_t l = 0;
+    uint32_t st = mbp_call(APP_MAILBOX_BASE, cmd, 0x40u + cmd, data, n, out, 300u, &l, 0);
+
+    if (olen)
+        *olen = l;
+    return st;
+}
+
+/* Host frame sealed with the session key vector, nonce counter ctr, prefix pre */
+static uint32_t seal_host(uint8_t *blobout, const uint8_t *pre, const uint8_t *ad, uint32_t ctr, const uint8_t *msg,
+                          uint32_t n)
+{
+    memcpy(blobout, pre, 8);
+    memset(blobout + 8, 0, 8);
+    for (uint32_t i = 0; i < 4u; i++)
+        blobout[8 + i] = (uint8_t)(ctr >> (8u * i));
+    ascon_aead128_encrypt(blobout + 16, blobout + 16 + n, msg, n, ad, 8, blobout, kx_vec_ks);
+    return 16u + n + 16u;
+}
+
+/* B1: the whole life of a session */
+static void t_kx(void)
+{
+    uint8_t out[300], b2[64], th[32], ks[32], ns[16];
+    uint32_t l = 0, bl;
+    uint8_t one = 0x5A;
+
+    printf("[B1] key exchange and session\n");
+    q_reset();
+    CHECK(call(MBP_CMD_SESS_ENC, pt, 4, out, &l) == MBP_ST_NOKEY && l == 0u, "SESS_ENC with no session");
+    CHECK(call(MBP_CMD_SESS_DEC, kx_vec_cmd, sizeof kx_vec_cmd, out, &l) == MBP_ST_NOKEY, "SESS_DEC with no session");
+    CHECK(call(MBP_CMD_KX_FINISH, kx_vec_th, 32, out, &l) == MBP_ST_NOKEY, "KX_FINISH before KX_START");
+    CHECK(call(MBP_CMD_KX_START, kx_vec_nh, 15, out, &l) == MBP_ST_LEN, "KX_START of 15 bytes");
+
+    /* the first exchange after the reset: Ns counter 0, values from the Python model */
+    CHECK(call(MBP_CMD_KX_START, kx_vec_nh, 16, out, &l) == MBP_ST_OK && l == 48u, "KX_START status or LEN %u", l);
+    CHECK(memcmp(out, kx_vec_ns, 16) == 0, "Ns differs from the vector");
+    CHECK(memcmp(out + 16, kx_vec_ts, 32) == 0, "Ts differs from the vector");
+    CHECK(call(MBP_CMD_SESS_ENC, pt, 4, out, &l) == MBP_ST_NOKEY, "no session before KX_FINISH");
+    CHECK(call(MBP_CMD_KX_FINISH, kx_vec_th, 32, out, &l) == MBP_ST_OK && l == 0u, "KX_FINISH with the vector Th");
+
+    /* Host to SoC: the vector frame (counter 0) opens, a repeat and a changed bit do not */
+    CHECK(call(MBP_CMD_SESS_DEC, kx_vec_cmd, sizeof kx_vec_cmd, out, &l) == MBP_ST_OK && l == 1u && out[0] == 0x5Au,
+          "SESS_DEC of the vector frame: LEN %u byte %02x", l, out[0]);
+    CHECK(call(MBP_CMD_SESS_DEC, kx_vec_cmd, sizeof kx_vec_cmd, out, &l) == MBP_ST_REPLAY && l == 0u,
+          "the same frame again");
+    memcpy(b2, kx_vec_cmd, sizeof kx_vec_cmd);
+    b2[20] ^= 1u;
+    CHECK(call(MBP_CMD_SESS_DEC, b2, sizeof kx_vec_cmd, out, &l) == MBP_ST_TAG, "a changed ciphertext bit");
+    /* a frame that does not open leaves the counter alone: 5 is taken, 3 and 5 are not, 6 is */
+    bl = seal_host(blob, kx_host_prefix, kx_host_ad, 5, &one, 1);
+    CHECK(call(MBP_CMD_SESS_DEC, blob, bl, out, &l) == MBP_ST_OK, "Host counter 5");
+    CHECK(call(MBP_CMD_SESS_DEC, blob, bl, out, &l) == MBP_ST_REPLAY, "Host counter 5 again");
+    bl = seal_host(blob, kx_host_prefix, kx_host_ad, 3, &one, 1);
+    CHECK(call(MBP_CMD_SESS_DEC, blob, bl, out, &l) == MBP_ST_REPLAY, "Host counter 3 after 5");
+    bl = seal_host(blob, kx_host_prefix, kx_host_ad, 6, &one, 1);
+    CHECK(call(MBP_CMD_SESS_DEC, blob, bl, out, &l) == MBP_ST_OK, "Host counter 6");
+    bl = seal_host(blob, kx_sess_prefix, kx_host_ad, 99, &one, 1);
+    CHECK(call(MBP_CMD_SESS_DEC, blob, bl, out, &l) == MBP_ST_REPLAY, "the SoC's own nonce prefix is not a Host frame");
+
+    /* reflection: a frame the SoC sealed (valid tag, SoC AD) must not open as a Host frame, even with a Host
+     * prefix and counter. The Host prefix with the SoC AD is the nearest a reflected frame can get */
+    bl = seal_host(blob, kx_host_prefix, kx_sess_ad, 9, &one, 1);
+    CHECK(call(MBP_CMD_SESS_DEC, blob, bl, out, &l) == MBP_ST_TAG, "Host prefix sealed with the SoC AD");
+    bl = seal_host(blob, kx_sess_prefix, kx_sess_ad, 9, &one, 1);
+    CHECK(call(MBP_CMD_SESS_DEC, blob, bl, out, &l) == MBP_ST_TAG, "frame sealed by the SoC, sent back as a Host frame");
+
+    /* SoC to Host: counters 0, 1 of the SoC prefix, tag and text against the C Ascon with the vector Ks */
+    for (uint32_t k = 0; k < 2u; k++) {
+        uint8_t m2[2] = { 0x5A, (uint8_t)(0x10u + k) };
+
+        CHECK(call(MBP_CMD_SESS_ENC, m2, 2, out, &l) == MBP_ST_OK && l == 2u + MBP_OVERHEAD, "SESS_ENC %u", k);
+        bl = seal_host(blob, kx_sess_prefix, kx_sess_ad, k, m2, 2);
+        CHECK(memcmp(out, blob, bl) == 0, "SESS_ENC %u differs from the reference", k);
+    }
+    /* the fixed mailbox key and the session key do not open each other's frames */
+    CHECK(call(MBP_CMD_DECRYPT, out, 2u + MBP_OVERHEAD, b2, &l) == MBP_ST_TAG, "DECRYPT of a session frame");
+    CHECK(call(MBP_CMD_ENCRYPT, pt, 4, blob, &l) == MBP_ST_OK, "ENCRYPT still works in a session");
+    CHECK(call(MBP_CMD_SESS_DEC, blob, l, b2, &l) == MBP_ST_TAG, "SESS_DEC of an ENCRYPT frame");
+
+    /* a new KX_START ends the session. Ns is counter 1 now, Th is made here from Nh and Ns */
+    CHECK(call(MBP_CMD_KX_START, kx_vec_nh, 16, out, &l) == MBP_ST_OK && l == 48u, "second KX_START");
+    memcpy(ns, out, 16);
+    CHECK(memcmp(ns, kx_vec_ns, 8) == 0 && ns[8] == 1u && memcmp(out + 16, kx_vec_ts, 32) != 0,
+          "second Ns must be counter 1 and Ts new");
+    kx_mac_ref(kx_label_soc, kx_vec_nh, ns, ks);
+    CHECK(memcmp(out + 16, ks, 32) == 0, "second Ts");
+    CHECK(call(MBP_CMD_SESS_ENC, pt, 4, out, &l) == MBP_ST_NOKEY, "the old session is gone");
+    kx_mac_ref(kx_label_hst, kx_vec_nh, ns, th);
+    th[31] ^= 1u;
+    CHECK(call(MBP_CMD_KX_FINISH, th, 32, out, &l) == MBP_ST_TAG, "wrong Th");
+    CHECK(call(MBP_CMD_KX_FINISH, th, 32, out, &l) == MBP_ST_NOKEY, "no exchange left after a wrong Th");
+
+    /* wrong length of Th ends the exchange too, a right Th after KX_START gives a working session */
+    CHECK(call(MBP_CMD_KX_START, kx_vec_nh, 16, out, &l) == MBP_ST_OK, "third KX_START");
+    memcpy(ns, out, 16);
+    kx_mac_ref(kx_label_hst, kx_vec_nh, ns, th);
+    CHECK(call(MBP_CMD_KX_FINISH, th, 31, out, &l) == MBP_ST_LEN, "Th of 31 bytes");
+    CHECK(call(MBP_CMD_KX_FINISH, th, 32, out, &l) == MBP_ST_NOKEY, "no exchange left after a wrong length");
+    CHECK(call(MBP_CMD_KX_START, kx_vec_nh, 16, out, &l) == MBP_ST_OK, "fourth KX_START");
+    memcpy(ns, out, 16);
+    kx_mac_ref(kx_label_hst, kx_vec_nh, ns, th);
+    CHECK(call(MBP_CMD_KX_FINISH, th, 32, out, &l) == MBP_ST_OK, "right Th");
+    kx_mac_ref(kx_label_key, kx_vec_nh, ns, ks);
+    {
+        uint8_t m3 = 0xC3, ref[1 + 16], tag[16];
+
+        CHECK(call(MBP_CMD_SESS_ENC, &m3, 1, out, &l) == MBP_ST_OK && l == 33u, "SESS_ENC in the fourth session");
+        ascon_aead128_encrypt(ref, tag, &m3, 1, kx_sess_ad, 8, out, ks);
+        CHECK(out[16] == ref[0] && memcmp(out + 17, tag, 16) == 0, "fourth session text or tag");
+        CHECK(memcmp(out, kx_sess_prefix, 8) == 0 && out[8] == 0u, "the nonce counter restarts at 0 in a new session");
+    }
+    mbox_service_wipe_session();
+    CHECK(call(MBP_CMD_SESS_ENC, pt, 4, out, &l) == MBP_ST_NOKEY, "no session after the wipe");
+    CHECK(q_count(&q_as) == 0u && q_count(&q_sa) == 0u && b_count(&b_as) == 0u && b_count(&b_sa) == 0u,
+          "frames fully taken");
+}
+
 int main(void)
 {
+    sha256_mock_reset();
     t_header();
     t_round_trip();
     t_fresh_nonce();
@@ -421,6 +561,7 @@ int main(void)
     t_bad_burst();
     t_burst_split();
     t_all_lengths();
+    t_kx();
     CHECK(bad_access == 0, "%d accesses outside the Mailbox", bad_access);
     printf("\nSUMMARY MBOX: PASS = %d | FAIL = %d\n", g_pass, g_fail);
     printf("MBOX RESULT: %s\n", g_fail ? "FAIL" : "PASS");

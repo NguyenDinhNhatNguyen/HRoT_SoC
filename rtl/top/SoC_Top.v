@@ -147,15 +147,15 @@ module SoC_Top #(
     // Slave order: 0 = RAM, 1 = APB bridge, 2 = SHA-256, 3 = unused (the App ROM window 0x6000_0000 is gone, the flash
     // is reached only through SPI), 4 = Boot ROM port B, 5 = IMEM, 6 = Firewall (App RAM), 7 = Firewall (SPI),
     // 8 = default (DECERR)
-    // Boot ROM and Master RAM are 8 KB, the IMEM and the Firewall window 4 KB. Each decodes its own size and everything above
+    // The Boot ROM is 16 KB, the Master RAM 8 KB, the IMEM and the Firewall window 4 KB. Each decodes its own size and everything above
     // answers DECERR instead of aliasing back onto the memory. SHA-256 and the APB bridge
     // keep a 64 KB window, they handle the empty part themselves
     wire [7:0] hit_w = {M_AXI_AWADDR[31:12] == 20'h20020, M_AXI_AWADDR[31:12] == 20'h20010, M_AXI_AWADDR[31:12] == 20'h20000,
-                        M_AXI_AWADDR[31:13] == 19'h00000, 1'b0,
+                        M_AXI_AWADDR[31:14] == 18'h00000, 1'b0,
                         M_AXI_AWADDR[31:16] == 16'h5000,  M_AXI_AWADDR[31:16] == 16'h4000,
                         M_AXI_AWADDR[31:13] == 19'h08000};
     wire [7:0] hit_r = {M_AXI_ARADDR[31:12] == 20'h20020, M_AXI_ARADDR[31:12] == 20'h20010, M_AXI_ARADDR[31:12] == 20'h20000,
-                        M_AXI_ARADDR[31:13] == 19'h00000, 1'b0,
+                        M_AXI_ARADDR[31:14] == 18'h00000, 1'b0,
                         M_AXI_ARADDR[31:16] == 16'h5000,  M_AXI_ARADDR[31:16] == 16'h4000,
                         M_AXI_ARADDR[31:13] == 19'h08000};
     wire [8:0] sel_w = {~|hit_w, hit_w};
@@ -299,7 +299,7 @@ module SoC_Top #(
     // `define ROM_LOGIC (ASIC build, P-21): the ROM is logic generated from the firmware hex (BOOT_HEX is not used)
     ROM_Logic #(.IMAGE(0)) boot_rom (
 `else
-    Dual_Port_ROM #(.WORDS(2048), .INIT_FILE(BOOT_HEX)) boot_rom (
+    Dual_Port_ROM #(.WORDS(4096), .INIT_FILE(BOOT_HEX)) boot_rom (
 `endif
         .clk(clk),
         .addrA(boot_addr),

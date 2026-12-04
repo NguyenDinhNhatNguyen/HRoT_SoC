@@ -17,7 +17,7 @@
         up to the last non-zero one are the code. Used by the testbenches and the VP.
 
     rom_image.py boot <firmware_code.hex> <firmware_imem.hex>
-        Pad the Secure Boot code to the whole 8 KB Boot ROM (2048 words) so every ROM word is defined.
+        Pad the Secure Boot code to the whole 16 KB Boot ROM (4096 words) so every ROM word is defined.
         Fails if the code does not fit.
 """
 import hashlib
@@ -31,7 +31,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 KEY_FILE = os.path.join(HERE, "..", "secure_boot", "fw_key.h")
 
 APP_ROM_BYTES = 4096                # App ROM, the image store for now
-BOOT_WORDS = 2048                   # Boot ROM, 8 KB since 01/12 (N-51)
+BOOT_WORDS = 4096                   # Boot ROM, 16 KB since 04/12 (M9, 8 KB since 01/12, N-51)
 
 # fw/hal/fw_image.h
 MAGIC = 0x57465248                  # "HRFW" in memory order

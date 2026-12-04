@@ -183,7 +183,7 @@ def vp_arch():
     p.wire(hook, bus, "TLM b_transport", "bus", exit=("1", "0.5"), entry=("0", "0.5"))
     p.group("Target (VP_Peripherals.h và các mô hình)", 860, 50, 800, 640, "bus")
     items = [
-        ("Boot ROM 0x0000_0000", "Chỉ đọc, 8 KB, chứa mã và khóa HMAC thử", "mem"),
+        ("Boot ROM 0x0000_0000", "Chỉ đọc, 16 KB, chứa mã và khóa HMAC thử", "mem"),
         ("SYSCSR 0x4000_0000", "Có Boot Guard, BOOT_STATUS", "sys"),
         ("UART0 0x4000_1000", "In ra console và giữ log", "per"),
         ("WDT 0x4000_4000", "Đếm, không reset", "per"),

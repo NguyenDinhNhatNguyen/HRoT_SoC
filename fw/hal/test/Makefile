@@ -21,9 +21,11 @@ hmac_host_test: $(HMAC_SRC) sha256_mock.h $(HAL)/sha256_hal.h $(HAL)/hmac_sha256
 
 ASCON_SRC := ascon_host_test.c $(HAL)/ascon_aead.c
 
-MBOX_SRC := mbox_host_test.c $(HAL)/mbox_proto.c $(HAL)/mailbox.c $(HAL)/ascon_aead.c ../../secure_boot/mbox_service.c
+MBOX_SRC := mbox_host_test.c $(HAL)/mbox_proto.c $(HAL)/mailbox.c $(HAL)/ascon_aead.c ../../secure_boot/mbox_service.c \
+            sha256_mock.c sha256_ref.c $(HAL)/sha256_hal.c $(HAL)/hmac_sha256.c
 
-mbox_host_test: $(MBOX_SRC) $(HAL)/mbox_proto.h $(HAL)/mailbox.h ../../secure_boot/mbox_service.h ../../secure_boot/mbox_key.h
+mbox_host_test: $(MBOX_SRC) $(HAL)/mbox_proto.h $(HAL)/mailbox.h ../../secure_boot/mbox_service.h ../../secure_boot/mbox_key.h \
+                ../../secure_boot/kx_key.h kx_vectors.h
 	$(CC) $(CFLAGS) -I../../secure_boot $(MBOX_SRC) -o $@
 
 ascon_host_test: $(ASCON_SRC) $(HAL)/ascon_aead.h

@@ -154,8 +154,8 @@ emit(LW(21, 20, 0x1C), LUI(22, 0x70000))
 br('b', 1, 21, 22, 'fail')
 emit(ADDI(22, 0, 1), SW(22, 20, 0x18))
 # The memories do not alias: one word past each of them is DECERR and reads 0, not word 0 again
-# (Boot ROM and Master RAM 8 KB). The old App ROM window reads 0 as well
-for hi in (0x60001, 0x00002, 0x10002):
+# (Boot ROM 16 KB, Master RAM 8 KB). The old App ROM window reads 0 as well
+for hi in (0x60001, 0x00004, 0x10002):
     emit(LUI(14, hi), LW(13, 14, 0))
     br('b', 1, 13, 0, 'fail')
 emit(ADDI(22, 0, 1), SW(22, 20, 0x18))

@@ -23,13 +23,20 @@ extern "C" {
 
 #define MBP_CMD_ENCRYPT   1u        /* data = plaintext, reply = nonce || ciphertext || tag */
 #define MBP_CMD_DECRYPT   2u        /* data = nonce || ciphertext || tag, reply = plaintext */
+#define MBP_CMD_KX_START  3u        /* data = Nh (16), reply = Ns (16) || Ts (32): start a key exchange (M9) */
+#define MBP_CMD_KX_FINISH 4u        /* data = Th (32), no reply data: the Host proved it holds the root key */
+#define MBP_CMD_SESS_ENC  5u        /* like ENCRYPT, with the session key */
+#define MBP_CMD_SESS_DEC  6u        /* like DECRYPT, with the session key */
 
 #define MBP_ST_OK         0u
 #define MBP_ST_TAG        1u        /* tag mismatch, no plaintext returned */
 #define MBP_ST_LEN        2u        /* LEN 0, too long, or a DECRYPT shorter than 33 bytes */
 #define MBP_ST_CMD        3u        /* unknown CMD */
 #define MBP_ST_TIMEOUT    4u        /* the rest of the frame did not arrive in time */
-#define MBP_ST_IO         0xFu      /* mbp_call only: no response, or one that does not match the request */
+#define MBP_ST_NOKEY      5u        /* SESS_ENC or SESS_DEC with no session, or KX_FINISH with no KX_START before it */
+#define MBP_ST_HW         6u        /* the SHA-256 accelerator failed during a key exchange */
+#define MBP_ST_REPLAY     7u        /* SESS_DEC with a nonce that is not in the Host's sequence: repeated, old or foreign */
+#define MBP_ST_IO         0xFu     /* mbp_call only: no response, or one that does not match the request */
 
 #define MBP_TEXT_MAX      256u      /* plaintext or ciphertext bytes in one frame */
 #define MBP_NONCE_SIZE    16u

@@ -5,7 +5,7 @@
  * loads/stores go over the data bus. Since N-21 a load can also read the boot ROM (read-only
  * data port at 0x0000_0000), so constants stay in ROM where nothing can overwrite them (I-03).
  *
- *   ROM  0x0000_0000  8 KB   .text .rodata   -> firmware_imem.hex (8 KB since 01/12, N-51). The HMAC key
+ *   ROM  0x0000_0000  16 KB  .text .rodata   -> firmware_imem.hex (16 KB since 04/12, M9. 8 KB before, N-51). The HMAC key
  *                            (fw_key.h) is .rodata here. No golden hash since 01/12: the Normal firmware
  *                            image carries its own HMAC tag (fw_image.h, P-25)
  *   RAM  0x1000_0000  8 KB   .data           -> firmware_dmem.hex. It must stay empty: the ASIC RAM is an
@@ -23,7 +23,7 @@ ENTRY(_start)
 
 MEMORY
 {
-    ROM (rx)  : ORIGIN = 0x00000000, LENGTH = 8K
+    ROM (rx)  : ORIGIN = 0x00000000, LENGTH = 16K
     RAM (rw)  : ORIGIN = 0x10000000, LENGTH = 8K
 }
 

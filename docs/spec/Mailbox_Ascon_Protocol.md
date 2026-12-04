@@ -21,6 +21,10 @@ Byte cao `0xC_` và `0xD_` để tách khỏi các từ của bản demo (`APP1`
 | --- | --- | --- | --- |
 | 1 | ENCRYPT | bản rõ, 1 tới 256 byte | nonce (16) \|\| bản mã (bằng bản rõ) \|\| tag (16), LEN = bản rõ + 32 |
 | 2 | DECRYPT | nonce (16) \|\| bản mã \|\| tag (16), LEN = bản mã + 32, bản mã 1 tới 256 byte | bản rõ, LEN = bản mã. Lỗi thì LEN = 0 |
+| 3 | KX_START | Nh (16, số ngẫu nhiên của Host) | Ns (16) \|\| Ts (32), LEN = 48 (mục 8) |
+| 4 | KX_FINISH | Th (32), LEN = 32 | rỗng, LEN = 0 |
+| 5 | SESS_ENC | như ENCRYPT, nhưng dùng khóa phiên Ks và AD `"HRoT-SS1"` | như ENCRYPT |
+| 6 | SESS_DEC | như DECRYPT, nhưng dùng khóa phiên Ks và AD `"HRoT-SH1"` | như DECRYPT |
 
 | STATUS | Nghĩa |
 | --- | --- |
@@ -29,6 +33,9 @@ Byte cao `0xC_` và `0xD_` để tách khỏi các từ của bản demo (`APP1`
 | 2 | LEN sai (0, quá 256 byte dữ liệu, hoặc DECRYPT ngắn hơn 33 byte), hoặc một burst dữ liệu không đúng độ dài mà LEN đòi |
 | 3 | CMD không biết |
 | 4 | Hết giờ khi đang nhận dở một khung: lõi Secure bỏ khung đó |
+| 5 | NOKEY: SESS_ENC hoặc SESS_DEC khi chưa có phiên (chưa KX_FINISH đúng, hoặc phiên đã bị hủy) |
+| 6 | HW: bộ SHA-256 báo lỗi khi tính HMAC |
+| 7 | REPLAY: SESS_DEC nhận khung Host có bộ đếm nonce cũ (nhỏ hơn mức đã nhận), hoặc sai tiền tố nonce của Host |
 
 ## 3. Mật mã
 
@@ -78,3 +85,55 @@ Khung đầu tiên (ENCRYPT 24 byte) mất 56.506 chu kỳ vì lúc đó lõi Se
 
 Firmware App (`fw/app/main.c`) đọc công tắc ở đầu vào GPIO1, ghép thành bản ghi 8 byte (`'S'`, `'W'`, công tắc, 0, số thứ tự 32 bit), nhờ lõi Secure ENCRYPT, rồi DECRYPT lại để tự kiểm. Đúng thì gửi ra UART1 hai dòng `SW <công tắc hex>` và `Sealed <nonce || bản mã || tag, 80 chữ số hex>`, sai thì `Seal err`. `SoC_App_tb` đặt công tắc là `A5` và kiểm: có dòng `SW a5`, nonce là tiền tố `HRoTNC01` với bộ đếm 2, bản mã khác bản ghi.
 
+## 8. Trao đổi khóa Host - Main - Secure (M9, 04/12/2026)
+
+Thầy muốn thấy hai luồng trao đổi khóa: Host với lõi Main qua UART1, và lõi Main với lõi Secure qua Mailbox. Cả hai chung một khóa gốc, theo kiểu bắt tay có chứng minh hai chiều. Lõi Main không bao giờ giữ khóa. Nó chỉ chuyển gói giữa UART1 và Mailbox, Secure giữ mọi khóa.
+
+Code: Secure `fw/secure_boot/mbox_service.c` và `kx_key.h`, App `fw/app/host_link.c`, Host `fw/tools/kx_host.py` (có `selftest` và lệnh `run PORT`, chưa thử trên board thật). Test: `fw/hal/test/mbox_host_test.c` (T `t_kx`), `SoC_Link_tb` trong `make test`.
+
+### 8.1 Bắt tay
+
+Khóa gốc `kx_psk` 32 byte, giá trị thử trong `kx_key.h` (repo công khai), Host có cùng giá trị. Nhãn dài 12 byte: `"HRoT-KX1 key"`, `"HRoT-KX1 soc"`, `"HRoT-KX1 hst"`.
+
+| Bước | Host | Main | Secure |
+| --- | --- | --- | --- |
+| 1 | Chọn Nh (16 byte ngẫu nhiên), gửi HELLO | Chuyển Nh bằng KX_START | Lưu Nh, tạo Ns = `"HRoTKX01"` \|\| bộ đếm 64 bit (little-endian) |
+| 2 | | | Ts = HMAC(psk, nhãn soc \|\| Nh \|\| Ns) |
+| 3 | Nhận SERVER (Ns \|\| Ts), kiểm Ts | Gửi SERVER cho Host | Trả Ns \|\| Ts. Trạng thái PENDING |
+| 4 | Ks = HMAC(psk, nhãn key \|\| Nh \|\| Ns) cắt 16 byte, Th = HMAC(psk, nhãn hst \|\| Nh \|\| Ns), gửi FINISH | Chuyển Th bằng KX_FINISH | Tính lại Th, so sánh. Đúng thì tính Ks, xóa Nh và Ns, trạng thái ACTIVE |
+| 5 | Nhận READY | Gửi READY (hoặc ERR) | STATUS 0 (sai thì STATUS 1 và xóa mọi thứ) |
+
+Ks không rời Secure. KX_START mới luôn hủy phiên cũ. KX_FINISH sai, sai độ dài hoặc không có KX_START trước thì phiên không bật (STATUS 1, 2, hoặc 5).
+
+### 8.2 Dữ liệu trong phiên
+
+Ascon-AEAD128 với khóa Ks. Mỗi hướng một AD và một tiền tố nonce, bộ đếm nonce bắt đầu từ 0 cho mỗi Ks:
+
+| Hướng | AD | Nonce (16 byte) |
+| --- | --- | --- |
+| SoC đến Host (SESS_ENC) | `"HRoT-SS1"` | `"HRoTSN01"` \|\| bộ đếm 64 bit |
+| Host đến SoC (SESS_DEC) | `"HRoT-SH1"` | `"HRoTHN01"` \|\| bộ đếm 64 bit |
+
+SESS_DEC chỉ nhận nonce có tiền tố Host, nửa cao bộ đếm bằng 0 và bộ đếm không nhỏ hơn mức mong đợi tiếp theo. Gói phát lại, hoặc gói do chính SoC gửi dội ngược, bị từ chối bằng STATUS 7. Khóa mailbox cũ (`mbox_key.h`) và khóa phiên tách hẳn nhau.
+
+### 8.3 Khung UART1 giữa Host và Main
+
+Khung nhị phân `0xA5, TYPE, LEN, payload` (LEN 1 byte, tối đa 48). App in `Link ready` rồi mới nghe khung. Một khung dừng giữa chừng quá `HL_IDLE_TICKS` (10.000.000 tick TIMER1) thì bị bỏ.
+
+| TYPE | Tên | Hướng | Payload |
+| --- | --- | --- | --- |
+| `0x01` | HELLO | Host đến SoC | Nh (16) |
+| `0x81` | SERVER | SoC đến Host | Ns \|\| Ts (48) |
+| `0x02` | FINISH | Host đến SoC | Th (32) |
+| `0x82` | READY | SoC đến Host | rỗng |
+| `0x03` | CMD | Host đến SoC | nonce \|\| bản mã \|\| tag (33): bản rõ 1 byte là giá trị LED |
+| `0x83` | SEALED | SoC đến Host | nonce \|\| bản mã \|\| tag (34): bản ghi niêm phong { LED, công tắc } |
+| `0x8F` | ERR | SoC đến Host | 1 byte STATUS (mục 2). Lỗi phía App: 2 là độ dài, 3 là TYPE lạ |
+
+CMD đúng làm GPIO1 hiện giá trị LED rồi trả SEALED. App kiểm tra STATUS của UART trước khi đọc RXDATA (mô phỏng cho byte dữ liệu X khi FIFO trống).
+
+### 8.4 Giới hạn
+
+- Ns là bộ đếm, không phải số ngẫu nhiên, và về 0 sau mỗi lần cấp nguồn (SoC không có nguồn ngẫu nhiên). Nh do Host chọn nên Ks vẫn mới nếu Host chọn Nh tốt. Kẻ gian không tạo được Th hợp lệ, nhưng có thể phát lại một cặp Nh và SERVER cũ sau khi SoC reset. Ghi là L18 của `Security_Model.md`.
+- Khóa gốc là khóa thử trong repo công khai. Sản phẩm thật phải nạp khóa riêng.
+- Chưa thử với Host thật qua cổng nối tiếp: `SoC_Link_tb` đóng vai Host bằng vector của `kx_host.py`.

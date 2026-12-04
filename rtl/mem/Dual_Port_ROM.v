@@ -1,6 +1,6 @@
 `timescale 1ns / 1ps
 
-// Read-only ROM, used as the Boot ROM in SoC_Top (WORDS = 2048, 8 KB) and as the 4 KB array of the flash
+// Read-only ROM, used as the Boot ROM in SoC_Top (WORDS = 4096, 16 KB) and as the 4 KB array of the flash
 // stand-in SPI_Flash_ROM outside the chip (WORDS = 1024, the App ROM before M7)
 // - Port A: instruction fetch of the Master Core (Boot ROM), or the reads of the flash front-end
 // - Port B: read-only AXI slave on the Master bus (loads of Boot ROM constants). No user in SPI_Flash_ROM.

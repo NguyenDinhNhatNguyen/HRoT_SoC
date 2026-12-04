@@ -21,6 +21,7 @@ REGISTRY = [
     ("pg_two3", "secure_boot_flow"), ("pg_two3", "tamper_flow"), ("pg_two2", "mailbox_flow"), ("pg_two2", "firewall_flow"),
     ("pg_two3", "bus_flow"), ("pg_two3", "irq_flow"), ("pg_two3", "reset_flow"), ("pg_two3", "verif_flow"),
     ("pg_arch4", "pmod_j2"), ("pg_two2", "vp_arch"), ("pg_two2", "fpga_testbed"),
+    ("pg_two3", "kx_flow"),
 ]
 
 pages = [getattr(importlib.import_module(m), f)() for m, f in REGISTRY]

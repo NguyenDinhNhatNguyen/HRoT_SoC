@@ -9,7 +9,7 @@ Bus này chỉ có một master là lõi Master.
 
 | Địa chỉ | Khối | Ghi chú |
 | --- | --- | --- |
-| `0x0000_0000` 8 KB | Boot ROM | cổng A: fetch lệnh. Cổng B: lệnh `lw` đọc được ROM, chỉ đọc, ghi → `SLVERR` (để đặt `.rodata` và khóa HMAC trong ROM, I-03). Địa chỉ từ `0x0000_2000` trở lên → `DECERR`, không alias. Nạp từ `firmware_imem.hex`. Từ 01/12 firmware dùng đủ 8 KB, không còn golden hash: gói firmware mang tag HMAC riêng, khóa là hằng số của firmware (`fw/secure_boot/fw_key.h`, khóa thử) (P-25) |
+| `0x0000_0000` 16 KB | Boot ROM | cổng A: fetch lệnh. Cổng B: lệnh `lw` đọc được ROM, chỉ đọc, ghi → `SLVERR` (để đặt `.rodata` và khóa HMAC trong ROM, I-03). Địa chỉ từ `0x0000_4000` trở lên → `DECERR`, không alias. Nạp từ `firmware_imem.hex`. Từ 04/12 ROM là 16 KB (firmware 8.713 byte, thêm trao đổi khóa M9). Không còn golden hash: gói firmware mang tag HMAC riêng, khóa là hằng số của firmware (`fw/secure_boot/fw_key.h`, khóa thử) (P-25) |
 | `0x1000_0000` 8 KB | RAM Master | `.rodata/.data/.bss`, stack (`firmware_dmem.hex`). Địa chỉ từ `0x1000_2000` trở lên → `DECERR`. Linker dùng đủ 8 KB |
 | `0x4000_0000` 64 KB | Cầu AXI→APB | bus ngoại vi, mỗi slave 4 KB (bảng dưới) |
 | `0x5000_0000` 64 KB | SHA-256 | thanh ghi ở `0x00`–`0x6C`, xem `SHA256_Register_Map.md`. Offset `0x100`–`0xFFFF`: đọc 0, ghi bỏ qua (không alias) |
@@ -171,7 +171,7 @@ Các bảng ở trên mô tả RTL hiện tại. Mục này là đặc tả cho 
 
 | Phía | Bus | Khối |
 | --- | --- | --- |
-| Secure | AXI4-Lite | Lõi Secure, Secure ROM 8 KB, Secure RAM 8 KB, SHA-256, SYSCSR, UART0, WDT, PLIC-lite |
+| Secure | AXI4-Lite | Lõi Secure, Secure ROM 16 KB, Secure RAM 8 KB, SHA-256, SYSCSR, UART0, WDT, PLIC-lite |
 | Normal | AXI4-Lite | Lõi Main, RAM Normal, ROM (SPI), UART1, GPIO1, TIMER1 |
 | Ranh giới | | Firewall, Mailbox |
 
