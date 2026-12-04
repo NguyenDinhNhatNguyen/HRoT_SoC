@@ -1,6 +1,6 @@
 # Flow ASIC của HRoT_SoC
 
-> Bản nháp 15/11/2026 (Nguyên). Người đọc: Nhóm trưởng và Phát, khi chạy và duyệt từng bước. Tiến độ từng bước theo tab "Flow ASIC" trong [Google Sheet](https://docs.google.com/spreadsheets/d/13jJj9UP1Cxr8ZNFqzQnNTaiulD2_HaKOWAONfCnZnU4/edit), khi hai nơi lệch nhau thì theo sheet.
+> Bản nháp 15/11/2026 (Nguyên). Người đọc: Nhóm trưởng và Phát, khi chạy và duyệt từng bước. Tiến độ theo việc P-33 trong [Google Sheet "Tiến độ Kiến trúc hai vùng"](https://docs.google.com/spreadsheets/d/1KRVgqhBQTtMYmXy_JcUepT4pIpEweyZhe4eJqxbCPAY/edit) (từ 25/11), khi hai nơi lệch nhau thì theo sheet. Tab "Flow ASIC" của [sheet cũ](https://docs.google.com/spreadsheets/d/13jJj9UP1Cxr8ZNFqzQnNTaiulD2_HaKOWAONfCnZnU4/edit) giữ tiến độ từng bước tới 25/11.
 
 ## 1. Tóm tắt
 
