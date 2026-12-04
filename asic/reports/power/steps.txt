@@ -1,0 +1,17 @@
+PWR: database ~/HRoT_SoC/asic/run_innovus/DBS/route_drcfix.enc.dat, SPEF ~/HRoT_SoC/asic/out_innovus/ASIC_Top.spef, period 11 ns, input activity 0.2
+PWR: OK   restoreDesign ~/HRoT_SoC/asic/run_innovus/DBS/route_drcfix.enc.dat ASIC_Top
+PWR: OK   spefIn -rc_corner rc_typ ~/HRoT_SoC/asic/out_innovus/ASIC_Top.spef
+PWR: OK   set_power_analysis_mode -reset
+PWR: OK   set_power_analysis_mode -method static -analysis_view av_setup -corner max
+PWR: OK   set_default_switching_activity -reset
+PWR: OK   read_activity_file -reset
+PWR: OK   set_default_switching_activity -input_activity 0.2 -period 11
+PWR: OK   propagate_activity
+PWR: OK   report_power -outfile ~/HRoT_SoC/asic/out_power/vectorless/power.rpt
+PWR: OK   report_power -hierarchy 2 -outfile ~/HRoT_SoC/asic/out_power/vectorless/power_hier.rpt
+PWR: OK   set_default_switching_activity -reset
+PWR: OK   read_activity_file -reset
+PWR: OK   read_activity_file -format SAIF -scope ASIC_Top_tb/dut ~/HRoT_SoC/asic/out_gls/ASIC_Top.saif
+PWR: OK   report_power -outfile ~/HRoT_SoC/asic/out_power/saif/power.rpt
+PWR: OK   report_power -hierarchy 2 -outfile ~/HRoT_SoC/asic/out_power/saif/power_hier.rpt
+PWR: done. Copy only the text reports, never the database, SPEF or SAIF

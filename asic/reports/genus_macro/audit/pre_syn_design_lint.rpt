@@ -36,65 +36,96 @@ inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_BRESP_reg[0]
 inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_BRESP_reg[1]
 inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RRESP_reg[0]
 inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RRESP_reg[1]
-Total number of unloaded sequential elements in design 'ASIC_Top' : 20
+inst:ASIC_Top/soc/app_axi/err_write_reg
+inst:ASIC_Top/soc/app_axi/err_resp_reg[0]
+inst:ASIC_Top/soc/app_axi/err_resp_reg[1]
+inst:ASIC_Top/soc/app_axi/err_addr_reg[0]
+inst:ASIC_Top/soc/app_axi/err_addr_reg[1]
+inst:ASIC_Top/soc/app_axi/err_addr_reg[2]
+inst:ASIC_Top/soc/app_axi/err_addr_reg[3]
+inst:ASIC_Top/soc/app_axi/err_addr_reg[4]
+inst:ASIC_Top/soc/app_axi/err_addr_reg[5]
+inst:ASIC_Top/soc/app_axi/err_addr_reg[6]
+inst:ASIC_Top/soc/app_axi/err_addr_reg[7]
+inst:ASIC_Top/soc/app_axi/err_addr_reg[8]
+inst:ASIC_Top/soc/app_axi/err_addr_reg[9]
+inst:ASIC_Top/soc/app_axi/err_addr_reg[10]
+inst:ASIC_Top/soc/app_axi/err_addr_reg[11]
+inst:ASIC_Top/soc/app_axi/err_addr_reg[12]
+inst:ASIC_Top/soc/app_axi/err_addr_reg[13]
+inst:ASIC_Top/soc/app_axi/err_addr_reg[14]
+inst:ASIC_Top/soc/app_axi/err_addr_reg[15]
+inst:ASIC_Top/soc/app_axi/err_addr_reg[16]
+inst:ASIC_Top/soc/app_axi/err_addr_reg[17]
+inst:ASIC_Top/soc/app_axi/err_addr_reg[18]
+inst:ASIC_Top/soc/app_axi/err_addr_reg[19]
+inst:ASIC_Top/soc/app_axi/err_addr_reg[20]
+inst:ASIC_Top/soc/app_axi/err_addr_reg[21]
+inst:ASIC_Top/soc/app_axi/err_addr_reg[22]
+inst:ASIC_Top/soc/app_axi/err_addr_reg[23]
+inst:ASIC_Top/soc/app_axi/err_addr_reg[24]
+inst:ASIC_Top/soc/app_axi/err_addr_reg[25]
+inst:ASIC_Top/soc/app_axi/err_addr_reg[26]
+... 21 more lines cut by asic/genus/save.sh, the full report stays on the server
+Total number of unloaded sequential elements in design 'ASIC_Top' : 71
 
 No unloaded port in 'ASIC_Top'
 
  Unloaded Combinational Pin(s)
  -------------------------------
 design 'ASIC_Top' has the following unloaded combinational elements
-pin:ASIC_Top/soc/master_core/u_CSR_Unit/ctl_csr_addr_182_15/g32/z
-pin:ASIC_Top/soc/axi_master/ctl_state_70_19/g13/z
-pin:ASIC_Top/soc/g_slave[3].g_reg.axi_slave/g122/z
-pin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/g122/z
-pin:ASIC_Top/soc/app_apb_dec/mux_30_22/g1/z
-pin:ASIC_Top/soc/app_apb_dec/mux_29_22/g1/z
-pin:ASIC_Top/soc/g_slave[4].g_reg.axi_slave/g122/z
-pin:ASIC_Top/soc/app_core/u_CSR_Unit/ctl_csr_addr_182_15/g32/z
-pin:ASIC_Top/soc/mux_439_15/g1/z
-pin:ASIC_Top/soc/mux_439_15/g2/z
-pin:ASIC_Top/soc/mux_439_15/g3/z
-pin:ASIC_Top/soc/mux_439_15/g4/z
-pin:ASIC_Top/soc/mux_439_15/g5/z
-pin:ASIC_Top/soc/mux_439_15/g6/z
-pin:ASIC_Top/soc/mux_439_15/g7/z
-pin:ASIC_Top/soc/mux_439_15/g8/z
-pin:ASIC_Top/soc/mux_439_15/g9/z
-pin:ASIC_Top/soc/mux_439_15/g10/z
-pin:ASIC_Top/soc/mux_439_15/g11/z
-pin:ASIC_Top/soc/mux_439_15/g12/z
-pin:ASIC_Top/soc/mux_439_15/g13/z
-pin:ASIC_Top/soc/mux_439_15/g14/z
-pin:ASIC_Top/soc/mux_439_15/g15/z
-pin:ASIC_Top/soc/mux_439_15/g16/z
-pin:ASIC_Top/soc/mux_439_15/g17/z
-pin:ASIC_Top/soc/mux_439_15/g18/z
-pin:ASIC_Top/soc/mux_439_15/g19/z
-pin:ASIC_Top/soc/mux_439_15/g20/z
-pin:ASIC_Top/soc/mux_439_15/g31/z
-pin:ASIC_Top/soc/mux_439_15/g32/z
-pin:ASIC_Top/soc/mux_459_29/g1/z
-pin:ASIC_Top/soc/mux_459_29/g2/z
-pin:ASIC_Top/soc/mux_459_29/g3/z
-pin:ASIC_Top/soc/mux_308_16/g1/z
-pin:ASIC_Top/soc/mux_308_16/g2/z
-pin:ASIC_Top/soc/mux_308_16/g3/z
-pin:ASIC_Top/soc/mux_308_16/g4/z
-pin:ASIC_Top/soc/mux_308_16/g5/z
-pin:ASIC_Top/soc/mux_308_16/g6/z
-pin:ASIC_Top/soc/mux_308_16/g7/z
-pin:ASIC_Top/soc/mux_308_16/g8/z
-pin:ASIC_Top/soc/mux_308_16/g9/z
-pin:ASIC_Top/soc/mux_308_16/g10/z
-pin:ASIC_Top/soc/mux_308_16/g11/z
-pin:ASIC_Top/soc/mux_308_16/g12/z
-pin:ASIC_Top/soc/mux_308_16/g13/z
-pin:ASIC_Top/soc/mux_308_16/g14/z
-pin:ASIC_Top/soc/mux_308_16/g15/z
-pin:ASIC_Top/soc/mux_308_16/g16/z
-pin:ASIC_Top/soc/mux_308_16/g17/z
-... 5 more lines cut by asic/genus/save.sh, the full report stays on the server
-Total number of unloaded combinational elements in design 'ASIC_Top' : 55
+pin:ASIC_Top/soc/master_core/u_CSR_Unit/ctl_csr_addr_191_15/g32/z
+pin:ASIC_Top/soc/axi_master/ctl_state_72_19/g13/z
+pin:ASIC_Top/soc/g_slave[4].g_reg.axi_slave/g124/z
+pin:ASIC_Top/soc/g_slave[8].g_reg.axi_slave/g124/z
+pin:ASIC_Top/soc/apb_dec/g78/z
+pin:ASIC_Top/soc/apb_dec/g79/z
+pin:ASIC_Top/soc/app_ram/mux_57_22/g1/z
+pin:ASIC_Top/soc/spi/mux_tx_sh_67_25/g25/z
+pin:ASIC_Top/soc/spi/mux_tx_sh_67_25/g26/z
+pin:ASIC_Top/soc/spi/mux_tx_sh_67_25/g27/z
+pin:ASIC_Top/soc/spi/mux_tx_sh_67_25/g28/z
+pin:ASIC_Top/soc/spi/mux_tx_sh_67_25/g29/z
+pin:ASIC_Top/soc/spi/mux_tx_sh_67_25/g30/z
+pin:ASIC_Top/soc/spi/mux_tx_sh_67_25/g31/z
+pin:ASIC_Top/soc/spi/mux_tx_sh_67_25/g32/z
+pin:ASIC_Top/soc/app_core/u_CSR_Unit/ctl_csr_addr_191_15/g32/z
+pin:ASIC_Top/soc/app_axi/ctl_state_72_19/g13/z
+pin:ASIC_Top/soc/app_default/g124/z
+pin:ASIC_Top/soc/mux_501_29/g1/z
+pin:ASIC_Top/soc/mux_501_29/g2/z
+pin:ASIC_Top/soc/mux_501_29/g3/z
+pin:ASIC_Top/soc/mux_501_29/g4/z
+pin:ASIC_Top/soc/mux_501_29/g5/z
+pin:ASIC_Top/soc/mux_501_29/g6/z
+pin:ASIC_Top/soc/mux_501_29/g7/z
+pin:ASIC_Top/soc/mux_501_29/g8/z
+pin:ASIC_Top/soc/mux_501_29/g9/z
+pin:ASIC_Top/soc/mux_501_29/g10/z
+pin:ASIC_Top/soc/mux_501_29/g11/z
+pin:ASIC_Top/soc/mux_501_29/g12/z
+pin:ASIC_Top/soc/mux_501_29/g13/z
+pin:ASIC_Top/soc/mux_501_29/g14/z
+pin:ASIC_Top/soc/mux_501_29/g15/z
+pin:ASIC_Top/soc/mux_501_29/g16/z
+pin:ASIC_Top/soc/mux_501_29/g17/z
+pin:ASIC_Top/soc/mux_501_29/g18/z
+pin:ASIC_Top/soc/mux_501_29/g19/z
+pin:ASIC_Top/soc/mux_501_29/g31/z
+pin:ASIC_Top/soc/mux_501_29/g32/z
+pin:ASIC_Top/soc/mux_504_29/g1/z
+pin:ASIC_Top/soc/mux_504_29/g2/z
+pin:ASIC_Top/soc/mux_504_29/g3/z
+pin:ASIC_Top/soc/mux_504_29/g4/z
+pin:ASIC_Top/soc/mux_504_29/g5/z
+pin:ASIC_Top/soc/mux_504_29/g6/z
+pin:ASIC_Top/soc/mux_504_29/g7/z
+pin:ASIC_Top/soc/mux_504_29/g8/z
+pin:ASIC_Top/soc/mux_504_29/g9/z
+pin:ASIC_Top/soc/mux_504_29/g10/z
+pin:ASIC_Top/soc/mux_504_29/g11/z
+... 10 more lines cut by asic/genus/save.sh, the full report stays on the server
+Total number of unloaded combinational elements in design 'ASIC_Top' : 60
 
  Assigns
  ------- 
@@ -148,8 +179,8 @@ Encountered an assign statement at hport 'hport:ASIC_Top/soc/master_core/u_IF_St
 Encountered an assign statement at hport 'hport:ASIC_Top/soc/master_core/u_IF_Stage/PC_IF_out[16]' in module IF_Stage
 Encountered an assign statement at hport 'hport:ASIC_Top/soc/master_core/u_IF_Stage/PC_IF_out[15]' in module IF_Stage
 Encountered an assign statement at hport 'hport:ASIC_Top/soc/master_core/u_IF_Stage/PC_IF_out[14]' in module IF_Stage
-... 822 more lines cut by asic/genus/save.sh, the full report stays on the server
-Total number of assign statements in design 'ASIC_Top' : 872
+... 926 more lines cut by asic/genus/save.sh, the full report stays on the server
+Total number of assign statements in design 'ASIC_Top' : 976
 
  Undriven Port(s)/Pin(s)
  ------------------------
@@ -177,16 +208,11 @@ No multidriven unloaded nets in 'ASIC_Top'
   Constant Pin(s)
   ----------------
 design 'ASIC_Top' has the following constant input combinational pin(s)
-pin:ASIC_Top/soc/master_core/g2/in_1
-pin:ASIC_Top/soc/master_core/g7/in_1
-pin:ASIC_Top/soc/mailbox/g44/in_1
-pin:ASIC_Top/soc/app_core/g2/in_1
-pin:ASIC_Top/soc/app_core/g7/in_1
-pin:ASIC_Top/soc/app_core/u_CSR_Unit/g99/in_0
-pin:ASIC_Top/soc/uart1/g1/in_1
-pin:ASIC_Top/soc/gpio1/g1/in_1
-pin:ASIC_Top/soc/timer1/g1/in_1
-Total number of constant combinational pins in design 'ASIC_Top' : 9
+pin:ASIC_Top/soc/master_core/u_CSR_Unit/g9/in_0
+pin:ASIC_Top/soc/master_core/g3/in_1
+pin:ASIC_Top/soc/master_core/g8/in_1
+pin:ASIC_Top/soc/spi_firewall/g1/in_0
+Total number of constant combinational pins in design 'ASIC_Top' : 4
 
 No constant sequential pin(s) in design 'ASIC_Top'
 
@@ -241,8 +267,8 @@ hpin:ASIC_Top/soc/master_core/u_ID_Stage/u_Control_Unit/Main_Decoder/mux_control
 hpin:ASIC_Top/soc/master_core/u_ID_Stage/u_Control_Unit/Main_Decoder/mux_control_signals_20_11/in_3[3] 	 (fanout : 1)
 hpin:ASIC_Top/soc/master_core/u_ID_Stage/u_Control_Unit/Main_Decoder/mux_control_signals_20_11/in_3[2] 	 (fanout : 1)
 hpin:ASIC_Top/soc/master_core/u_ID_Stage/u_Control_Unit/Main_Decoder/mux_control_signals_20_11/in_3[1] 	 (fanout : 1)
-... 73411 more lines cut by asic/genus/save.sh, the full report stays on the server
-Total number of constant hierarchical pins in design 'ASIC_Top' : 73461
+... 125637 more lines cut by asic/genus/save.sh, the full report stays on the server
+Total number of constant hierarchical pins in design 'ASIC_Top' : 125687
 
 No constant connected ports in design 'ASIC_Top'
 
@@ -259,9 +285,11 @@ No physical only instance(s) in design 'ASIC_Top'
   Logical only instance(s) and linked libcells
     -----------------------------------------
 design 'ASIC_Top' has following logical only instance(s)
-inst:ASIC_Top/soc/master_ram/u_macro
-inst:ASIC_Top/soc/app_ram/u_macro
-Total number of logical only instances in design 'ASIC_Top' : 2
+inst:ASIC_Top/soc/master_ram/u_macro0
+inst:ASIC_Top/soc/master_ram/g_bank1.u_macro1
+inst:ASIC_Top/soc/app_ram/u_macro0
+inst:ASIC_Top/soc/imem/u_macro
+Total number of logical only instances in design 'ASIC_Top' : 4
 
 design 'ASIC_Top' has the following logical only libcells linked to above instance(s)
 lib_cell:default_emulate_libset_max/sram_2k_macro_lib/sram_2k_macro
@@ -278,31 +306,31 @@ No physical (LEF) cells found.
  Summary
  ------- 
 
-              Name                       Total
-----------------------------------------------
-Unresolved References                        0
-Empty Modules                                0
-Unloaded Port(s)                             0
-Unloaded Sequential Pin(s)                  20
-Unloaded Combinational Pin(s)               55
-Assigns                                    872
-Undriven Port(s)                             0
-Undriven Leaf Pin(s)                         0
-Undriven hierarchical pin(s)                 0
-Multidriven Port(s)                          0
-Multidriven Leaf Pin(s)                      0
-Multidriven hierarchical Pin(s)              0
-Multidriven unloaded net(s)                  0
-Constant Port(s)                             0
-Constant Leaf Pin(s)                         9
-Constant hierarchical Pin(s)             73461
-Preserved leaf instance(s)                   0
-Preserved hierarchical instance(s)           0
-Feedthrough Modules(s)                       0
-Libcells with no LEF cell                    0
-Physical (LEF) cells with no libcell         0
-Subdesigns with long module name             0
-Physical only instance(s)                    0
-Logical only instance(s)                     2
+              Name                       Total 
+-----------------------------------------------
+Unresolved References                         0
+Empty Modules                                 0
+Unloaded Port(s)                              0
+Unloaded Sequential Pin(s)                   71
+Unloaded Combinational Pin(s)                60
+Assigns                                     976
+Undriven Port(s)                              0
+Undriven Leaf Pin(s)                          0
+Undriven hierarchical pin(s)                  0
+Multidriven Port(s)                           0
+Multidriven Leaf Pin(s)                       0
+Multidriven hierarchical Pin(s)               0
+Multidriven unloaded net(s)                   0
+Constant Port(s)                              0
+Constant Leaf Pin(s)                          4
+Constant hierarchical Pin(s)             125687
+Preserved leaf instance(s)                    0
+Preserved hierarchical instance(s)            0
+Feedthrough Modules(s)                        0
+Libcells with no LEF cell                     0
+Physical (LEF) cells with no libcell          0
+Subdesigns with long module name              0
+Physical only instance(s)                     0
+Logical only instance(s)                      4
 
   Done Checking the design.

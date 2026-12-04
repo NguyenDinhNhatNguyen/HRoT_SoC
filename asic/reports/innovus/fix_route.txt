@@ -1,0 +1,6 @@
+FIX: connectivity problems at start: 15
+FIX: connectivity problems after ecoRoute: 0
+FIX: DRC before the fix: 0
+FIX: stage=postroute_fix setup_ns=0.045 hold_ns=0.020 recovery_ns=8.951 removal_ns=0.099
+FIX: final DRC 0, connectivity 0
+FIX: clean, database and output files written again

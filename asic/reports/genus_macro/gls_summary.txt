@@ -1,8 +1,8 @@
-netlist: 0 memory black boxes (RTL models), 2 SRAM macros, macro model: the school model
+netlist: 0 memory black boxes (RTL models), 4 SRAM macros, macro model: the school model
 ok  : reset_system rises with the clock stopped
 ok  : reset_system still high after the first edge
 ok  : reset_system falls on the second edge
-Boot after 535898 cycles: LED=01 app_running=1
+Boot after 800564 cycles: LED=01 app_running=1
 ok  : Secure Boot releases the App through ASIC_Top
 ok  : reset_system rises between clock edges
 ok  : App held in reset while the pad reset is low

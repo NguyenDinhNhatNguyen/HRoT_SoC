@@ -1,0 +1,7 @@
+Activity annotation summary:
+        Primary Inputs : 17/17 = 100%
+          Flop outputs : 9796/9796 = 100%
+  Memory/Macro outputs : 128/128 = 100%
+      Tristate outputs : 0/0 = 0%
+            Total Nets : 58512/58687 = 99.7018%
+

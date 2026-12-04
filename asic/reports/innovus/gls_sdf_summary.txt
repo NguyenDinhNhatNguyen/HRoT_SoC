@@ -1,0 +1,14 @@
+netlist: 0 memory black boxes (RTL models), 4 SRAM macros, macro model: the school model
+SDF: asic/out_innovus/ASIC_Top.sdf, clock period 11 ns, timing checks on
+cell model: gsclib045 v4.7 verilog/slow_vdd1v0_basicCells.v (with specify blocks), the functional model in PDK_GPDK45/lib has none
+SDF annotation messages: 988, timing violations: 0
+ok  : reset_system rises with the clock stopped
+ok  : reset_system still high after the first edge
+ok  : reset_system falls on the second edge
+Boot after 800564 cycles: LED=01 app_running=1
+ok  : Secure Boot releases the App through ASIC_Top
+ok  : reset_system rises between clock edges
+ok  : App held in reset while the pad reset is low
+ok  : second release also takes two edges
+ok  : Secure Boot releases the App again after the reset
+ASIC_Top_tb RESULT: PASS

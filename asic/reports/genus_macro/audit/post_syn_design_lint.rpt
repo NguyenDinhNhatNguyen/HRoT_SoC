@@ -18,56 +18,56 @@ No empty modules in design 'ASIC_Top'
 design 'ASIC_Top' has the following unloaded sequential elements
 inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RRESP_reg[0]
 inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RRESP_reg[1]
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][0]
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][1]
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][2]
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][3]
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][4]
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][5]
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][6]
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][7]
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][8]
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][9]
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][10]
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][11]
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][12]
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][13]
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][14]
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][15]
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][16]
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][17]
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][18]
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][19]
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][20]
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][21]
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][22]
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][23]
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][24]
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][25]
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][26]
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][27]
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][28]
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][29]
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][30]
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][31]
-inst:ASIC_Top/soc/g_slave[1].g_apb.axi2apb_addr_q_reg[16]
-inst:ASIC_Top/soc/g_slave[1].g_apb.axi2apb_addr_q_reg[17]
-inst:ASIC_Top/soc/g_slave[1].g_apb.axi2apb_addr_q_reg[18]
-inst:ASIC_Top/soc/g_slave[1].g_apb.axi2apb_addr_q_reg[19]
-inst:ASIC_Top/soc/g_slave[1].g_apb.axi2apb_addr_q_reg[20]
-inst:ASIC_Top/soc/g_slave[1].g_apb.axi2apb_addr_q_reg[21]
-inst:ASIC_Top/soc/g_slave[1].g_apb.axi2apb_addr_q_reg[22]
-inst:ASIC_Top/soc/g_slave[1].g_apb.axi2apb_addr_q_reg[23]
-inst:ASIC_Top/soc/g_slave[1].g_apb.axi2apb_addr_q_reg[24]
-inst:ASIC_Top/soc/g_slave[1].g_apb.axi2apb_addr_q_reg[25]
-inst:ASIC_Top/soc/g_slave[1].g_apb.axi2apb_addr_q_reg[26]
-inst:ASIC_Top/soc/g_slave[1].g_apb.axi2apb_addr_q_reg[27]
-inst:ASIC_Top/soc/g_slave[1].g_apb.axi2apb_addr_q_reg[28]
-inst:ASIC_Top/soc/g_slave[1].g_apb.axi2apb_addr_q_reg[29]
-inst:ASIC_Top/soc/g_slave[1].g_apb.axi2apb_addr_q_reg[30]
-inst:ASIC_Top/soc/g_slave[1].g_apb.axi2apb_addr_q_reg[31]
-... 32 more lines cut by asic/genus/save.sh, the full report stays on the server
-Total number of unloaded sequential elements in design 'ASIC_Top' : 82
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][0]
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][1]
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][2]
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][3]
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][4]
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][5]
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][6]
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][7]
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][8]
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][9]
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][10]
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][11]
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][12]
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][13]
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][14]
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][15]
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][16]
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][17]
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][18]
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][19]
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][20]
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][21]
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][22]
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][23]
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][24]
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][25]
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][26]
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][27]
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][28]
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][29]
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][30]
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Register_File_REG_MEM_BLOCK_reg[0][31]
+inst:ASIC_Top/soc/app_axi2apb_addr_q_reg[16]
+inst:ASIC_Top/soc/app_axi2apb_addr_q_reg[17]
+inst:ASIC_Top/soc/app_axi2apb_addr_q_reg[18]
+inst:ASIC_Top/soc/app_axi2apb_addr_q_reg[19]
+inst:ASIC_Top/soc/app_axi2apb_addr_q_reg[20]
+inst:ASIC_Top/soc/app_axi2apb_addr_q_reg[21]
+inst:ASIC_Top/soc/app_axi2apb_addr_q_reg[22]
+inst:ASIC_Top/soc/app_axi2apb_addr_q_reg[23]
+inst:ASIC_Top/soc/app_axi2apb_addr_q_reg[24]
+inst:ASIC_Top/soc/app_axi2apb_addr_q_reg[25]
+inst:ASIC_Top/soc/app_axi2apb_addr_q_reg[26]
+inst:ASIC_Top/soc/app_axi2apb_addr_q_reg[27]
+inst:ASIC_Top/soc/app_axi2apb_addr_q_reg[28]
+inst:ASIC_Top/soc/app_axi2apb_addr_q_reg[29]
+inst:ASIC_Top/soc/app_axi2apb_addr_q_reg[30]
+inst:ASIC_Top/soc/app_axi2apb_addr_q_reg[31]
+... 84 more lines cut by asic/genus/save.sh, the full report stays on the server
+Total number of unloaded sequential elements in design 'ASIC_Top' : 134
 
 No unloaded port in 'ASIC_Top'
 
@@ -86,58 +86,58 @@ No undriven combinational pin in 'ASIC_Top'
 No undriven sequential pin in 'ASIC_Top'
 
 The following hierarchical pin(s) in design 'ASIC_Top' are undriven
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_AWADDR[31] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_AWADDR[30] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_AWADDR[29] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_AWADDR[28] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_AWADDR[27] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_AWADDR[26] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_AWADDR[25] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_AWADDR[24] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_AWADDR[23] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_AWADDR[22] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_AWADDR[21] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_AWADDR[20] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_AWADDR[19] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_AWADDR[18] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_AWADDR[17] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_AWADDR[16] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_AWADDR[15] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_AWADDR[14] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_AWADDR[13] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_AWADDR[12] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_AWADDR[11] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_AWADDR[10] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_AWADDR[9] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_AWADDR[8] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_AWADDR[7] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_AWADDR[6] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_AWADDR[5] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_AWADDR[4] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_AWADDR[3] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_AWADDR[2] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_AWADDR[1] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_AWADDR[0] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_WDATA[31] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_WDATA[30] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_WDATA[29] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_WDATA[28] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_WDATA[27] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_WDATA[26] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_WDATA[25] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_WDATA[24] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_WDATA[23] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_WDATA[22] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_WDATA[21] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_WDATA[20] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_WDATA[19] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_WDATA[18] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_WDATA[17] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_WDATA[16] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_WDATA[15] 	 (fanout : 0)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_WDATA[14] 	 (fanout : 0)
-... 574 more lines cut by asic/genus/save.sh, the full report stays on the server
-Total number of hierarchical undriven pins in design 'ASIC_Top' : 624
+hpin:ASIC_Top/soc/app_core/u_EX_MEM_Reg/clk 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_EX_MEM_Reg/stall 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_ID_Stage_u_Extend/Instr[5] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_IF_ID_Reg/PC_IF[1] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_IF_ID_Reg/PC_IF[0] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_IF_ID_Reg/PC_Plus_4_IF[2] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/RegWrite_MEM 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/MemWrite_MEM 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/MemRead_MEM 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/ResultSrc_MEM[1] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/ResultSrc_MEM[0] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/ALUResult_MEM[31] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/ALUResult_MEM[30] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/ALUResult_MEM[29] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/ALUResult_MEM[28] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/ALUResult_MEM[27] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/ALUResult_MEM[26] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/ALUResult_MEM[25] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/ALUResult_MEM[24] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/ALUResult_MEM[23] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/ALUResult_MEM[22] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/ALUResult_MEM[21] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/ALUResult_MEM[20] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/ALUResult_MEM[19] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/ALUResult_MEM[18] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/ALUResult_MEM[17] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/ALUResult_MEM[16] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/ALUResult_MEM[15] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/ALUResult_MEM[14] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/ALUResult_MEM[13] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/ALUResult_MEM[12] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/ALUResult_MEM[11] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/ALUResult_MEM[10] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/ALUResult_MEM[9] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/ALUResult_MEM[8] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/ALUResult_MEM[7] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/ALUResult_MEM[6] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/ALUResult_MEM[5] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/ALUResult_MEM[4] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/ALUResult_MEM[3] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/ALUResult_MEM[2] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/PC_Plus_4_MEM[31] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/PC_Plus_4_MEM[30] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/PC_Plus_4_MEM[29] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/PC_Plus_4_MEM[28] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/PC_Plus_4_MEM[27] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/PC_Plus_4_MEM[26] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/PC_Plus_4_MEM[25] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/PC_Plus_4_MEM[24] 	 (fanout : 0)
+hpin:ASIC_Top/soc/app_core/u_MEM_Stage/PC_Plus_4_MEM[23] 	 (fanout : 0)
+... 1370 more lines cut by asic/genus/save.sh, the full report stays on the server
+Total number of hierarchical undriven pins in design 'ASIC_Top' : 1420
 
 No undriven port in 'ASIC_Top'
 
@@ -156,107 +156,118 @@ No multidriven unloaded nets in 'ASIC_Top'
 
   Constant Pin(s)
   ----------------
-No constant combinational pin(s) in design 'ASIC_Top'
+design 'ASIC_Top' has the following constant input combinational pin(s)
+pin:ASIC_Top/soc/boot_rom_g_boot.port_a/g269105/A0
+pin:ASIC_Top/soc/boot_rom_g_boot.port_b/g269111/A0
+Total number of constant combinational pins in design 'ASIC_Top' : 2
 
 design 'ASIC_Top' has the following constant input sequential pin(s)
 pin:ASIC_Top/rst_sync_reg[0]/D
 pin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RRESP_reg[0]/D
 pin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RRESP_reg[1]/D
-pin:ASIC_Top/soc/g_slave[0].g_reg.axi_slave/S_AXI_RRESP_reg[1]/D
+pin:ASIC_Top/soc/app_ram_axi/S_AXI_RRESP_reg[1]/D
+pin:ASIC_Top/soc/app_ram_axi/S_AXI_RRESP_reg[0]/D
 pin:ASIC_Top/soc/g_slave[0].g_reg.axi_slave/S_AXI_RRESP_reg[0]/D
-pin:ASIC_Top/soc/g_slave[3].g_reg.axi_slave/S_AXI_RRESP_reg[1]/D
-pin:ASIC_Top/soc/g_slave[3].g_reg.axi_slave/S_AXI_RRESP_reg[0]/D
+pin:ASIC_Top/soc/g_slave[0].g_reg.axi_slave/S_AXI_RRESP_reg[1]/D
+pin:ASIC_Top/soc/g_slave[7].g_reg.axi_slave/S_AXI_RRESP_reg[0]/D
+pin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/S_AXI_RRESP_reg[0]/D
+pin:ASIC_Top/soc/g_slave[6].g_reg.axi_slave/S_AXI_RRESP_reg[0]/D
 pin:ASIC_Top/soc/g_slave[4].g_reg.axi_slave/S_AXI_RRESP_reg[1]/D
 pin:ASIC_Top/soc/g_slave[4].g_reg.axi_slave/S_AXI_RRESP_reg[0]/D
-pin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/S_AXI_RDATA_reg[30]/D
-pin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/S_AXI_RDATA_reg[0]/D
-pin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/S_AXI_RDATA_reg[1]/D
-pin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/S_AXI_RDATA_reg[28]/D
-pin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/S_AXI_RDATA_reg[29]/D
-pin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/S_AXI_RDATA_reg[26]/D
-pin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/S_AXI_RDATA_reg[31]/D
-pin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/S_AXI_RDATA_reg[25]/D
-pin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/S_AXI_RDATA_reg[27]/D
-pin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/S_AXI_RDATA_reg[2]/D
-pin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/S_AXI_RDATA_reg[3]/D
-pin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/S_AXI_RDATA_reg[21]/D
-pin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/S_AXI_RDATA_reg[4]/D
-pin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/S_AXI_RDATA_reg[5]/D
-pin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/S_AXI_RDATA_reg[6]/D
-pin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/S_AXI_RDATA_reg[17]/D
-pin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/S_AXI_RDATA_reg[7]/D
-pin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/S_AXI_RDATA_reg[8]/D
-pin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/S_AXI_RDATA_reg[9]/D
-pin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/S_AXI_RDATA_reg[10]/D
-pin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/S_AXI_RDATA_reg[11]/D
-pin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/S_AXI_RDATA_reg[12]/D
-pin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/S_AXI_RDATA_reg[13]/D
-pin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/S_AXI_RDATA_reg[14]/D
-pin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/S_AXI_RDATA_reg[15]/D
-pin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/S_AXI_RDATA_reg[16]/D
-pin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/S_AXI_RDATA_reg[18]/D
-pin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/S_AXI_RDATA_reg[19]/D
-pin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/S_AXI_RDATA_reg[20]/D
-pin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/S_AXI_RDATA_reg[22]/D
-pin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/S_AXI_RDATA_reg[23]/D
-pin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/S_AXI_RDATA_reg[24]/D
-pin:ASIC_Top/soc/uart0_tx_shift_reg[9]/D
-pin:ASIC_Top/soc/uart1_tx_shift_reg[9]/D
-Total number of constant sequential pins in design 'ASIC_Top' : 43
+pin:ASIC_Top/soc/g_slave[8].g_reg.axi_slave/S_AXI_RDATA_reg[30]/D
+pin:ASIC_Top/soc/g_slave[8].g_reg.axi_slave/S_AXI_RDATA_reg[0]/D
+pin:ASIC_Top/soc/g_slave[8].g_reg.axi_slave/S_AXI_RDATA_reg[1]/D
+pin:ASIC_Top/soc/g_slave[8].g_reg.axi_slave/S_AXI_RDATA_reg[28]/D
+pin:ASIC_Top/soc/g_slave[8].g_reg.axi_slave/S_AXI_RDATA_reg[29]/D
+pin:ASIC_Top/soc/g_slave[8].g_reg.axi_slave/S_AXI_RDATA_reg[26]/D
+pin:ASIC_Top/soc/g_slave[8].g_reg.axi_slave/S_AXI_RDATA_reg[31]/D
+pin:ASIC_Top/soc/g_slave[8].g_reg.axi_slave/S_AXI_RDATA_reg[25]/D
+pin:ASIC_Top/soc/g_slave[8].g_reg.axi_slave/S_AXI_RDATA_reg[27]/D
+pin:ASIC_Top/soc/g_slave[8].g_reg.axi_slave/S_AXI_RDATA_reg[2]/D
+pin:ASIC_Top/soc/g_slave[8].g_reg.axi_slave/S_AXI_RDATA_reg[3]/D
+pin:ASIC_Top/soc/g_slave[8].g_reg.axi_slave/S_AXI_RDATA_reg[21]/D
+pin:ASIC_Top/soc/g_slave[8].g_reg.axi_slave/S_AXI_RDATA_reg[4]/D
+pin:ASIC_Top/soc/g_slave[8].g_reg.axi_slave/S_AXI_RDATA_reg[5]/D
+pin:ASIC_Top/soc/g_slave[8].g_reg.axi_slave/S_AXI_RDATA_reg[6]/D
+pin:ASIC_Top/soc/g_slave[8].g_reg.axi_slave/S_AXI_RDATA_reg[17]/D
+pin:ASIC_Top/soc/g_slave[8].g_reg.axi_slave/S_AXI_RDATA_reg[7]/D
+pin:ASIC_Top/soc/g_slave[8].g_reg.axi_slave/S_AXI_RDATA_reg[8]/D
+pin:ASIC_Top/soc/g_slave[8].g_reg.axi_slave/S_AXI_RDATA_reg[9]/D
+pin:ASIC_Top/soc/g_slave[8].g_reg.axi_slave/S_AXI_RDATA_reg[10]/D
+pin:ASIC_Top/soc/g_slave[8].g_reg.axi_slave/S_AXI_RDATA_reg[11]/D
+pin:ASIC_Top/soc/g_slave[8].g_reg.axi_slave/S_AXI_RDATA_reg[12]/D
+pin:ASIC_Top/soc/g_slave[8].g_reg.axi_slave/S_AXI_RDATA_reg[13]/D
+pin:ASIC_Top/soc/g_slave[8].g_reg.axi_slave/S_AXI_RDATA_reg[14]/D
+pin:ASIC_Top/soc/g_slave[8].g_reg.axi_slave/S_AXI_RDATA_reg[15]/D
+pin:ASIC_Top/soc/g_slave[8].g_reg.axi_slave/S_AXI_RDATA_reg[16]/D
+pin:ASIC_Top/soc/g_slave[8].g_reg.axi_slave/S_AXI_RDATA_reg[18]/D
+pin:ASIC_Top/soc/g_slave[8].g_reg.axi_slave/S_AXI_RDATA_reg[19]/D
+pin:ASIC_Top/soc/g_slave[8].g_reg.axi_slave/S_AXI_RDATA_reg[20]/D
+pin:ASIC_Top/soc/g_slave[8].g_reg.axi_slave/S_AXI_RDATA_reg[22]/D
+pin:ASIC_Top/soc/g_slave[8].g_reg.axi_slave/S_AXI_RDATA_reg[23]/D
+pin:ASIC_Top/soc/g_slave[8].g_reg.axi_slave/S_AXI_RDATA_reg[24]/D
+pin:ASIC_Top/soc/app_default/S_AXI_RDATA_reg[30]/D
+pin:ASIC_Top/soc/app_default/S_AXI_RDATA_reg[0]/D
+pin:ASIC_Top/soc/app_default/S_AXI_RDATA_reg[1]/D
+pin:ASIC_Top/soc/app_default/S_AXI_RDATA_reg[28]/D
+pin:ASIC_Top/soc/app_default/S_AXI_RDATA_reg[29]/D
+pin:ASIC_Top/soc/app_default/S_AXI_RDATA_reg[26]/D
+... 28 more lines cut by asic/genus/save.sh, the full report stays on the server
+Total number of constant sequential pins in design 'ASIC_Top' : 78
 
 design 'ASIC_Top' has the following constant input hierarchical pin(s)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/RC_CG_HIER_INST201/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/RC_CG_HIER_INST202/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/RC_CG_HIER_INST203/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/g_slave[0].g_reg.axi_slave/RC_CG_HIER_INST182/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/g_slave[0].g_reg.axi_slave/RC_CG_HIER_INST183/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/g_slave[0].g_reg.axi_slave/RC_CG_HIER_INST184/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/g_slave[3].g_reg.axi_slave/RC_CG_HIER_INST207/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/g_slave[3].g_reg.axi_slave/RC_CG_HIER_INST208/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/g_slave[3].g_reg.axi_slave/RC_CG_HIER_INST209/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/g_slave[4].g_reg.axi_slave/RC_CG_HIER_INST210/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/g_slave[4].g_reg.axi_slave/RC_CG_HIER_INST211/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/g_slave[4].g_reg.axi_slave/RC_CG_HIER_INST212/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/RC_CG_HIER_INST213/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/RC_CG_HIER_INST214/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/RC_CG_HIER_INST215/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/master_core_u_ID_EX_Reg/RC_CG_HIER_INST217/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/app_core_u_ID_EX_Reg/RC_CG_HIER_INST178/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/master_core_u_IF_ID_Reg/RC_CG_HIER_INST218/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/app_core_u_IF_ID_Reg/RC_CG_HIER_INST179/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/master_core_u_sys_EX_MEM/RC_CG_HIER_INST220/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/app_core_u_sys_EX_MEM/RC_CG_HIER_INST181/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/master_ram/RC_CG_HIER_INST221/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/core_inst/RC_CG_HIER_INST204/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/core_inst/RC_CG_HIER_INST205/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/core_inst/RC_CG_HIER_INST206/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/RC_CG_HIER_INST185/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/RC_CG_HIER_INST186/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/RC_CG_HIER_INST187/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/RC_CG_HIER_INST188/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/RC_CG_HIER_INST189/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/RC_CG_HIER_INST190/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/RC_CG_HIER_INST191/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/RC_CG_HIER_INST192/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/RC_CG_HIER_INST193/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/RC_CG_HIER_INST194/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/RC_CG_HIER_INST195/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/RC_CG_HIER_INST196/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/RC_CG_HIER_INST197/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/RC_CG_HIER_INST198/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/RC_CG_HIER_INST199/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/RC_CG_HIER_INST200/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/RC_CG_HIER_INST0/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/RC_CG_HIER_INST1/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/RC_CG_HIER_INST2/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/RC_CG_HIER_INST3/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/RC_CG_HIER_INST4/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/RC_CG_HIER_INST5/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/RC_CG_HIER_INST6/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/RC_CG_HIER_INST7/test 	 (fanout : 1)
-hpin:ASIC_Top/soc/RC_CG_HIER_INST8/test 	 (fanout : 1)
-... 169 more lines cut by asic/genus/save.sh, the full report stays on the server
-Total number of constant hierarchical pins in design 'ASIC_Top' : 219
+hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/RC_CG_HIER_INST467/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/RC_CG_HIER_INST468/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/RC_CG_HIER_INST469/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/app_ram_axi/RC_CG_HIER_INST445/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/app_ram_axi/RC_CG_HIER_INST446/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/app_ram_axi/RC_CG_HIER_INST447/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/g_slave[0].g_reg.axi_slave/RC_CG_HIER_INST448/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/g_slave[0].g_reg.axi_slave/RC_CG_HIER_INST449/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/g_slave[0].g_reg.axi_slave/RC_CG_HIER_INST450/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/g_slave[7].g_reg.axi_slave/RC_CG_HIER_INST482/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/g_slave[7].g_reg.axi_slave/RC_CG_HIER_INST483/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/g_slave[7].g_reg.axi_slave/RC_CG_HIER_INST484/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/RC_CG_HIER_INST476/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/RC_CG_HIER_INST477/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/g_slave[5].g_reg.axi_slave/RC_CG_HIER_INST478/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/g_slave[6].g_reg.axi_slave/RC_CG_HIER_INST479/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/g_slave[6].g_reg.axi_slave/RC_CG_HIER_INST480/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/g_slave[6].g_reg.axi_slave/RC_CG_HIER_INST481/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/g_slave[4].g_reg.axi_slave/RC_CG_HIER_INST473/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/g_slave[4].g_reg.axi_slave/RC_CG_HIER_INST474/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/g_slave[4].g_reg.axi_slave/RC_CG_HIER_INST475/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/g_slave[8].g_reg.axi_slave/RC_CG_HIER_INST485/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/g_slave[8].g_reg.axi_slave/RC_CG_HIER_INST486/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/g_slave[8].g_reg.axi_slave/RC_CG_HIER_INST487/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/app_default/RC_CG_HIER_INST442/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/app_default/RC_CG_HIER_INST443/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/app_default/RC_CG_HIER_INST444/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/master_core_u_ID_EX_Reg/RC_CG_HIER_INST491/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/app_core/u_ID_EX_Reg/RC_CG_HIER_INST438/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/master_core_u_IF_ID_Reg/RC_CG_HIER_INST492/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/app_core/u_IF_ID_Reg/RC_CG_HIER_INST439/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/imem/RC_CG_HIER_INST488/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/imem/RC_CG_HIER_INST489/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/master_core_u_sys_EX_MEM/RC_CG_HIER_INST494/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/app_core/u_sys_EX_MEM/RC_CG_HIER_INST441/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/master_ram/RC_CG_HIER_INST495/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/app_core/RC_CG_HIER_INST397/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/app_core/RC_CG_HIER_INST398/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/app_core/RC_CG_HIER_INST399/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/app_core/RC_CG_HIER_INST400/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/app_core/RC_CG_HIER_INST401/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/app_core/RC_CG_HIER_INST402/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/app_core/RC_CG_HIER_INST403/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/app_core/RC_CG_HIER_INST404/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/app_core/RC_CG_HIER_INST405/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/app_core/RC_CG_HIER_INST406/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/app_core/RC_CG_HIER_INST407/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/app_core/RC_CG_HIER_INST408/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/app_core/RC_CG_HIER_INST409/test 	 (fanout : 1)
+hpin:ASIC_Top/soc/app_core/RC_CG_HIER_INST410/test 	 (fanout : 1)
+... 444 more lines cut by asic/genus/save.sh, the full report stays on the server
+Total number of constant hierarchical pins in design 'ASIC_Top' : 494
 
 No constant connected ports in design 'ASIC_Top'
 
@@ -286,45 +297,45 @@ inst:ASIC_Top/soc/master_core_u_ID_Stage_u_Control_Unit/ALU_decoder/g417
 inst:ASIC_Top/soc/master_core_u_ID_Stage_u_Control_Unit/ALU_decoder/g418
 inst:ASIC_Top/soc/master_core_u_ID_Stage_u_Control_Unit/ALU_decoder/g419
 inst:ASIC_Top/soc/master_core_u_ID_Stage_u_Control_Unit/ALU_decoder/g420
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Control_Unit/ALU_decoder/g408__2883
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Control_Unit/ALU_decoder/g409__2346
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Control_Unit/ALU_decoder/g410__1666
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Control_Unit/ALU_decoder/g411__7410
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Control_Unit/ALU_decoder/g412__6417
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Control_Unit/ALU_decoder/g413__5477
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Control_Unit/ALU_decoder/g414__2398
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Control_Unit/ALU_decoder/g415__5107
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Control_Unit/ALU_decoder/g416__6260
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Control_Unit/ALU_decoder/g417__4319
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Control_Unit/ALU_decoder/g418
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Control_Unit/ALU_decoder/g419
-inst:ASIC_Top/soc/app_core_u_ID_Stage_u_Control_Unit/ALU_decoder/g420
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Control_Unit/ALU_decoder/g408__6161
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Control_Unit/ALU_decoder/g409__9315
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Control_Unit/ALU_decoder/g410__9945
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Control_Unit/ALU_decoder/g411__2883
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Control_Unit/ALU_decoder/g412__2346
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Control_Unit/ALU_decoder/g413__1666
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Control_Unit/ALU_decoder/g414__7410
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Control_Unit/ALU_decoder/g415__6417
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Control_Unit/ALU_decoder/g416__5477
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Control_Unit/ALU_decoder/g417__2398
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Control_Unit/ALU_decoder/g418
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Control_Unit/ALU_decoder/g419
+inst:ASIC_Top/soc/app_core/u_ID_Stage_u_Control_Unit/ALU_decoder/g420
 inst:ASIC_Top/rst_sync_reg[1]
 inst:ASIC_Top/rst_sync_reg[0]
-inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[8]
-inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[2]
-inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[3]
-inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[4]
-inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[5]
-inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[6]
-inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[7]
-inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[1]
+inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/g688
+inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/g689
+inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/g690
 inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[9]
-inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[10]
-inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[11]
-inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[12]
-inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[13]
-inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[14]
+inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[28]
+inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[24]
+inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[16]
 inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[15]
-inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[31]
-inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[17]
-inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[18]
-inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[19]
-inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[20]
-inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[21]
+inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[30]
+inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[14]
+inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[23]
+inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[13]
 inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[22]
-... 32435 more lines cut by asic/genus/save.sh, the full report stays on the server
-Total number of logical only instances in design 'ASIC_Top' : 32485
+inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[12]
+inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[11]
+inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[27]
+inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[21]
+inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[10]
+inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[31]
+inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/g707
+inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[26]
+inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[20]
+... 41913 more lines cut by asic/genus/save.sh, the full report stays on the server
+Total number of logical only instances in design 'ASIC_Top' : 41963
 
 design 'ASIC_Top' has the following logical only libcells linked to above instance(s)
 lib_cell:default_emulate_libset_max/slow_vdd1v0/AO21XL
@@ -338,14 +349,16 @@ lib_cell:default_emulate_libset_max/slow_vdd1v0/AOI21X1
 lib_cell:default_emulate_libset_max/slow_vdd1v0/AOI22X1
 lib_cell:default_emulate_libset_max/slow_vdd1v0/NAND2X1
 lib_cell:default_emulate_libset_max/slow_vdd1v0/INVX1
+lib_cell:default_emulate_libset_max/slow_vdd1v0/DFFSHQX2
 lib_cell:default_emulate_libset_max/slow_vdd1v0/DFFSHQX1
-lib_cell:default_emulate_libset_max/slow_vdd1v0/DFFHQX1
-lib_cell:default_emulate_libset_max/slow_vdd1v0/NOR2BX1
-lib_cell:default_emulate_libset_max/slow_vdd1v0/OR3XL
 lib_cell:default_emulate_libset_max/slow_vdd1v0/OR4X1
+lib_cell:default_emulate_libset_max/slow_vdd1v0/OR3XL
 lib_cell:default_emulate_libset_max/slow_vdd1v0/AND4XL
-lib_cell:default_emulate_libset_max/slow_vdd1v0/NAND2BX1
+lib_cell:default_emulate_libset_max/slow_vdd1v0/DFFHQX1
+lib_cell:default_emulate_libset_max/slow_vdd1v0/NAND2XL
+lib_cell:default_emulate_libset_max/slow_vdd1v0/NOR2BX1
 lib_cell:default_emulate_libset_max/slow_vdd1v0/OR2X1
+lib_cell:default_emulate_libset_max/slow_vdd1v0/BUFX3
 lib_cell:default_emulate_libset_max/slow_vdd1v0/NOR2X1
 lib_cell:default_emulate_libset_max/slow_vdd1v0/MXI2XL
 lib_cell:default_emulate_libset_max/slow_vdd1v0/NAND3X1
@@ -356,16 +369,11 @@ lib_cell:default_emulate_libset_max/slow_vdd1v0/OAI2BB1X1
 lib_cell:default_emulate_libset_max/slow_vdd1v0/OAI21X1
 lib_cell:default_emulate_libset_max/slow_vdd1v0/INVXL
 lib_cell:default_emulate_libset_max/slow_vdd1v0/OA21X1
-lib_cell:default_emulate_libset_max/slow_vdd1v0/BUFX3
 lib_cell:default_emulate_libset_max/slow_vdd1v0/AOI2BB1XL
+lib_cell:default_emulate_libset_max/slow_vdd1v0/NAND2BX1
 lib_cell:default_emulate_libset_max/slow_vdd1v0/AOI2BB1X1
 lib_cell:default_emulate_libset_max/slow_vdd1v0/NOR4X1
 lib_cell:default_emulate_libset_max/slow_vdd1v0/NAND4BX1
-lib_cell:default_emulate_libset_max/slow_vdd1v0/AND2XL
-lib_cell:default_emulate_libset_max/slow_vdd1v0/NAND4XL
-lib_cell:default_emulate_libset_max/slow_vdd1v0/AOI221X1
-lib_cell:default_emulate_libset_max/slow_vdd1v0/NOR4BBX1
-lib_cell:default_emulate_libset_max/slow_vdd1v0/OAI31X1
 lib_cell:default_emulate_libset_max/slow_vdd1v0/DFFRHQX1
 lib_cell:default_emulate_libset_max/slow_vdd1v0/DFFRX1
 lib_cell:default_emulate_libset_max/slow_vdd1v0/INVX2
@@ -374,62 +382,74 @@ lib_cell:default_emulate_libset_max/slow_vdd1v0/NOR3X1
 lib_cell:default_emulate_libset_max/slow_vdd1v0/AND4X1
 lib_cell:default_emulate_libset_max/slow_vdd1v0/OAI22X1
 lib_cell:default_emulate_libset_max/slow_vdd1v0/NAND2BX2
+lib_cell:default_emulate_libset_max/slow_vdd1v0/AND2XL
+lib_cell:default_emulate_libset_max/slow_vdd1v0/NAND4XL
+lib_cell:default_emulate_libset_max/slow_vdd1v0/OAI31X1
 lib_cell:default_emulate_libset_max/slow_vdd1v0/XNOR2X1
 lib_cell:default_emulate_libset_max/slow_vdd1v0/XOR2XL
 lib_cell:default_emulate_libset_max/slow_vdd1v0/OR2XL
+lib_cell:default_emulate_libset_max/slow_vdd1v0/NOR4BBX1
 lib_cell:default_emulate_libset_max/slow_vdd1v0/OAI211X1
-lib_cell:default_emulate_libset_max/slow_vdd1v0/AOI21XL
-lib_cell:default_emulate_libset_max/slow_vdd1v0/OAI21XL
+lib_cell:default_emulate_libset_max/slow_vdd1v0/DFFQX2
 lib_cell:default_emulate_libset_max/sram_2k_macro_lib/sram_2k_macro
 lib_cell:default_emulate_libset_max/slow_vdd1v0/AO21X2
-lib_cell:default_emulate_libset_max/slow_vdd1v0/AND2X1
-lib_cell:default_emulate_libset_max/slow_vdd1v0/TLATNTSCAX2
 lib_cell:default_emulate_libset_max/slow_vdd1v0/OAI221X1
-lib_cell:default_emulate_libset_max/slow_vdd1v0/NOR4BX1
-lib_cell:default_emulate_libset_max/slow_vdd1v0/OAI222X1
-lib_cell:default_emulate_libset_max/slow_vdd1v0/AOI33XL
+lib_cell:default_emulate_libset_max/slow_vdd1v0/AOI221X1
+lib_cell:default_emulate_libset_max/slow_vdd1v0/AND2X1
+lib_cell:default_emulate_libset_max/slow_vdd1v0/AND2X2
+lib_cell:default_emulate_libset_max/slow_vdd1v0/OR2X2
+lib_cell:default_emulate_libset_max/slow_vdd1v0/NAND2BXL
+lib_cell:default_emulate_libset_max/slow_vdd1v0/AND3XL
+lib_cell:default_emulate_libset_max/slow_vdd1v0/ADDHX1
+lib_cell:default_emulate_libset_max/slow_vdd1v0/AO22X1
 lib_cell:default_emulate_libset_max/slow_vdd1v0/AOI22XL
+lib_cell:default_emulate_libset_max/slow_vdd1v0/OAI21XL
+lib_cell:default_emulate_libset_max/slow_vdd1v0/MX2XL
+lib_cell:default_emulate_libset_max/slow_vdd1v0/AOI21XL
+lib_cell:default_emulate_libset_max/slow_vdd1v0/AO21X4
 lib_cell:default_emulate_libset_max/slow_vdd1v0/AOI222X1
+lib_cell:default_emulate_libset_max/slow_vdd1v0/AND2X4
+lib_cell:default_emulate_libset_max/slow_vdd1v0/TLATNTSCAX2
+lib_cell:default_emulate_libset_max/slow_vdd1v0/NOR4BX1
+lib_cell:default_emulate_libset_max/slow_vdd1v0/NAND3BX1
+lib_cell:default_emulate_libset_max/slow_vdd1v0/MX2X1
+lib_cell:default_emulate_libset_max/slow_vdd1v0/CLKMX2X2
+lib_cell:default_emulate_libset_max/slow_vdd1v0/AO21X1
 lib_cell:default_emulate_libset_max/slow_vdd1v0/OAI22XL
+lib_cell:default_emulate_libset_max/slow_vdd1v0/NOR2X2
 lib_cell:default_emulate_libset_max/slow_vdd1v0/OA22X1
 lib_cell:default_emulate_libset_max/slow_vdd1v0/OAI33X1
-lib_cell:default_emulate_libset_max/slow_vdd1v0/NAND2XL
-lib_cell:default_emulate_libset_max/slow_vdd1v0/NOR3XL
-lib_cell:default_emulate_libset_max/slow_vdd1v0/NAND2BXL
-lib_cell:default_emulate_libset_max/slow_vdd1v0/NAND2X2
-lib_cell:default_emulate_libset_max/slow_vdd1v0/NAND4BBXL
-lib_cell:default_emulate_libset_max/slow_vdd1v0/NAND4BXL
-lib_cell:default_emulate_libset_max/slow_vdd1v0/AO21X1
-lib_cell:default_emulate_libset_max/slow_vdd1v0/NOR2X2
-lib_cell:default_emulate_libset_max/slow_vdd1v0/OR2X2
-lib_cell:default_emulate_libset_max/slow_vdd1v0/NAND4X1
-lib_cell:default_emulate_libset_max/slow_vdd1v0/OAI222XL
-lib_cell:default_emulate_libset_max/slow_vdd1v0/AND3XL
-lib_cell:default_emulate_libset_max/slow_vdd1v0/MX2XL
-lib_cell:default_emulate_libset_max/slow_vdd1v0/CLKINVX4
-lib_cell:default_emulate_libset_max/slow_vdd1v0/ADDFX1
-lib_cell:default_emulate_libset_max/slow_vdd1v0/ADDHX1
 lib_cell:default_emulate_libset_max/slow_vdd1v0/AND4X2
-lib_cell:default_emulate_libset_max/slow_vdd1v0/AND3X1
+lib_cell:default_emulate_libset_max/slow_vdd1v0/OAI222X1
 lib_cell:default_emulate_libset_max/slow_vdd1v0/OR3X1
-lib_cell:default_emulate_libset_max/slow_vdd1v0/MX2X1
-lib_cell:default_emulate_libset_max/slow_vdd1v0/NOR2X4
-lib_cell:default_emulate_libset_max/slow_vdd1v0/NAND3BX1
-lib_cell:default_emulate_libset_max/slow_vdd1v0/AND2X2
-lib_cell:default_emulate_libset_max/slow_vdd1v0/AO22X2
-lib_cell:default_emulate_libset_max/slow_vdd1v0/OA21X2
-lib_cell:default_emulate_libset_max/slow_vdd1v0/AND3X2
-lib_cell:default_emulate_libset_max/slow_vdd1v0/NAND3XL
-lib_cell:default_emulate_libset_max/slow_vdd1v0/CLKMX2X2
-lib_cell:default_emulate_libset_max/slow_vdd1v0/CLKINVX6
 lib_cell:default_emulate_libset_max/slow_vdd1v0/NOR2BX2
-lib_cell:default_emulate_libset_max/slow_vdd1v0/OAI2BB1X2
-lib_cell:default_emulate_libset_max/slow_vdd1v0/AO22X1
-lib_cell:default_emulate_libset_max/slow_vdd1v0/MDFFHQX1
-lib_cell:default_emulate_libset_max/slow_vdd1v0/CLKINVX2
-lib_cell:default_emulate_libset_max/slow_vdd1v0/DFFHQX8
+lib_cell:default_emulate_libset_max/slow_vdd1v0/ADDFX1
+lib_cell:default_emulate_libset_max/slow_vdd1v0/NAND2X2
+lib_cell:default_emulate_libset_max/slow_vdd1v0/AOI33XL
+lib_cell:default_emulate_libset_max/slow_vdd1v0/NAND4BXL
+lib_cell:default_emulate_libset_max/slow_vdd1v0/NOR3XL
 lib_cell:default_emulate_libset_max/slow_vdd1v0/BUFX6
-lib_cell:default_emulate_libset_max/slow_vdd1v0/NAND4BBX1
+lib_cell:default_emulate_libset_max/slow_vdd1v0/CLKINVX3
+lib_cell:default_emulate_libset_max/slow_vdd1v0/NAND4BBXL
+lib_cell:default_emulate_libset_max/slow_vdd1v0/OAI222XL
+lib_cell:default_emulate_libset_max/slow_vdd1v0/INVX3
+lib_cell:default_emulate_libset_max/slow_vdd1v0/CLKINVX4
+lib_cell:default_emulate_libset_max/slow_vdd1v0/INVX4
+lib_cell:default_emulate_libset_max/slow_vdd1v0/BUFX8
+lib_cell:default_emulate_libset_max/slow_vdd1v0/AND3X2
+lib_cell:default_emulate_libset_max/slow_vdd1v0/AND3X6
+lib_cell:default_emulate_libset_max/slow_vdd1v0/NAND4X1
+lib_cell:default_emulate_libset_max/slow_vdd1v0/OR3X2
+lib_cell:default_emulate_libset_max/slow_vdd1v0/OAI2BB2XL
+lib_cell:default_emulate_libset_max/slow_vdd1v0/DFFTRXL
+lib_cell:default_emulate_libset_max/slow_vdd1v0/NAND3XL
+lib_cell:default_emulate_libset_max/slow_vdd1v0/OR2X4
+lib_cell:default_emulate_libset_max/slow_vdd1v0/OA21X2
+lib_cell:default_emulate_libset_max/slow_vdd1v0/AND3X1
+lib_cell:default_emulate_libset_max/slow_vdd1v0/CLKINVX6
+lib_cell:default_emulate_libset_max/slow_vdd1v0/TLATNXL
+lib_cell:default_emulate_libset_max/slow_vdd1v0/DFFHQX8
+lib_cell:default_emulate_libset_max/slow_vdd1v0/NOR3BX2
 
 Libcells with no corresponding LEF
 ----------------------------------
@@ -448,19 +468,19 @@ No physical (LEF) cells found.
 Unresolved References                        0
 Empty Modules                                0
 Unloaded Port(s)                             0
-Unloaded Sequential Pin(s)                  82
+Unloaded Sequential Pin(s)                 134
 Unloaded Combinational Pin(s)                0
 Assigns                                      0
 Undriven Port(s)                             0
 Undriven Leaf Pin(s)                         0
-Undriven hierarchical pin(s)               624
+Undriven hierarchical pin(s)              1420
 Multidriven Port(s)                          0
 Multidriven Leaf Pin(s)                      0
 Multidriven hierarchical Pin(s)              0
 Multidriven unloaded net(s)                  0
 Constant Port(s)                             0
-Constant Leaf Pin(s)                        43
-Constant hierarchical Pin(s)               219
+Constant Leaf Pin(s)                        80
+Constant hierarchical Pin(s)               494
 Preserved leaf instance(s)                   0
 Preserved hierarchical instance(s)           0
 Feedthrough Modules(s)                       0
@@ -468,6 +488,6 @@ Libcells with no LEF cell                    0
 Physical (LEF) cells with no libcell         0
 Subdesigns with long module name             0
 Physical only instance(s)                    0
-Logical only instance(s)                 32485
+Logical only instance(s)                 41963
 
   Done Checking the design.
