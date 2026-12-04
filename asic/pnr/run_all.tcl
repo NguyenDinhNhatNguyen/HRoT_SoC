@@ -4,6 +4,8 @@
 # Ran on HRoT_SoC on 25/11 with the netlist of make asic-genus SRAM=1 ROM=1 at 11 ns (no black box,
 # no assign statement, 2 sram_2k_macro): 0 DRC, 0 antenna, Tempus signoff passed after an ECO that
 # is now part of this script (setupTargetSlack and editTrim below). Results in asic/README.md.
+# Ran again on 04/12 (P-33) with 4 sram_2k_macro: 14 VSS connectivity errors and 1 Metal1 DRC after
+# editTrim, both fixed by one ecoRoute run by hand, which is now part of this script (below).
 # Each step saves DBS/<step>.enc in the run folder, for restoreDesign when debugging.
 #
 # Environment: CORE_W, CORE_H (see floorplan.tcl), UTIL is set in floorplan.tcl.
@@ -187,6 +189,10 @@ try_cmd {addFiller -cell [dbGet [dbGet -p head.libCells.name FILL*].name] -prefi
 # Remove dangling pieces of the power stripes. On 25/11 a VSS stub on Metal7 next to the top SRAM
 # macro was the only connectivity error (IMPVFC-94). editTrim on the routed design removed it
 try_cmd {editTrim -nets [list $PWR_NET $GND_NET]}
+# On 04/12 editTrim also cut the regular VSS wires of 7 tie-low pins (globalNetConnect -type tielo):
+# 7 IMPVFC-92 opens and 7 IMPVFC-94 dangling Metal1 pieces. One ecoRoute after it joined them again
+# and also removed the last Metal1 spacing DRC, setup stayed at +45 ps (asic/reports/innovus/fix_route.txt)
+try_cmd {ecoRoute}
 saveDesign DBS/route.enc
 
 # Check and report

@@ -124,8 +124,8 @@ asic-macro-info:
 asic-genus-save:
 	bash asic/genus/save.sh
 
-# The next targets (P-20, P-21) ran on the school server on 18/11 and 25/11, before the two-world design. They
-# have not run on the M7 netlist yet (P-33). Results stay in asic/out_* and asic/run_*, ignored by git.
+# The next targets (P-20, P-21) ran on the school server on 18/11 and 25/11, and on the M7 netlist on 04/12 (P-33).
+# Results stay in asic/out_* and asic/run_*, ignored by git.
 asic-lec:
 	bash asic/lec/run_lec.sh
 

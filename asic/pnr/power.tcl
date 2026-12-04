@@ -4,13 +4,16 @@
 # (route_drcfix.enc when the DRC fix ran, else route.enc) and the SPEF it wrote.
 # Two runs in one call:
 #   vectorless  every primary input toggles with activity ACT per clock period, the rest is propagated
-#   saif        the activity of a GLS run (make asic-gls SDF=... SAIF=1), only when that SAIF exists.
-#               This is the "per testcase" number of step 10: the testcase is ASIC_Top_tb, two boots
+#   saif        the activity of a GLS run on the routed netlist, only when that SAIF exists. This is the
+#               "per testcase" number of step 10: the testcase is ASIC_Top_tb, two boots. Zero delay is
+#               enough for the activity: SAIF=1 NETLIST=asic/out_innovus/ASIC_Top_pnr.v make asic-gls
 # Environment (all optional): ACT (default 0.2), PERIOD in ns (default 11, the layout period),
-#   SAIF (default asic/out_gls_sdf/ASIC_Top.saif), SAIF_SCOPE (default ASIC_Top_tb/dut)
+#   SAIF (default asic/out_gls_sdf/ASIC_Top.saif when it exists, else asic/out_gls/ASIC_Top.saif),
+#   SAIF_SCOPE (default ASIC_Top_tb/dut)
 # Writes asic/out_power/<run>/power.rpt and asic/out_power/steps.txt, ignored by git.
 # IR drop (rail analysis) is not in this script: it needs power-grid views of the cells, see the
-# school Lab 06. NOT RUN yet (P-33).
+# school Lab 06. Ran on 04/12 (P-33): 2.625 mW vectorless, 1.539 mW from the SAIF of the 10 ns zero
+# delay run (99.7 % of the nets annotated).
 
 set REPO [file normalize [file dirname [info script]]/../..]
 source $REPO/asic/pnr/config.tcl
@@ -22,6 +25,9 @@ set OUT   $REPO/asic/out_power
 set ACT    [expr {[info exists ::env(ACT)] && $::env(ACT) ne "" ? $::env(ACT) : 0.2}]
 set PERIOD [expr {[info exists ::env(PERIOD)] && $::env(PERIOD) ne "" ? $::env(PERIOD) : 11}]
 set SAIF   [expr {[info exists ::env(SAIF)] && $::env(SAIF) ne "" ? $::env(SAIF) : "$REPO/asic/out_gls_sdf/${TOP}.saif"}]
+if {!([info exists ::env(SAIF)] && $::env(SAIF) ne "") && ![file exists $SAIF]} {
+    set SAIF $REPO/asic/out_gls/${TOP}.saif
+}
 set SCOPE  [expr {[info exists ::env(SAIF_SCOPE)] && $::env(SAIF_SCOPE) ne "" ? $::env(SAIF_SCOPE) : "ASIC_Top_tb/dut"}]
 file mkdir $OUT
 file delete -force $OUT/steps.txt
@@ -77,7 +83,7 @@ if {[file exists $SAIF]} {
         try_log [list report_power -hierarchy 2 -outfile $OUT/saif/power_hier.rpt]
     }
 } else {
-    plog "no SAIF at $SAIF, only the vectorless run. Run make asic-gls SDF=... SAIF=1 first for the per testcase number"
+    plog "no SAIF at $SAIF, only the vectorless run. Run SAIF=1 NETLIST=asic/out_innovus/ASIC_Top_pnr.v make asic-gls first for the per testcase number"
 }
 plog "done. Copy only the text reports, never the database, SPEF or SAIF"
 exit

@@ -4,7 +4,11 @@
 # The testbench is dv/tb/ASIC_Top_tb.sv built with +define+GLS, the same 8 checks as in make test.
 # Zero delay (no SDF): it checks the function of the netlist and backs up LEC.
 #   NETLIST   netlist (default asic/out_genus/ASIC_Top_netlist.v)
-#   GLS_LIB   Verilog model of the cells (default ~/PDK_GPDK45/lib/slow_vdd1v0_basiccells.v)
+#   GLS_LIB   Verilog model of the cells. Default without SDF: ~/PDK_GPDK45/lib/slow_vdd1v0_basiccells.v, a
+#             functional model with no specify block. Default with SDF: the model with timing of the full
+#             library, $GSCLIB_DIR/verilog/slow_vdd1v0_basicCells.v (GSCLIB_DIR default
+#             /home/eda/library/cadence/gsclib045_all_v4.7/gsclib045 on the school server). With the
+#             functional model no delay is annotated and no timing check runs (found on 04/12)
 #   HEX_DIR   firmware images from make fw (default fw/build): firmware_imem.hex, firmware_dmem.hex,
 #             app_firmware.hex. The server has no RISC-V toolchain, so build them at home and copy
 #             the three files into fw/build on the server (MobaXterm SFTP)
@@ -13,11 +17,14 @@
 #   SDF       SDF of the routed design (asic/out_innovus/ASIC_Top.sdf from make asic-innovus). When set, the
 #             run uses the routed netlist (NETLIST default asic/out_innovus/ASIC_Top_pnr.v), annotates the
 #             SDF on ASIC_Top_tb.dut with $sdf_annotate (MAXIMUM, the slow corner of av_setup), keeps the
-#             specify blocks and the timing checks, and writes to asic/out_gls_sdf. Not run yet (P-33)
-#   GLS_HALF  half clock period in ns for the SDF run (default 5.5, the 11 ns the layout was closed for)
+#             specify blocks and the timing checks, and writes to asic/out_gls_sdf. Ran on 04/12 (P-33):
+#             PASS, 0 timing violations, 19 minutes
+#   GLS_HALF  half clock period in ns for the SDF run and the SAIF run (default 5.5, the 11 ns the layout
+#             was closed for). The plain zero delay run keeps the 10 ns clock of ASIC_Top_tb
 #   SAIF      1 = also write the switching activity of ASIC_Top_tb.dut over the whole run (both boots) to
 #             <out>/ASIC_Top.saif for the power step (make asic-power). Use it on the routed netlist, so the
-#             names match the database. Not run yet (P-33)
+#             names match the database. Ran on 04/12 without SDF (zero delay is enough for the activity):
+#             SAIF=1 NETLIST=asic/out_innovus/ASIC_Top_pnr.v, about an hour, 99.7 % of the nets annotated
 #   TCHECKS   0 = SDF delays without timing checks. Use it only to find out whether a failure comes from
 #             a check, for example on the first flop of a synchronizer (UART RX, SPI MISO), and say so
 # The memories that are black boxes in the netlist are the RTL models of rtl/mem here.
@@ -38,7 +45,11 @@ else
     netlist=${NETLIST:-asic/out_genus/ASIC_Top_netlist.v}
     out=asic/out_gls
 fi
-lib=${GLS_LIB:-${PDK_DIR:-$HOME/PDK_GPDK45}/lib/slow_vdd1v0_basiccells.v}
+if [ -n "$sdf" ]; then
+    lib=${GLS_LIB:-${GSCLIB_DIR:-/home/eda/library/cadence/gsclib045_all_v4.7/gsclib045}/verilog/slow_vdd1v0_basicCells.v}
+else
+    lib=${GLS_LIB:-${PDK_DIR:-$HOME/PDK_GPDK45}/lib/slow_vdd1v0_basiccells.v}
+fi
 hex=${HEX_DIR:-fw/build}
 xrun=${XRUN:-xrun}
 
@@ -92,18 +103,13 @@ if [ -n "$sdf" ]; then
 fi
 saif_top=""
 if [ "${SAIF:-0}" = 1 ]; then
-    printf '%s\n' "// Written by asic/gls/run.sh: switching activity of the netlist for asic-power" "\`timescale 1ns / 1ps" \
-        "module gls_saif;" \
-        "    initial begin" \
-        "        \$set_toggle_region(ASIC_Top_tb.dut);" \
-        "        \$toggle_start;" \
-        "    end" \
-        "    final begin" \
-        "        \$toggle_stop;" \
-        "        \$toggle_report(\"ASIC_Top.saif\", 1.0e-9, \"ASIC_Top_tb.dut\");" \
-        "    end" \
-        "endmodule" > "$out/saif_dump.v"
-    saif_top="saif_dump.v -top gls_saif"
+    # Xcelium 24.03 rejects the $toggle_* system tasks at run time (MSSYSTF, 04/12), so the SAIF is
+    # written by the dumpsaif Tcl command of xmsim. $finish of ASIC_Top_tb returns to the Tcl script
+    printf '%s\n' "dumpsaif -output ASIC_Top.saif -overwrite -scope ASIC_Top_tb.dut -hierarchy -internal" \
+        "run" "dumpsaif -end" "exit" > "$out/saif.tcl"
+    saif_top="-access +r -input saif.tcl"
+    # Without SDF the activity is still taken at the layout period, so the power is the 11 ns number
+    [ -z "$sdf" ] && timing="$timing -define TB_HALF_NS=${GLS_HALF:-5.5}"
 fi
 # The netlist of ASIC_Top has no parameters left, the memories load these names from the run folder
 for f in firmware_imem.hex firmware_dmem.hex app_firmware.hex; do
@@ -163,15 +169,19 @@ print("memory black boxes in the netlist: %d, SRAM macros: %d, wrappers written:
 # Each RAM is a black box or a macro, never both. The Boot ROM is a black box or logic (the App ROM is the flash, outside the chip)
 rams = len(insts & {"master_ram", "app_ram"})
 roms = len(insts & {"boot_rom"})
-# The IMEM is a black box next to the RAM black boxes, or the fourth macro
+# The IMEM is a black box next to the RAM black boxes, or the fourth macro. With the macro, Genus
+# synthesizes the IMEM wrapper, so the netlist defines the module and the instance is not a black box
 imem_bb = len(re.findall(r"^\s*IMEM\w*\s+(?:#\s*\(.*?\)\s*)?imem\s*\(", text, re.M | re.S))
+if re.search(r"^\s*module\s+IMEM\w*\b", text, re.M):
+    imem_bb = 0
 if (rams, n_macro, imem_bb) not in ((2, 0, 1), (0, 4, 0)) or roms not in (0, 1) or len(found) != rams + roms:
     sys.exit("unexpected memories: %d RAM black boxes, %d ROM black boxes, %d SRAM macros" % (rams, roms, n_macro))
 PY
 
 # With the IMEM as a black box its RTL model is compiled, with the macro it is part of the netlist
 imem=""
-grep -qE '^[[:space:]]*IMEM[A-Za-z0-9_]*[[:space:]]+imem[[:space:]]*\(' "$netlist" && imem="$root/rtl/mem/IMEM.v"
+grep -qE '^[[:space:]]*IMEM[A-Za-z0-9_]*[[:space:]]+imem[[:space:]]*\(' "$netlist" &&
+    ! grep -qE '^[[:space:]]*module[[:space:]]+IMEM' "$netlist" && imem="$root/rtl/mem/IMEM.v"
 
 (cd "$out" && rm -rf xcelium.d xrun.log &&
     "$xrun" -64bit -sv -define GLS -timescale 1ns/1ps $timing \
@@ -183,6 +193,8 @@ grep -qE '^[[:space:]]*IMEM[A-Za-z0-9_]*[[:space:]]+imem[[:space:]]*\(' "$netlis
     echo "netlist: $n_bb memory black boxes (RTL models), $n_macro SRAM macros${macro_note:+, $macro_note}"
     if [ -n "$sdf" ]; then
         echo "SDF: $sdf, clock period $(awk "BEGIN {print 2 * ${GLS_HALF:-5.5}}") ns, timing checks $([ "${TCHECKS:-1}" = 0 ] && echo off || echo on)"
+        echo "cell model: $lib, $(grep -c '^ *specify' "$lib") specify blocks"
+        grep -q '^ *specify' "$lib" || echo "WARNING: the cell model has no specify block, no delay is annotated, set GLS_LIB"
         echo "SDF annotation messages: $(grep -cE '\*(W|E),SDF' "$out/xrun.log"), timing violations: $(grep -c 'Timing violation' "$out/xrun.log")"
     fi
     if [ "${SAIF:-0}" = 1 ]; then

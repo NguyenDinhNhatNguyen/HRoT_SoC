@@ -6,7 +6,7 @@
 # so this run proves everything except the memories and their wrappers. When the SRAM wrappers
 # exist, set MEM_RTL to their files (golden) and read them in synth.tcl, see asic/README.md.
 # Commands and options follow RV32i-SoC lec/soc_rtl2gate.do.in (Conformal_Asic 24.1, ran on this
-# server in Nov 2026). NOT RUN on HRoT_SoC yet.
+# server in Nov 2026). Ran on HRoT_SoC on 18/11, 25/11 and 04/12 (PASS each time).
 #
 # Environment (all optional):
 #   SRC_DIR=asic/out_genus      where make asic-genus wrote the netlist
@@ -23,7 +23,7 @@
 #                               netlist asic/out_innovus/ASIC_Top_pnr.v (revised, PNR_NETLIST to change it).
 #                               Checks that placement, CTS, hold fixing and ECO kept the function. SRAM, ROM
 #                               and MEM_RTL are not used, sram_2k_macro is a black box on both sides.
-#                               LEC_DIR defaults to asic/out_lec_pnr. Not run yet (P-33)
+#                               LEC_DIR defaults to asic/out_lec_pnr. Ran on 04/12 (P-33): PASS, 9317 points
 #   DRY_RUN=1                   only check the inputs and write the dofile, do not start lec
 #
 # The copy of the netlist and the results stay in LEC_DIR (git ignores asic/out*).
