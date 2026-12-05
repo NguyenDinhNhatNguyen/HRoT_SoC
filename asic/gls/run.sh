@@ -28,6 +28,10 @@
 #   TCHECKS   0 = SDF delays without timing checks. Use it only to find out whether a failure comes from
 #             a check, for example on the first flop of a synchronizer (UART RX, SPI MISO), and say so
 # The memories that are black boxes in the netlist are the RTL models of rtl/mem here.
+# With SRAM macros, ram_powerup.v (written below) sets words 0 to 2 of the Master RAM bank 0 macro to zero at
+# power-up: the Secure firmware reads its boot epoch record there before writing it (fw/linker.ld .noinit, 05/12)
+# and a macro model starts at X. Check the line "boot epoch record set to zero in ..." of the first run on the
+# server, a WARNING there means the path or the array name of the school model was not found.
 # A netlist of make asic-genus SRAM=1 ROM=1 has no black box: the two RAMs are sram_2k_macro
 # instances and the two ROMs are gates, so only the macro model is added.
 # Genus may write them under a longer module name (parameters in the name), so this script writes
@@ -119,7 +123,7 @@ done
 # Memory instances in the netlist: "<module name> <instance name> (" with or without "#(...)"
 # The server's LD_LIBRARY_PATH (Xcelium, Calibre, XRT) loads a wrong libpython into /usr/bin/python3
 # (undefined symbol _Py_LegacyLocaleDetected, 18/11), so Python runs without it
-env -u LD_LIBRARY_PATH python3 - "$netlist" "$out/mem_shim.v" <<'PY' || { echo "ERROR: could not write the memory wrappers"; exit 1; }
+env -u LD_LIBRARY_PATH python3 - "$netlist" "$out/mem_shim.v" "$macro" "$out/ram_powerup.v" <<'PY' || { echo "ERROR: could not write the memory wrappers"; exit 1; }
 import re
 import sys
 
@@ -163,6 +167,39 @@ shim.extend(params)
 shim.append("endmodule")
 open(sys.argv[2], "w").write("\n".join(shim) + "\n")
 n_macro = len(re.findall(r"^\s*sram_2k_macro\w*\s+\S+\s*\(", text, re.M))
+
+# Boot epoch record (fw/linker.ld .noinit): words 0 to 2 of bank 0 of the Master RAM. The Secure firmware reads
+# them before it writes them, and a macro model starts its words at X, so they are set to zero at power-up as
+# ASIC_Top_tb does in RTL (dv/tb/ram_powerup.svh). The path of the macro comes from the module tree of the netlist
+pu = ["// Written by asic/gls/run.sh: power-up value of the boot epoch record in the Master RAM macro",
+      "`timescale 1ns / 1ps", "module gls_ram_powerup;"]
+if n_macro:
+    model = open(sys.argv[3]).read() if sys.argv[3] else ""
+    arr = re.search(r"\breg\s*\[[^\]]+\]\s*(\w+)\s*\[[^\]]+\]", model)
+    mods = {}
+    for m in re.finditer(r"^\s*module\s+(\\?\S+?)\s*[(#;](.*?)^\s*endmodule", text, re.M | re.S):
+        mods[m.group(1).lstrip("\\")] = re.findall(r"^\s*(\\?[\w$]+)\s+(?:#\s*\(.*?\)\s*)?(\\?\S+)\s*\(", m.group(2), re.M | re.S)
+    def ident(name):
+        return name + " " if name.startswith("\\") else name
+    paths = []
+    def walk(mod, path):
+        for sub, inst in mods.get(mod, []):
+            sub = sub.lstrip("\\")
+            if sub.startswith("sram_2k_macro"):
+                paths.append(path + [ident(inst)])
+            elif sub in mods:
+                walk(sub, path + [ident(inst)])
+    walk("ASIC_Top", ["ASIC_Top_tb", "dut"])
+    bank0 = [p for p in paths if "master_ram" in ".".join(p) and "macro0" in ".".join(p)]
+    if arr and len(bank0) == 1:
+        for w in range(3):
+            pu.append("    initial #1 %s.%s[%d] = 32'h0;" % (".".join(bank0[0]), arr.group(1), w))
+        print("boot epoch record set to zero in %s.%s" % (".".join(bank0[0]), arr.group(1)))
+    else:
+        print("WARNING: boot epoch record not set (%s, %d Master RAM bank 0 macros), the Secure firmware may read X"
+              % ("no memory array in the macro model" if not arr else "array " + arr.group(1), len(bank0)))
+pu.append("endmodule")
+open(sys.argv[4], "w").write("\n".join(pu) + "\n")
 insts = set(i.lstrip("\\") for _, _, i in found)
 print("memory black boxes in the netlist: %d, SRAM macros: %d, wrappers written: %d, image names set from outside: %d"
       % (len(found), n_macro, len(seen), len(params)))
@@ -185,9 +222,9 @@ grep -qE '^[[:space:]]*IMEM[A-Za-z0-9_]*[[:space:]]+imem[[:space:]]*\(' "$netlis
 
 (cd "$out" && rm -rf xcelium.d xrun.log &&
     "$xrun" -64bit -sv -define GLS -timescale 1ns/1ps $timing \
-        "$root/dv/tb/ASIC_Top_tb.sv" "$netlist_abs" mem_shim.v \
+        "$root/dv/tb/ASIC_Top_tb.sv" "$netlist_abs" mem_shim.v ram_powerup.v \
         "$root/rtl/mem/Data_Memory.v" "$root/rtl/mem/Dual_Port_ROM.v" "$root/rtl/mem/SPI_Flash_ROM.v" "$root/rtl/mem/SPI_Flash_Model.v" $imem $macro "$lib" \
-        -top ASIC_Top_tb -top gls_mem_params $sdf_top $saif_top -l xrun.log > /dev/null 2>&1)
+        -top ASIC_Top_tb -top gls_mem_params -top gls_ram_powerup $sdf_top $saif_top -l xrun.log > /dev/null 2>&1)
 
 {
     echo "netlist: $n_bb memory black boxes (RTL models), $n_macro SRAM macros${macro_note:+, $macro_note}"

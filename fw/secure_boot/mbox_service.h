@@ -21,6 +21,10 @@ extern "C" {
 /* AD of every mailbox ciphertext: domain separation, not the header, so a blob decrypts again later */
 #define MBOX_AD_SIZE  8u
 
+/* Once per boot, first thing in main(): move the boot epoch on (kept in Secure RAM through a reset with the
+ * power on) and put it in the upper half of the ENCRYPT nonce and Ns counters. Without it the epoch is 0 */
+void mbox_service_boot(void);
+
 /* Wait between two bursts of a frame: NULL polls (host test), main.c passes its WFI sleep (P-38) */
 void mbox_service_set_wait(mbp_wait_fn wait);
 
@@ -30,7 +34,7 @@ void mbox_service_frame(uint32_t header);
 /* Forget the key exchange in progress and the session key (call when the App is locked out) */
 void mbox_service_wipe_session(void);
 
-/* Encryptions done since the reset (the nonce counter), for tests */
+/* Encryptions done since the boot (lower half of the nonce counter), for tests */
 uint32_t mbox_service_count(void);
 
 #ifdef __cplusplus

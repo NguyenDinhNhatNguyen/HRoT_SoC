@@ -2,8 +2,8 @@
 // SoC_Link_tb: the Host link on UART1 and the key exchange with the Secure core (M9), real firmware of both cores.
 //  - The testbench plays the Host: it waits for "Link ready" on UART1, then sends frames bit by bit on uart1_rx
 //    (BAUD_DIV 26: 16 * 27 = 432 clocks per bit) and reads the answers from the UART1 TX writes
-//  - Values come from the Python Host model (fw/tools/kx_host.py, kx_vectors.svh): the first exchange after a reset
-//    has Ns counter 0, so Ns, Ts, the CMD frame and the SEALED answer are fixed
+//  - Values come from the Python Host model (fw/tools/kx_host.py, kx_vectors.svh): the first exchange after power-up
+//    has boot epoch 0 and Ns counter 0, so Ns, Ts, the CMD frame and the SEALED answer are fixed
 //  - HELLO  -> SERVER  Ns || Ts equal to the vector (the SoC proves it holds the root key)
 //  - FINISH -> READY   with the vector Th (the Host proves it holds the root key)
 //  - CMD    -> SEALED  the vector frame (Host nonce counter 0, plaintext 0x5A) opens, GPIO1 shows 0x5A, the answer
@@ -11,12 +11,14 @@
 //  - the same CMD frame again -> ERR 7 (replay)
 //  - a second HELLO gives Ns with counter 1, FINISH with the old Th -> ERR 1 (tag), then CMD -> ERR 5 (no session)
 //  - an unknown frame type -> ERR 3
+//  - a reset with the power on, then HELLO, FINISH, CMD of the first session sent again as recorded: Ns has epoch 1
+//    (boot epoch kept in the Secure RAM), the recorded Th gets ERR 1 and the recorded CMD ERR 5 (L18)
 // Run from sim/ (sim/run_fw.do with TB = SoC_Link_tb, after make fw). Ends with "SoC_Link_tb RESULT: PASS|FAIL".
 module SoC_Link_tb;
 
     `include "kx_vectors.svh"
 
-    localparam MAXC = 14000000;
+    localparam MAXC = 20000000;         // two boots (part C resets the SoC)
     localparam BIT  = 432;              // clocks per UART bit: 16 * (BAUD_DIV 26 + 1)
 
     reg clk = 0;
@@ -185,6 +187,29 @@ module SoC_Link_tb;
         err_frame(8'h05, "CMD with no session");
         send_frame(8'h7E, 0, 400'b0);
         err_frame(8'h03, "unknown type");
+
+        // C. a reset with the power on (push button), then the session of part A sent again as recorded (L18).
+        // The boot epoch in the Secure RAM went from 0 to 1, so Ns differs and the recorded Th is refused
+        rst = 1'b1;
+        repeat (5) @(posedge clk);
+        #1 rst = 1'b0;
+        link_at = -1;
+        win = 0;
+        while (cyc < MAXC && !(link_at >= 0 && tx_n >= link_at + 2))
+            @(posedge clk);
+        check(link_at >= 0, "App said Link ready after the reset");
+        rx_from = tx_n;
+        send_frame(8'h01, 16, {272'b0, KXV_NH});
+        wait_frame;
+        check(n == 48 && tx_q[rx_from + 1] == 8'h81, "SERVER after the reset");
+        check(payload_of(rx_from, 48) != {KXV_NS, KXV_TS}, "Ns and Ts after the reset differ from the recorded ones");
+        check(tx_q[rx_from + 3 + 8] == 8'h00 && tx_q[rx_from + 3 + 12] == 8'h01, "Ns after the reset: counter 0, epoch 1");
+        rx_from = rx_from + 3 + n;
+        send_frame(8'h02, 32, {144'b0, KXV_TH});
+        err_frame(8'h01, "recorded FINISH after the reset");
+        send_frame(8'h03, 33, {136'b0, KXV_CMD});
+        err_frame(8'h05, "recorded CMD after the reset");
+        check(led1 !== 8'h5A, "the recorded CMD did not set the LEDs after the reset");
 
         if (errors != 0) begin
             $display("App took %0d bytes from the RX FIFO:", rx_n);

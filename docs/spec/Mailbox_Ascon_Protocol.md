@@ -41,7 +41,7 @@ Byte cao `0xC_` và `0xD_` để tách khỏi các từ của bản demo (`APP1`
 
 - Thuật toán: Ascon-AEAD128 theo NIST SP 800-232, khóa, nonce và tag 128 bit (`fw/hal/ascon_aead.c`, P-36).
 - Khóa: 16 byte riêng cho mailbox, tách khỏi khóa HMAC của gói firmware (`fw_key.h`). Đặt trong `fw/secure_boot/mbox_key.h` dưới dạng khóa thử, vì repo công khai, cùng 8 byte tiền tố nonce.
-- Nonce: lõi Secure tạo, lõi App không chọn được. 8 byte cố định của phiên || 8 byte bộ đếm, bộ đếm tăng sau mỗi lần ENCRYPT. Trong một lần chạy, nonce không bao giờ lặp. Bộ đếm về 0 sau mỗi lần cấp nguồn vì không có bộ nhớ giữ được khi mất điện, nên nonce có thể lặp giữa các lần khởi động. Đây là giới hạn L16 của `Security_Model.md`, chỉ chấp nhận cho bản demo.
+- Nonce: lõi Secure tạo, lõi App không chọn được. 8 byte cố định của phiên || bộ đếm 64 bit (little-endian): nửa thấp tăng sau mỗi lần ENCRYPT và về 0 mỗi lần khởi động, nửa cao là epoch khởi động (từ 05/12). Epoch nằm trong vùng `.noinit` đầu RAM Secure (`fw/linker.ld`), không bị xóa khi reset mà nguồn vẫn còn (nút reset, WDT, reset mềm), và tăng 1 mỗi lần khởi động, nên nonce không lặp qua các lần reset đó. Khi mất điện, epoch lấy giá trị RAM có lúc bật nguồn (ngẫu nhiên trên chip, 0 trên FPGA), nên trên FPGA nonce vẫn có thể lặp sau khi rút điện. Đây là giới hạn L16 của `Security_Model.md`, chỉ chấp nhận cho bản demo.
 - AD: chuỗi cố định 8 byte `"HRoT-MB1"` để phân tách miền. Không đưa CMD hay SEQ vào AD, để một khối đã mã hóa vẫn giải mã lại được sau này.
 
 ## 4. Truyền
@@ -97,7 +97,7 @@ Khóa gốc `kx_psk` 32 byte, giá trị thử trong `kx_key.h` (repo công khai
 
 | Bước | Host | Main | Secure |
 | --- | --- | --- | --- |
-| 1 | Chọn Nh (16 byte ngẫu nhiên), gửi HELLO | Chuyển Nh bằng KX_START | Lưu Nh, tạo Ns = `"HRoTKX01"` \|\| bộ đếm 64 bit (little-endian) |
+| 1 | Chọn Nh (16 byte ngẫu nhiên), gửi HELLO | Chuyển Nh bằng KX_START | Lưu Nh, tạo Ns = `"HRoTKX01"` \|\| bộ đếm 32 bit \|\| epoch khởi động 32 bit (little-endian) |
 | 2 | | | Ts = HMAC(psk, nhãn soc \|\| Nh \|\| Ns) |
 | 3 | Nhận SERVER (Ns \|\| Ts), kiểm Ts | Gửi SERVER cho Host | Trả Ns \|\| Ts. Trạng thái PENDING |
 | 4 | Ks = HMAC(psk, nhãn key \|\| Nh \|\| Ns) cắt 16 byte, Th = HMAC(psk, nhãn hst \|\| Nh \|\| Ns), gửi FINISH | Chuyển Th bằng KX_FINISH | Tính lại Th, so sánh. Đúng thì tính Ks, xóa Nh và Ns, trạng thái ACTIVE |
@@ -114,7 +114,7 @@ Ascon-AEAD128 với khóa Ks. Mỗi hướng một AD và một tiền tố nonc
 | SoC đến Host (SESS_ENC) | `"HRoT-SS1"` | `"HRoTSN01"` \|\| bộ đếm 64 bit |
 | Host đến SoC (SESS_DEC) | `"HRoT-SH1"` | `"HRoTHN01"` \|\| bộ đếm 64 bit |
 
-SESS_DEC chỉ nhận nonce có tiền tố Host, nửa cao bộ đếm bằng 0 và bộ đếm không nhỏ hơn mức mong đợi tiếp theo. Gói phát lại, hoặc gói do chính SoC gửi dội ngược, bị từ chối bằng STATUS 7. Khóa mailbox cũ (`mbox_key.h`) và khóa phiên tách hẳn nhau.
+SESS_DEC chỉ nhận nonce có tiền tố Host, nửa cao bộ đếm bằng 0, bộ đếm không nhỏ hơn mức mong đợi tiếp theo và khác `0xFFFFFFFF` (để mức mong đợi không quay về 0). Gói phát lại hoặc sai tiền tố bị từ chối bằng STATUS 7. Gói do chính SoC gửi dội ngược không mở được vì sai AD, bị từ chối bằng STATUS 1. Khóa mailbox cũ (`mbox_key.h`) và khóa phiên tách hẳn nhau.
 
 ### 8.3 Khung UART1 giữa Host và Main
 
@@ -134,6 +134,6 @@ CMD đúng làm GPIO1 hiện giá trị LED rồi trả SEALED. App kiểm tra S
 
 ### 8.4 Giới hạn
 
-- Ns là bộ đếm, không phải số ngẫu nhiên, và về 0 sau mỗi lần cấp nguồn (SoC không có nguồn ngẫu nhiên). Nh do Host chọn nên Ks vẫn mới nếu Host chọn Nh tốt. Kẻ gian không tạo được Th hợp lệ, nhưng có thể phát lại một cặp Nh và SERVER cũ sau khi SoC reset. Ghi là L18 của `Security_Model.md`.
+- Ns là bộ đếm, không phải số ngẫu nhiên (SoC không có nguồn ngẫu nhiên). Nếu Ns lặp lại thì kẻ gian phát lại được cả một phiên đã ghi: gửi lại HELLO và FINISH cũ, SoC nhận Th cũ, có lại Ks cũ, các gói CMD cũ được nhận lại và SEALED dùng lại nonce cũ. Từ 05/12 nửa cao của Ns là epoch khởi động giữ trong RAM Secure, nên sau nút reset, reset WDT hay reset mềm thì Ns khác hẳn và Th cũ bị từ chối (STATUS 1), `SoC_Link_tb` phần C kiểm đúng ca này. Chỉ còn hở khi mất điện: trên FPGA epoch về 0 nên phiên ghi được từ lần cấp nguồn trước vẫn phát lại được. Trên chip, RAM lúc bật nguồn có giá trị ngẫu nhiên nên epoch khó đoán, nhưng không bảo đảm. Ghi là L18 của `Security_Model.md`.
 - Khóa gốc là khóa thử trong repo công khai. Sản phẩm thật phải nạp khóa riêng.
 - Chưa thử với Host thật qua cổng nối tiếp: `SoC_Link_tb` đóng vai Host bằng vector của `kx_host.py`.

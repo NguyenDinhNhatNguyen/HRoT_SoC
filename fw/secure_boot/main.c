@@ -58,7 +58,10 @@ void trap_handler(uint32_t mcause, uint32_t mepc, uint32_t mtval)
 
 int main(void)
 {
-    sb_result_t r = secure_boot_run();
+    sb_result_t r;
+
+    mbox_service_boot();                /* every boot, released or locked, moves the epoch on */
+    r = secure_boot_run();
 
     if (r == SB_RELEASED)
         idle_setup();

@@ -31,6 +31,10 @@
 `endif
 module SoC_Attack_tb;
 
+    // Boot epoch record of the Master RAM at power-up (fw/linker.ld .noinit)
+`define RAM_PU_MACRO dut.master_ram.u_macro0
+    `include "ram_powerup.svh"
+
     localparam MAXC      = 1500000;
     localparam HDR_WORDS = 8;           // fw_image.h header, 32 bytes
 

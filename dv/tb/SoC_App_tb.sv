@@ -28,6 +28,10 @@
 // Run from sim/ (sim/run_fw.do with TB = SoC_App_tb, after make fw). Ends with "SoC_App_tb RESULT: PASS|FAIL".
 module SoC_App_tb;
 
+    // Boot epoch record of the Master RAM at power-up (fw/linker.ld .noinit)
+`define RAM_PU_MACRO dut.master_ram.u_macro0
+    `include "ram_powerup.svh"
+
     localparam MAXC       = 3000000;
     localparam STEPS      = 3;          // LED steps the good run waits for (each one relayed to UART0)
     localparam MSG_HELLO  = 32'h4150_5031;

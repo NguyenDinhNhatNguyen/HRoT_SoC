@@ -488,6 +488,14 @@ static void t_kx(void)
     CHECK(call(MBP_CMD_SESS_DEC, blob, bl, out, &l) == MBP_ST_REPLAY, "Host counter 3 after 5");
     bl = seal_host(blob, kx_host_prefix, kx_host_ad, 6, &one, 1);
     CHECK(call(MBP_CMD_SESS_DEC, blob, bl, out, &l) == MBP_ST_OK, "Host counter 6");
+    /* counter 0xFFFFFFFF would wrap the next expected counter to 0 and let old frames in: refused, and the
+     * counter stays where it was */
+    bl = seal_host(blob, kx_host_prefix, kx_host_ad, 0xFFFFFFFFu, &one, 1);
+    CHECK(call(MBP_CMD_SESS_DEC, blob, bl, out, &l) == MBP_ST_REPLAY, "Host counter 0xFFFFFFFF");
+    bl = seal_host(blob, kx_host_prefix, kx_host_ad, 0, &one, 1);
+    CHECK(call(MBP_CMD_SESS_DEC, blob, bl, out, &l) == MBP_ST_REPLAY, "Host counter 0 after 0xFFFFFFFF");
+    bl = seal_host(blob, kx_host_prefix, kx_host_ad, 7, &one, 1);
+    CHECK(call(MBP_CMD_SESS_DEC, blob, bl, out, &l) == MBP_ST_OK, "Host counter 7 after the refused 0xFFFFFFFF");
     bl = seal_host(blob, kx_sess_prefix, kx_host_ad, 99, &one, 1);
     CHECK(call(MBP_CMD_SESS_DEC, blob, bl, out, &l) == MBP_ST_REPLAY, "the SoC's own nonce prefix is not a Host frame");
 
@@ -549,6 +557,47 @@ static void t_kx(void)
           "frames fully taken");
 }
 
+/* B2: the boot epoch (L16, L18). The record starts at 0 here like on the FPGA: epoch 0 on the first boot, then
+ * one more on each boot. It is the upper half of the ENCRYPT nonce and of Ns, so a recorded exchange sent again
+ * after a reset meets another Ns and its old Th is refused */
+static void t_epoch(void)
+{
+    uint8_t out[300], th[32], ns[16];
+    uint32_t l = 0;
+
+    printf("[B2] boot epoch\n");
+    q_reset();
+    mbox_service_boot();
+    CHECK(call(MBP_CMD_ENCRYPT, pt, 4, out, &l) == MBP_ST_OK, "ENCRYPT after the first boot");
+    CHECK(out[8] == 0u && out[12] == 0u && out[13] == 0u, "first boot: counter 0, epoch 0");
+    CHECK(call(MBP_CMD_KX_START, kx_vec_nh, 16, out, &l) == MBP_ST_OK && memcmp(out, kx_vec_ns, 16) == 0,
+          "first boot: Ns equals the vector");
+    mbox_service_wipe_session();
+
+    /* a reset with the power on: the same exchange recorded on the first boot */
+    mbox_service_boot();
+    CHECK(call(MBP_CMD_ENCRYPT, pt, 4, out, &l) == MBP_ST_OK, "ENCRYPT after the second boot");
+    CHECK(memcmp(out, mbox_nonce_prefix, 8) == 0 && out[8] == 0u && out[12] == 1u && out[13] == 0u,
+          "second boot: counter 0 again, epoch 1");
+    CHECK(call(MBP_CMD_KX_START, kx_vec_nh, 16, out, &l) == MBP_ST_OK && l == 48u, "second boot: KX_START");
+    memcpy(ns, out, 16);
+    CHECK(memcmp(ns, kx_vec_ns, 8) == 0 && ns[8] == 0u && ns[12] == 1u, "second boot: Ns has counter 0, epoch 1");
+    CHECK(memcmp(out + 16, kx_vec_ts, 32) != 0, "second boot: Ts differs from the first boot");
+    CHECK(call(MBP_CMD_KX_FINISH, kx_vec_th, 32, out, &l) == MBP_ST_TAG, "second boot: the recorded Th is refused");
+    CHECK(call(MBP_CMD_SESS_DEC, kx_vec_cmd, sizeof kx_vec_cmd, out, &l) == MBP_ST_NOKEY,
+          "second boot: the recorded CMD frame finds no session");
+    /* the real Host still gets a session with the new Ns */
+    CHECK(call(MBP_CMD_KX_START, kx_vec_nh, 16, out, &l) == MBP_ST_OK, "second boot: a new KX_START");
+    memcpy(ns, out, 16);
+    kx_mac_ref(kx_label_hst, kx_vec_nh, ns, th);
+    CHECK(call(MBP_CMD_KX_FINISH, th, 32, out, &l) == MBP_ST_OK, "second boot: Th of the new Ns");
+    mbox_service_wipe_session();
+
+    mbox_service_boot();
+    CHECK(call(MBP_CMD_ENCRYPT, pt, 4, out, &l) == MBP_ST_OK && out[12] == 2u, "third boot: epoch 2");
+    CHECK(q_count(&q_as) == 0u && q_count(&q_sa) == 0u, "frames fully taken");
+}
+
 int main(void)
 {
     sha256_mock_reset();
@@ -562,6 +611,7 @@ int main(void)
     t_burst_split();
     t_all_lengths();
     t_kx();
+    t_epoch();
     CHECK(bad_access == 0, "%d accesses outside the Mailbox", bad_access);
     printf("\nSUMMARY MBOX: PASS = %d | FAIL = %d\n", g_pass, g_fail);
     printf("MBOX RESULT: %s\n", g_fail ? "FAIL" : "PASS");

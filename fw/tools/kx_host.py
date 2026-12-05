@@ -175,14 +175,15 @@ def frame(typ, payload=b""):
 
 # ---- a model of the SoC side, for the selftest and the vectors ----
 class SocModel:
-    def __init__(self, psk):
-        self.psk, self.kx_count, self.sess, self.rx_next = psk, 0, 0, 0
+    def __init__(self, psk, epoch=0):
+        """epoch: boot epoch of the firmware (mbox_service_boot), 0 on the first boot after power-up"""
+        self.psk, self.kx_count, self.sess, self.rx_next, self.epoch = psk, 0, 0, 0, epoch
         self.nh = self.ns = self.ks = None
 
     def start(self, nh):
         self.ks = None
         self.nh = nh
-        self.ns = NS_PREFIX + self.kx_count.to_bytes(8, "little")
+        self.ns = NS_PREFIX + self.kx_count.to_bytes(4, "little") + self.epoch.to_bytes(4, "little")
         self.kx_count += 1
         return self.ns + mac(self.psk, LABEL_SOC, nh, self.ns)
 
@@ -201,11 +202,13 @@ class SocModel:
         return nonce + ascon_encrypt(self.ks, nonce, SESS_AD, pt)
 
     def open(self, blob):
-        """The SoC side of a Host frame: prefix and counter are checked after the tag, like the firmware"""
+        """The SoC side of a Host frame: prefix and counter are checked after the tag, like the firmware. The
+        counter is 32 bits with the upper half 0, and 0xFFFFFFFF is refused so the next one never wraps to 0"""
         pt = ascon_decrypt(self.ks, blob[:16], HOST_AD, blob[16:])
-        if pt is None or blob[:8] != HOST_PREFIX or int.from_bytes(blob[8:16], "little") < self.rx_next:
+        n = int.from_bytes(blob[8:12], "little")
+        if pt is None or blob[:8] != HOST_PREFIX or any(blob[12:16]) or n < self.rx_next or n == 0xFFFFFFFF:
             return None
-        self.rx_next = int.from_bytes(blob[8:16], "little") + 1
+        self.rx_next = n + 1
         return pt
 
 
@@ -265,6 +268,15 @@ def selftest():
     assert h2.server(soc2.start(h2.nh))
     h2.ns = b"\x00" * 16
     assert not soc2.fin(h2.finish()[3:])
+    # a reset with the power on: the recorded exchange of epoch 0 sent again to epoch 1 gets another Ns, its Th fails
+    h3 = Host(psk, NH_FIXED)
+    srv0 = SocModel(psk).start(h3.nh)
+    assert h3.server(srv0)
+    th0 = h3.finish()[3:]
+    soc3 = SocModel(psk, epoch=1)
+    srv1 = soc3.start(NH_FIXED)
+    assert srv1[:16] != srv0[:16] and srv1[12:16] == b"\x01\x00\x00\x00" and srv1[16:] != srv0[16:]
+    assert not soc3.fin(th0)
     print("kx_host selftest: PASS")
 
 

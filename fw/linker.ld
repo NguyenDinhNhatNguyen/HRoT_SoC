@@ -11,6 +11,7 @@
  *   RAM  0x1000_0000  8 KB   .data           -> firmware_dmem.hex. It must stay empty: the ASIC RAM is an
  *                            SRAM macro without a preload (P-21) and crt0 copies nothing, so the
  *                            ASSERT at the end of this file stops the build if .data gets a byte
+ *                            .noinit first (boot epoch, 12 bytes at 0x1000_0000, never cleared), then
  *                            .bss (cleared by crt0), then the 1 KB stack right after it
  *                            (__stack_top = end of .stack, not the end of RAM)
  *
@@ -43,6 +44,16 @@ SECTIONS
         *(.srodata .srodata.*)
         *(.rodata .rodata.*)
     } > ROM
+
+    /* First in RAM (0x1000_0000): crt0 does not clear it and no reset clears the RAM, so it keeps the boot
+     * epoch of mbox_service.c through a reset with the power on. The testbenches with the SRAM macro model set
+     * these words at power-up, the model starts them at X */
+    .noinit (NOLOAD) :
+    {
+        . = ALIGN(4);
+        KEEP(*(.noinit .noinit.*))
+        . = ALIGN(4);
+    } > RAM
 
     .data :
     {

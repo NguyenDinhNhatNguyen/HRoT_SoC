@@ -35,6 +35,10 @@
 `endif
 module SoC_Fw_tb;
 
+    // Boot epoch record of the Master RAM at power-up (fw/linker.ld .noinit)
+`define RAM_PU_MACRO dut.master_ram.u_macro0
+    `include "ram_powerup.svh"
+
     localparam MAXC      = 2000000;     // cycle limit: about 110 log characters at 115200 baud dominate
     localparam HDR_WORDS = 8;           // fw_image.h header, 32 bytes
 

@@ -20,6 +20,12 @@
 `endif
 module ASIC_Top_tb;
 
+`ifndef GLS    // GLS: asic/gls/run.sh sets these words in the netlist
+    // Boot epoch record of the Master RAM at power-up (fw/linker.ld .noinit)
+`define RAM_PU_MACRO dut.soc.master_ram.u_macro0
+    `include "ram_powerup.svh"
+`endif
+
     localparam MAXC = 3000000;
 
     reg clk = 1'b0;

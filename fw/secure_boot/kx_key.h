@@ -7,7 +7,8 @@
  * Normal world. fw/tools/kx_host.py reads the 32 bytes of the kx_psk initializer below, so keep them as
  * 0x..u literals.
  *
- * Handshake: Nh = Host random (16 bytes), Ns = KX_NS_PREFIX (8 bytes) || 64-bit counter (little-endian).
+ * Handshake: Nh = Host random (16 bytes), Ns = KX_NS_PREFIX (8 bytes) || 32-bit counter || 32-bit boot
+ * epoch (little-endian, the epoch of mbox_service_boot).
  * Every label is 12 bytes. The session key is the first 16 bytes of the first HMAC:
  *   Ks = HMAC(kx_psk, "HRoT-KX1 key" || Nh || Ns)
  *   Ts = HMAC(kx_psk, "HRoT-KX1 soc" || Nh || Ns)   (the SoC proves it holds kx_psk)
@@ -16,8 +17,10 @@
  * "HRoT-SH1"), so a frame the SoC sealed never opens as a Host frame (no reflection). Each direction has its own nonce prefix and a
  * 64-bit counter that restarts at 0 for each new Ks: SoC to Host "HRoTSN01", Host to SoC "HRoTHN01", so the
  * two directions never share a nonce. The SoC takes a Host frame only with that prefix and a counter not
- * below the next expected one (an old or repeated frame gets STATUS 7). No memory survives a power cycle, so the counter of Ns restarts at 0 after
- * a reset: only the random Nh keeps Ks fresh then (limit L18 of docs/spec/Security_Model.md).
+ * below the next expected one (an old or repeated frame gets STATUS 7). A random Nh keeps Ks fresh only when the real Host starts the exchange, so
+ * Ns must never repeat: a recorded session sent again with the same Ns would get the same Th and Ks, and its CMD
+ * frames would be taken again. The boot epoch lives in the Secure RAM through every reset with the power on, so
+ * Ns repeats only after a power loss on the FPGA (limit L18 of docs/spec/Security_Model.md).
  */
 #ifndef KX_KEY_H
 #define KX_KEY_H

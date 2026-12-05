@@ -41,6 +41,30 @@ static uint32_t    sess_count_lo;
 static uint32_t    sess_count_hi;
 static uint32_t    rx_next;             /* next Host nonce counter expected */
 
+/* Boot epoch: magic, epoch, ~epoch in the .noinit section of the Secure RAM (linker.ld). crt0 does not clear
+ * it and no reset clears the RAM, so the record lives through every reset that keeps the power on (push
+ * button, WDT, SW reset). A good record gives the next epoch. Anything else is what the RAM held at power-up
+ * (random on silicon, 0 in simulation and on the FPGA), and that value is taken as the epoch */
+#define EPOCH_MAGIC  0x48455043u        /* "HEPC" */
+static volatile uint32_t epoch_rec[3] __attribute__((section(".noinit")));
+
+void mbox_service_boot(void)
+{
+    uint32_t e = epoch_rec[0] ^ epoch_rec[1] ^ epoch_rec[2];
+
+    if (epoch_rec[0] == EPOCH_MAGIC && epoch_rec[2] == ~epoch_rec[1])
+        e = epoch_rec[1] + 1u;
+    epoch_rec[1] = e;
+    epoch_rec[2] = ~e;
+    epoch_rec[0] = EPOCH_MAGIC;
+    /* The epoch is the upper half of the counter in the ENCRYPT nonces and in Ns, so neither repeats after a
+     * reset. Ns differs, so Ts, Th and Ks of a recorded exchange do not come back (L16, L18) */
+    sv_count_lo = 0u;
+    sv_count_hi = e;
+    kx_count_lo = 0u;
+    kx_count_hi = e;
+}
+
 void mbox_service_set_wait(mbp_wait_fn wait)
 {
     sv_wait = wait;
@@ -51,7 +75,7 @@ uint32_t mbox_service_count(void)
     return sv_count_lo;
 }
 
-#define NOINLINE  __attribute__((noinline))   /* the Boot ROM is 8 KB: one copy of each small loop */
+#define NOINLINE  __attribute__((noinline))   /* keep the Secure firmware small: one copy of each small loop */
 
 static NOINLINE void wipe(uint8_t *p, uint32_t len)
 {
@@ -69,7 +93,7 @@ static void reply(uint32_t cmd, uint32_t seq, uint32_t status, const uint8_t *da
     (void)mbp_send_bytes(SOC_MAILBOX_BASE, data, len);
 }
 
-/* A response with no data. The Boot ROM is 8 KB, so the many refusals share one call with three arguments */
+/* A response with no data. The many refusals share one call with three arguments to keep the firmware small */
 static NOINLINE void refuse(uint32_t cmd, uint32_t seq, uint32_t status)
 {
     reply(cmd, seq, status, sv_buf, 0u);
@@ -102,7 +126,8 @@ static NOINLINE void copy(uint8_t *dst, const uint8_t *src, uint32_t len)
 /* A Host frame is taken only with the Host prefix and a counter not below rx_next, then rx_next moves past
  * it. Called after the tag was checked, so a forged frame cannot move the counter. The Host AD already keeps
  * a frame sealed by the SoC from opening here, the prefix check is a second wall. The counter is 32 bits
- * here: the upper half must be 0 */
+ * here: the upper half must be 0. Counter 0xFFFFFFFF is refused, so rx_next never wraps back to 0 (a full
+ * counter ends what the session can take, the Host starts a new exchange) */
 static NOINLINE int host_nonce_ok(const uint8_t *nonce)
 {
     uint32_t diff = 0u;
@@ -115,7 +140,7 @@ static NOINLINE int host_nonce_ok(const uint8_t *nonce)
         diff |= nonce[i];
     for (i = 0u; i < 4u; i++)
         n |= (uint32_t)nonce[8u + i] << (8u * i);
-    if (diff != 0u || n < rx_next)
+    if (diff != 0u || n < rx_next || n == 0xFFFFFFFFu)
         return 0;
     rx_next = n + 1u;
     return 1;
