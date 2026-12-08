@@ -2,7 +2,7 @@
 
 module Data_Memory #(
     parameter MEM_SIZE  = 1024, // 4KB
-    parameter INIT_FILE = ""    // e.g. firmware_dmem.hex (.rodata/.data), empty = no preload
+    parameter INIT_FILE = ""    // e.g. firmware_dmem.hex (.data), empty = no preload
 )(
     input             clk,
     input             MemWrite,

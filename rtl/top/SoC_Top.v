@@ -25,7 +25,7 @@
 //    and clears its RAM and IMEM)
 module SoC_Top #(
     parameter BOOT_HEX = "../fw/build/firmware_imem.hex",   // secure_boot .text (fw/CMakeLists.txt)
-    parameter RAM_HEX  = "../fw/build/firmware_dmem.hex",   // .rodata/.data, word 0 = 0x1000_0000
+    parameter RAM_HEX  = "../fw/build/firmware_dmem.hex",   // .data (empty, .rodata is in the Boot ROM), word 0 = 0x1000_0000
     parameter CORE_CLOCK_GATE = 0    // 1 = stop the Secure core clock while it sleeps on WFI (P-38, ASIC_Top). 0 on FPGA
 )(
     input  wire       clk,

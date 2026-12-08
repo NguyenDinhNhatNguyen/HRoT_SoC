@@ -129,6 +129,16 @@ Kit Xilinx (Vivado 2025.2):
 
 DE0-Nano còn dư ít hơn trước (62% LE, trước M5 là 46%), do hai vùng đệm mailbox. DE2-115 và DE0-Nano dùng `fpga/intel/de10/Data_Memory.v`, mã chip chưa đối chiếu với board. Số công suất là ước tính của PowerPlay (độ tin cậy "Low") và của Vivado, không phải số đo.
 
+## DE2 sau M9: Boot ROM 16 KB (09/12/2026)
+
+RTL của commit `d0c461b` (M9: kênh Host trên UART1, trao đổi khóa, Boot ROM 8 KB lên 16 KB), Quartus II 13.0sp1, model Slow, clock 50 MHz. Phát đo thay Nguyên. Các kit khác chưa đo lại. Report ở `fpga/reports/de2_fit_summary.txt`, `de2_fmax.txt`, `de2_power_summary.txt`.
+
+| Kit | Logic | Thanh ghi | Bộ nhớ | Tốc độ | Hold | Công suất tổng (ước tính) |
+| --- | --- | --- | --- | --- | --- | --- |
+| DE2 | 13.517 LE (41%) | 7.174 | 299.008 bit (62%) | Fmax 53,88 MHz, slack setup +1,279 ns | +0,391 ns | 328,59 mW |
+
+So với bảng N-49 (02/12): bộ nhớ thêm 65.536 bit (đúng 8 KB ROM thêm), logic thêm 9 LE, Fmax gần như không đổi. `RISCV_Core:master_core` vẫn có trong `hrot_de2.map.rpt`. Kit Intel khác cùng dòng: DE0-Nano (608.256 bit) và DE2-115 vẫn đủ bộ nhớ, DE1 vốn đã không vừa.
+
 ## Build thêm board mới (01/12/2026)
 
 RTL của commit `3db5f46`, Vivado 2025.2 (lin64), firmware thử của `mkhex.py`, clock SoC 50 MHz. Chưa thử trên board nào.
@@ -181,7 +191,7 @@ Tổng công suất của KV260 do bộ xử lý PS (Zynq UltraScale+) quyết �
 | KV260 | `make kv260` | `fpga/xilinx/kv260/build/utilization.rpt`, `timing_summary.rpt`, `power.rpt` |
 | DE10 | trong `fpga/intel/de10`: `quartus_sh -t build.tcl <standard hoặc nano> <boot.hex> <zero.hex> <app.hex>` sau `make hex` | `fpga/intel/de10/build/<bản>/output_files/hrot_de10.fit.summary`, `hrot_de10.sta.rpt`, `hrot_de10.pow.summary` |
 
-Kiểm nhanh sau mỗi lần đo DE2: bộ nhớ phải còn 233.472 bit (từ M1, gồm 8 KB Secure và IMEM) và `RISCV_Core:master_core` phải có trong `hrot_de2.map.rpt`. Lần đo 07/11 đạt cả hai.
+Kiểm nhanh sau mỗi lần đo DE2: bộ nhớ phải còn 299.008 bit (từ M9 ngày 04/12, Boot ROM 16 KB, đo 09/12. Từ M1 tới M8 là 233.472 bit) và `RISCV_Core:master_core` phải có trong `hrot_de2.map.rpt`. Lần đo 07/11 đạt cả hai.
 
 Virtex-7 chưa đo: máy hiện tại không có chip Virtex-7 trong Vivado. Khi có license, chạy `build.tcl` của Artix-7 với `-tclargs <mã chip>`.
 

@@ -11,7 +11,8 @@
  * Size on rv32i: the state is kept as ten 32-bit words, word k of the spec is w[2k] (low) and w[2k+1]
  * (high), and only the permutation works on 64-bit values. The data goes through the rate one byte at a
  * time (get_byte, xor_byte, set_byte). Slower than whole words, but every path shares the same few
- * helpers and no 64-bit shift by a variable is needed, which keeps the code small in the 8 KB Secure ROM.
+ * helpers and no 64-bit shift by a variable is needed, which keeps the code small in the Secure ROM
+ * (8 KB until M9, 16 KB since).
  */
 #include "ascon_aead.h"
 
