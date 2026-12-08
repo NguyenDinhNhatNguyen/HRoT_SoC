@@ -36,12 +36,13 @@ Byte cao `0xC_` và `0xD_` để tách khỏi các từ của bản demo (`APP1`
 | 5 | NOKEY: SESS_ENC hoặc SESS_DEC khi chưa có phiên (chưa KX_FINISH đúng, hoặc phiên đã bị hủy) |
 | 6 | HW: bộ SHA-256 báo lỗi khi tính HMAC |
 | 7 | REPLAY: SESS_DEC nhận khung Host có bộ đếm nonce cũ (nhỏ hơn mức đã nhận), hoặc sai tiền tố nonce của Host |
+| 8 | LIMIT: nửa thấp của bộ đếm nonce đã hết. ENCRYPT và KX_START bị từ chối tới lần khởi động sau, SESS_ENC hủy luôn phiên (Host làm trao đổi khóa mới) |
 
 ## 3. Mật mã
 
 - Thuật toán: Ascon-AEAD128 theo NIST SP 800-232, khóa, nonce và tag 128 bit (`fw/hal/ascon_aead.c`, P-36).
 - Khóa: 16 byte riêng cho mailbox, tách khỏi khóa HMAC của gói firmware (`fw_key.h`). Đặt trong `fw/secure_boot/mbox_key.h` dưới dạng khóa thử, vì repo công khai, cùng 8 byte tiền tố nonce.
-- Nonce: lõi Secure tạo, lõi App không chọn được. 8 byte cố định của phiên || bộ đếm 64 bit (little-endian): nửa thấp tăng sau mỗi lần ENCRYPT và về 0 mỗi lần khởi động, nửa cao là epoch khởi động (từ 05/12). Epoch nằm trong vùng `.noinit` đầu RAM Secure (`fw/linker.ld`), không bị xóa khi reset mà nguồn vẫn còn (nút reset, WDT, reset mềm), và tăng 1 mỗi lần khởi động, nên nonce không lặp qua các lần reset đó. Khi mất điện, epoch lấy giá trị RAM có lúc bật nguồn (ngẫu nhiên trên chip, 0 trên FPGA), nên trên FPGA nonce vẫn có thể lặp sau khi rút điện. Đây là giới hạn L16 của `Security_Model.md`, chỉ chấp nhận cho bản demo.
+- Nonce: lõi Secure tạo, lõi App không chọn được. 8 byte cố định của phiên || bộ đếm 64 bit (little-endian): nửa thấp tăng sau mỗi lần ENCRYPT và về 0 mỗi lần khởi động, nửa cao là epoch khởi động (từ 05/12). Epoch nằm trong vùng `.noinit` đầu RAM Secure (`fw/linker.ld`), không bị xóa khi reset mà nguồn vẫn còn (nút reset, WDT, reset mềm), và tăng 1 mỗi lần khởi động, nên nonce không lặp qua các lần reset đó. Khi mất điện, epoch lấy giá trị RAM có lúc bật nguồn (ngẫu nhiên trên chip, 0 trên FPGA), nên trên FPGA nonce vẫn có thể lặp sau khi rút điện. Đây là giới hạn L16 của `Security_Model.md`, chỉ chấp nhận cho bản demo. Nửa thấp dừng ở `0xFFFFFFFE`, không tràn sang nửa cao vì nửa cao đó là epoch của lần khởi động sau: hết bộ đếm thì ENCRYPT trả STATUS 8 tới lần khởi động sau (từ 09/12). Ns của KX_START theo cùng luật.
 - AD: chuỗi cố định 8 byte `"HRoT-MB1"` để phân tách miền. Không đưa CMD hay SEQ vào AD, để một khối đã mã hóa vẫn giải mã lại được sau này.
 
 ## 4. Truyền
@@ -114,7 +115,7 @@ Ascon-AEAD128 với khóa Ks. Mỗi hướng một AD và một tiền tố nonc
 | SoC đến Host (SESS_ENC) | `"HRoT-SS1"` | `"HRoTSN01"` \|\| bộ đếm 64 bit |
 | Host đến SoC (SESS_DEC) | `"HRoT-SH1"` | `"HRoTHN01"` \|\| bộ đếm 64 bit |
 
-SESS_DEC chỉ nhận nonce có tiền tố Host, nửa cao bộ đếm bằng 0, bộ đếm không nhỏ hơn mức mong đợi tiếp theo và khác `0xFFFFFFFF` (để mức mong đợi không quay về 0). Gói phát lại hoặc sai tiền tố bị từ chối bằng STATUS 7. Gói do chính SoC gửi dội ngược không mở được vì sai AD, bị từ chối bằng STATUS 1. Khóa mailbox cũ (`mbox_key.h`) và khóa phiên tách hẳn nhau.
+SESS_DEC chỉ nhận nonce có tiền tố Host, nửa cao bộ đếm bằng 0, bộ đếm không nhỏ hơn mức mong đợi tiếp theo và khác `0xFFFFFFFF` (để mức mong đợi không quay về 0). Gói phát lại hoặc sai tiền tố bị từ chối bằng STATUS 7. Phía SoC cũng giữ nửa cao bằng 0: bộ đếm SESS_ENC dừng ở `0xFFFFFFFE`, lần sau trả STATUS 8 và hủy phiên, Host làm trao đổi khóa mới. Gói do chính SoC gửi dội ngược không mở được vì sai AD, bị từ chối bằng STATUS 1. Khóa mailbox cũ (`mbox_key.h`) và khóa phiên tách hẳn nhau.
 
 ### 8.3 Khung UART1 giữa Host và Main
 

@@ -36,6 +36,7 @@ extern "C" {
 #define MBP_ST_NOKEY      5u        /* SESS_ENC or SESS_DEC with no session, or KX_FINISH with no KX_START before it */
 #define MBP_ST_HW         6u        /* the SHA-256 accelerator failed during a key exchange */
 #define MBP_ST_REPLAY     7u        /* SESS_DEC with a nonce that is not in the Host's sequence: repeated, old or foreign */
+#define MBP_ST_LIMIT      8u        /* nonce counter used up: ENCRYPT and KX_START until the next boot, SESS_ENC ends the session */
 #define MBP_ST_IO         0xFu     /* mbp_call only: no response, or one that does not match the request */
 
 #define MBP_TEXT_MAX      256u      /* plaintext or ciphertext bytes in one frame */

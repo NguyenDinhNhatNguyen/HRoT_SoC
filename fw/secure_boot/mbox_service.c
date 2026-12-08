@@ -22,7 +22,7 @@ enum { KX_NONE = 0, KX_PENDING = 1, KX_ACTIVE = 2 };
 
 static uint8_t     sv_buf[MBP_NONCE_SIZE + MBP_DATA_MAX];
 static uint32_t    sv_count_lo;
-static uint32_t    sv_count_hi;
+static uint32_t    sv_epoch;            /* upper half of the ENCRYPT nonce and Ns counters, set by mbox_service_boot */
 static mbp_wait_fn sv_wait;
 
 /* Key exchange state. sv_nh and sv_ns only live between KX_START and KX_FINISH, sv_ks while ACTIVE */
@@ -36,9 +36,7 @@ static struct {
 #define sv_ns  kx.ns
 #define sv_ks  kx.ks
 static uint32_t    kx_count_lo;
-static uint32_t    kx_count_hi;
 static uint32_t    sess_count_lo;
-static uint32_t    sess_count_hi;
 static uint32_t    rx_next;             /* next Host nonce counter expected */
 
 /* Boot epoch: magic, epoch, ~epoch in the .noinit section of the Secure RAM (linker.ld). crt0 does not clear
@@ -59,10 +57,9 @@ void mbox_service_boot(void)
     epoch_rec[0] = EPOCH_MAGIC;
     /* The epoch is the upper half of the counter in the ENCRYPT nonces and in Ns, so neither repeats after a
      * reset. Ns differs, so Ts, Th and Ks of a recorded exchange do not come back (L16, L18) */
+    sv_epoch = e;
     sv_count_lo = 0u;
-    sv_count_hi = e;
     kx_count_lo = 0u;
-    kx_count_hi = e;
 }
 
 void mbox_service_set_wait(mbp_wait_fn wait)
@@ -74,6 +71,15 @@ uint32_t mbox_service_count(void)
 {
     return sv_count_lo;
 }
+
+#ifdef HAL_HOST_MODEL
+void mbox_service_test_counters(uint32_t sv_lo, uint32_t kx_lo, uint32_t sess_lo)
+{
+    sv_count_lo = sv_lo;
+    kx_count_lo = kx_lo;
+    sess_count_lo = sess_lo;
+}
+#endif
 
 #define NOINLINE  __attribute__((noinline))   /* keep the Secure firmware small: one copy of each small loop */
 
@@ -99,20 +105,23 @@ static NOINLINE void refuse(uint32_t cmd, uint32_t seq, uint32_t status)
     reply(cmd, seq, status, sv_buf, 0u);
 }
 
-/* nonce = prefix (8 bytes) || counter (8 bytes, little-endian), then the counter goes up */
-static NOINLINE void make_nonce(uint8_t *nonce, const uint8_t *prefix, uint32_t *lo, uint32_t *hi)
+/* nonce = prefix (8 bytes) || lo (4 bytes) || hi (4 bytes), little-endian, then lo goes up. hi never moves:
+ * it is the boot epoch (ENCRYPT, Ns) or 0 (session). So lo stops at 0xFFFFFFFF instead of carrying into hi,
+ * where it would meet the nonces of the next epoch. Returns 1, with no nonce made, once lo is used up */
+static NOINLINE int make_nonce(uint8_t *nonce, const uint8_t *prefix, uint32_t *lo, uint32_t hi)
 {
     uint32_t i;
 
+    if (*lo == 0xFFFFFFFFu)
+        return 1;
     for (i = 0u; i < 8u; i++)
         nonce[i] = prefix[i];
     for (i = 0u; i < 4u; i++) {
         nonce[8u + i]  = (uint8_t)(*lo >> (8u * i));
-        nonce[12u + i] = (uint8_t)(*hi >> (8u * i));
+        nonce[12u + i] = (uint8_t)(hi >> (8u * i));
     }
     (*lo)++;
-    if (*lo == 0u)
-        (*hi)++;
+    return 0;
 }
 
 static NOINLINE void copy(uint8_t *dst, const uint8_t *src, uint32_t len)
@@ -181,16 +190,18 @@ static void kx_start(uint32_t cmd, uint32_t seq, uint32_t len)
 
     kx_drop();
     if (len == KX_NH_SIZE) {
+        st = MBP_ST_LIMIT;              /* every Ns of this boot is used: no exchange until the next boot */
         copy(sv_nh, sv_buf, KX_NH_SIZE);
-        make_nonce(sv_ns, kx_ns_prefix, &kx_count_lo, &kx_count_hi);
-        if (kx_mac(kx_label_soc, &sv_buf[KX_NS_SIZE]) == 0) {
-            copy(sv_buf, sv_ns, KX_NS_SIZE);
-            sv_state = KX_PENDING;
-            reply(cmd, seq, MBP_ST_OK, sv_buf, KX_NS_SIZE + KX_TAG_SIZE);
-            return;
+        if (make_nonce(sv_ns, kx_ns_prefix, &kx_count_lo, sv_epoch) == 0) {
+            if (kx_mac(kx_label_soc, &sv_buf[KX_NS_SIZE]) == 0) {
+                copy(sv_buf, sv_ns, KX_NS_SIZE);
+                sv_state = KX_PENDING;
+                reply(cmd, seq, MBP_ST_OK, sv_buf, KX_NS_SIZE + KX_TAG_SIZE);
+                return;
+            }
+            st = MBP_ST_HW;
         }
         kx_drop();
-        st = MBP_ST_HW;
     }
     refuse(cmd, seq, st);
 }
@@ -214,7 +225,6 @@ static void kx_finish(uint32_t cmd, uint32_t seq, uint32_t len)
                         copy(sv_ks, t, KX_KEY_SIZE);
                         wipe(sv_nh, KX_NH_SIZE + KX_NS_SIZE);
                         sess_count_lo = 0u;
-                        sess_count_hi = 0u;
                         rx_next = 0u;
                         sv_state = KX_ACTIVE;
                         st = MBP_ST_OK;
@@ -241,11 +251,13 @@ static void crypt_frame(uint32_t cmd, uint32_t seq, uint32_t len)
     } else if (cmd == MBP_CMD_ENCRYPT || cmd == MBP_CMD_SESS_ENC) {
         if (len == 0u || len > MBP_TEXT_MAX) {
             refuse(cmd, seq, MBP_ST_LEN);
-        } else {
+        } else if (sess ? make_nonce(sv_buf, kx_sess_prefix, &sess_count_lo, 0u)
+                        : make_nonce(sv_buf, mbox_nonce_prefix, &sv_count_lo, sv_epoch)) {
+            /* Counter used up: a session ends (the Host starts a new exchange), ENCRYPT waits for the next boot */
             if (sess)
-                make_nonce(sv_buf, kx_sess_prefix, &sess_count_lo, &sess_count_hi);
-            else
-                make_nonce(sv_buf, mbox_nonce_prefix, &sv_count_lo, &sv_count_hi);
+                kx_drop();
+            refuse(cmd, seq, MBP_ST_LIMIT);
+        } else {
             (void)ascon_aead128_encrypt(&sv_buf[MBP_NONCE_SIZE], &sv_buf[MBP_NONCE_SIZE + len],
                                         &sv_buf[MBP_NONCE_SIZE], len, ad, MBOX_AD_SIZE, sv_buf, key);
             reply(cmd, seq, MBP_ST_OK, sv_buf, len + MBP_OVERHEAD);

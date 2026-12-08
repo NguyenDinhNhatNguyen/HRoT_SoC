@@ -598,6 +598,53 @@ static void t_epoch(void)
     CHECK(q_count(&q_as) == 0u && q_count(&q_sa) == 0u, "frames fully taken");
 }
 
+/* B3: the low half of a nonce counter stops at 0xFFFFFFFF (STATUS 8) instead of carrying into the upper half,
+ * where it would make the nonces of the next boot epoch */
+static int low_half_is(const uint8_t *nonce, uint32_t lo, uint32_t hi)
+{
+    for (uint32_t i = 0; i < 4u; i++)
+        if (nonce[8u + i] != (uint8_t)(lo >> (8u * i)) || nonce[12u + i] != (uint8_t)(hi >> (8u * i)))
+            return 0;
+    return 1;
+}
+
+static void t_limit(void)
+{
+    uint8_t out[300], th[32], ns[16];
+    uint32_t l = 0;
+
+    printf("[B3] nonce counter limit\n");
+    q_reset();
+    mbox_service_boot();                /* epoch 3 after t_epoch */
+    mbox_service_test_counters(0xFFFFFFFEu, 0xFFFFFFFEu, 0u);
+    CHECK(call(MBP_CMD_ENCRYPT, pt, 4, out, &l) == MBP_ST_OK && low_half_is(out, 0xFFFFFFFEu, 3u),
+          "last ENCRYPT nonce of the epoch");
+    CHECK(call(MBP_CMD_ENCRYPT, pt, 4, out, &l) == MBP_ST_LIMIT && l == 0u, "ENCRYPT after the last nonce");
+    CHECK(call(MBP_CMD_ENCRYPT, pt, 4, out, &l) == MBP_ST_LIMIT && mbox_service_count() == 0xFFFFFFFFu,
+          "ENCRYPT stays refused, the counter does not wrap");
+
+    CHECK(call(MBP_CMD_KX_START, kx_vec_nh, 16, out, &l) == MBP_ST_OK && low_half_is(out, 0xFFFFFFFEu, 3u),
+          "last Ns of the epoch");
+    memcpy(ns, out, 16);
+    kx_mac_ref(kx_label_hst, kx_vec_nh, ns, th);
+    CHECK(call(MBP_CMD_KX_FINISH, th, 32, out, &l) == MBP_ST_OK, "the last Ns still gives a session");
+
+    mbox_service_test_counters(0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFEu);
+    CHECK(call(MBP_CMD_SESS_ENC, pt, 4, out, &l) == MBP_ST_OK && low_half_is(out, 0xFFFFFFFEu, 0u),
+          "last SESS_ENC nonce of the session");
+    CHECK(call(MBP_CMD_SESS_ENC, pt, 4, out, &l) == MBP_ST_LIMIT, "SESS_ENC after the last nonce");
+    CHECK(call(MBP_CMD_SESS_ENC, pt, 4, out, &l) == MBP_ST_NOKEY, "a used-up session ends");
+    CHECK(call(MBP_CMD_KX_START, kx_vec_nh, 16, out, &l) == MBP_ST_LIMIT && l == 0u, "no Ns left in this epoch");
+    CHECK(call(MBP_CMD_KX_FINISH, th, 32, out, &l) == MBP_ST_NOKEY, "a refused KX_START leaves no exchange");
+
+    /* the next boot gives fresh counters in a new epoch */
+    mbox_service_boot();
+    CHECK(call(MBP_CMD_ENCRYPT, pt, 4, out, &l) == MBP_ST_OK && low_half_is(out, 0u, 4u), "next boot: ENCRYPT");
+    CHECK(call(MBP_CMD_KX_START, kx_vec_nh, 16, out, &l) == MBP_ST_OK && low_half_is(out, 0u, 4u), "next boot: Ns");
+    mbox_service_wipe_session();
+    CHECK(q_count(&q_as) == 0u && q_count(&q_sa) == 0u, "frames fully taken");
+}
+
 int main(void)
 {
     sha256_mock_reset();
@@ -612,6 +659,7 @@ int main(void)
     t_all_lengths();
     t_kx();
     t_epoch();
+    t_limit();
     CHECK(bad_access == 0, "%d accesses outside the Mailbox", bad_access);
     printf("\nSUMMARY MBOX: PASS = %d | FAIL = %d\n", g_pass, g_fail);
     printf("MBOX RESULT: %s\n", g_fail ? "FAIL" : "PASS");

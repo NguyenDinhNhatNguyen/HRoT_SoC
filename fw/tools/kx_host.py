@@ -181,7 +181,10 @@ class SocModel:
         self.nh = self.ns = self.ks = None
 
     def start(self, nh):
-        self.ks = None
+        """Ns || Ts, or None once the Ns counter of this epoch is used up (STATUS 8, like the firmware)"""
+        self.ks = self.nh = self.ns = None
+        if self.kx_count == 0xFFFFFFFF:
+            return None
         self.nh = nh
         self.ns = NS_PREFIX + self.kx_count.to_bytes(4, "little") + self.epoch.to_bytes(4, "little")
         self.kx_count += 1
@@ -197,6 +200,10 @@ class SocModel:
         return True
 
     def seal(self, pt):
+        """nonce || ciphertext || tag, or None once the session counter is used up: the session ends (STATUS 8)"""
+        if self.sess == 0xFFFFFFFF:
+            self.ks = None
+            return None
         nonce = SESS_PREFIX + self.sess.to_bytes(8, "little")
         self.sess += 1
         return nonce + ascon_encrypt(self.ks, nonce, SESS_AD, pt)
@@ -277,6 +284,17 @@ def selftest():
     srv1 = soc3.start(NH_FIXED)
     assert srv1[:16] != srv0[:16] and srv1[12:16] == b"\x01\x00\x00\x00" and srv1[16:] != srv0[16:]
     assert not soc3.fin(th0)
+    # the low half of a counter stops at 0xFFFFFFFF instead of carrying into the epoch half
+    soc4 = SocModel(psk, epoch=2)
+    soc4.kx_count = 0xFFFFFFFE
+    h4 = Host(psk, os.urandom(16))
+    srv4 = soc4.start(h4.nh)
+    assert srv4[8:16] == b"\xfe\xff\xff\xff\x02\x00\x00\x00" and h4.server(srv4)
+    assert soc4.fin(h4.finish()[3:])
+    soc4.sess = 0xFFFFFFFE
+    assert h4.open(soc4.seal(b"Z")) == b"Z"
+    assert soc4.seal(b"Z") is None and soc4.ks is None
+    assert soc4.start(h4.nh) is None
     print("kx_host selftest: PASS")
 
 

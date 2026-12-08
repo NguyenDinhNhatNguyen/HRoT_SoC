@@ -37,6 +37,11 @@ void mbox_service_wipe_session(void);
 /* Encryptions done since the boot (lower half of the nonce counter), for tests */
 uint32_t mbox_service_count(void);
 
+#ifdef HAL_HOST_MODEL
+/* Host test only: set the low half of the ENCRYPT, Ns and session nonce counters, to reach their limit */
+void mbox_service_test_counters(uint32_t sv_lo, uint32_t kx_lo, uint32_t sess_lo);
+#endif
+
 #ifdef __cplusplus
 }
 #endif
