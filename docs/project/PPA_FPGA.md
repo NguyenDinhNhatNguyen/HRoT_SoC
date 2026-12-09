@@ -153,7 +153,7 @@ Basys 3, Arty S7-50 and ZedBoard use `fpga/xilinx/digilent/` (MMCM from 100 MHz 
 
 Measurement command, run after `make hex`, the three hex paths are absolute paths:
 
-- Digilent board, in `fpga/xilinx/digilent`: `vivado -mode batch -source build.tcl -tclargs <basys3, arty_s7_50 hoặc zedboard> <boot.hex> <zero.hex> <app.hex>`
+- Digilent board, in `fpga/xilinx/digilent`: `vivado -mode batch -source build.tcl -tclargs <basys3, arty_s7_50 or zedboard> <boot.hex> <zero.hex> <app.hex>`
 
 Original reports: `fpga/reports/<kit>_*.rpt`.
 
@@ -189,7 +189,7 @@ The total power of KV260 is set by the PS processor (Zynq UltraScale+) and does 
 | DE2 | `make de2` | `fpga/intel/de2/build/output_files/hrot_de2.fit.summary` (LE, registers, memory, pins), `hrot_de2.sta.rpt` (Fmax), `hrot_de2.pow.rpt` (power) |
 | Artix-7 | `make xilinx` | `fpga/xilinx/artix7/build/utilization.rpt`, `timing_summary.rpt`, `power.rpt` |
 | KV260 | `make kv260` | `fpga/xilinx/kv260/build/utilization.rpt`, `timing_summary.rpt`, `power.rpt` |
-| DE10 | in `fpga/intel/de10`: `quartus_sh -t build.tcl <standard hoặc nano> <boot.hex> <zero.hex> <app.hex>` after `make hex` | `fpga/intel/de10/build/<bản>/output_files/hrot_de10.fit.summary`, `hrot_de10.sta.rpt`, `hrot_de10.pow.summary` |
+| DE10 | in `fpga/intel/de10`: `quartus_sh -t build.tcl <standard or nano> <boot.hex> <zero.hex> <app.hex>` after `make hex` | `fpga/intel/de10/build/<bản>/output_files/hrot_de10.fit.summary`, `hrot_de10.sta.rpt`, `hrot_de10.pow.summary` |
 
 Quick check after each DE2 measurement: memory must be 299,008 bit (from M9 on 04/12, 16 KB Boot ROM, measured 09/12. From M1 to M8 it is 233,472 bit) and `RISCV_Core:master_core` must be in `hrot_de2.map.rpt`. The 07/11 measurement passed both.
 
