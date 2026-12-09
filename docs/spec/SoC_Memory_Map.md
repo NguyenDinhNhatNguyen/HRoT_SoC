@@ -1,211 +1,211 @@
-# HRoT_SoC v2 — Bản đồ địa chỉ & thanh ghi
+# HRoT_SoC v2 — Address and register map
 
-> Người giữ: Nguyên (RTL). Cập nhật: 05/12/2026 (01/12: gỡ Secure DMA và Boot_Verifier, ROM và RAM của vùng Secure lên 8 KB. 04/12, M9: Boot ROM lên 16 KB. 05/12: bản ghi epoch `.noinit` ở đầu RAM Master). Firmware/HAL lấy địa chỉ từ file này, bản C của nó là `fw/hal/soc_map.h`.
-> Mọi thanh ghi 32-bit, truy cập word căn lề. Ngoại vi APB trả kết quả ngay (0 wait state).
+> Owner: Nguyên (RTL). Updated: 05/12/2026 (01/12: removed Secure DMA and Boot_Verifier, Secure zone ROM and RAM raised to 8 KB. 04/12, M9: Boot ROM raised to 16 KB. 05/12: `.noinit` epoch record at the start of the Secure RAM). Firmware/HAL take addresses from this file, its C version is `fw/hal/soc_map.h`.
+> All registers are 32-bit, accessed as aligned words. APB peripherals respond immediately (0 wait states).
 
-## Thế giới Secure: bus Master (AXI4-Lite)
+## Secure zone: Master bus (AXI4-Lite)
 
-Bus này chỉ có một master là lõi Master.
+This bus has a single master, the Secure core.
 
-| Địa chỉ | Khối | Ghi chú |
+| Address | Block | Notes |
 | --- | --- | --- |
-| `0x0000_0000` 16 KB | Boot ROM | cổng A: fetch lệnh. Cổng B: lệnh `lw` đọc được ROM, chỉ đọc, ghi → `SLVERR` (để đặt `.rodata` và khóa HMAC trong ROM, I-03). Địa chỉ từ `0x0000_4000` trở lên → `DECERR`, không alias. Nạp từ `firmware_imem.hex`. Từ 04/12 ROM là 16 KB (firmware 8.713 byte, thêm trao đổi khóa M9). Không còn golden hash: gói firmware mang tag HMAC riêng, khóa là hằng số của firmware (`fw/secure_boot/fw_key.h`, khóa thử) (P-25) |
-| `0x1000_0000` 8 KB | RAM Master | `.data/.bss`, stack (`firmware_dmem.hex`). `.rodata` nằm trong Boot ROM, không nằm ở đây. 12 byte đầu là `.noinit`: epoch khởi động của `mbox_service.c`, crt0 không xóa và không reset nào xóa (05/12, L16, L18). Địa chỉ từ `0x1000_2000` trở lên → `DECERR`. Linker dùng đủ 8 KB |
-| `0x4000_0000` 64 KB | Cầu AXI→APB | bus ngoại vi, mỗi slave 4 KB (bảng dưới) |
-| `0x5000_0000` 64 KB | SHA-256 | thanh ghi ở `0x00`–`0x6C`, xem `SHA256_Register_Map.md`. Offset `0x100`–`0xFFFF`: đọc 0, ghi bỏ qua (không alias) |
-| `0x6000_0000` | (bỏ) | Cửa sổ ROM App đã bỏ ngày 02/12 (M7): đọc và ghi đều `DECERR`. Ảnh flash chỉ đọc được qua SPI |
-| `0x2000_0000` 4 KB | IMEM | bộ nhớ lệnh của lõi App. Lõi Master ghi cả từ và đọc được khi lõi App còn reset. Đã nhả: `SLVERR`, đọc ra 0. Ghi byte hoặc nửa từ: `SLVERR`. Từ `0x2000_1000` trở lên → `DECERR` |
-| `0x2001_0000` 4 KB | Firewall tới RAM App | lõi Master đọc, ghi (cả theo byte) RAM App khi lõi App còn reset. Đã nhả hoặc Boot Guard đang xóa: `SLVERR`, đọc ra 0. Từ `0x2001_1000` trở lên → `DECERR` |
-| `0x2002_0000` 4 KB | SPI (flash) | thanh ghi của bộ điều khiển SPI, bảng ở mục SPI bên dưới. Cùng luật với Firewall: lõi Master dùng khi lõi App còn reset, sau đó `SLVERR` và đọc ra 0. Từ `0x2003_0000` trở lên → `DECERR` |
-| còn lại | default slave | `DECERR`, không treo bus |
+| `0x0000_0000` 16 KB | Boot ROM | port A: instruction fetch. Port B: the `lw` instruction can read the ROM, read-only, a write → `SLVERR` (to place `.rodata` and the HMAC key in ROM, I-03). An address from `0x0000_4000` up → `DECERR`, no alias. Loaded from `firmware_imem.hex`. Since 04/12 the ROM is 16 KB (firmware 8,713 bytes, with the M9 key exchange added). There is no golden hash any more: the firmware package carries its own HMAC tag, and the key is a firmware constant (`fw/secure_boot/fw_key.h`, test key) (P-25) |
+| `0x1000_0000` 8 KB | Secure RAM | `.data/.bss`, stack (`firmware_dmem.hex`). `.rodata` is in the Boot ROM, not here. The first 12 bytes are `.noinit`: the boot epoch of `mbox_service.c`, which crt0 does not clear and no reset clears (05/12, L16, L18). An address from `0x1000_2000` up → `DECERR`. The linker uses the full 8 KB |
+| `0x4000_0000` 64 KB | AXI→APB bridge | peripheral bus, 4 KB per slave (table below) |
+| `0x5000_0000` 64 KB | SHA-256 | registers at `0x00`–`0x6C`, see `SHA256_Register_Map.md`. Offset `0x100`–`0xFFFF`: reads 0, writes ignored (no alias) |
+| `0x6000_0000` | (removed) | The App ROM window was removed on 02/12 (M7): reads and writes both give `DECERR`. The flash image can only be read over SPI |
+| `0x2000_0000` 4 KB | IMEM | instruction memory of the Main core. The Secure core can write whole words and read while the Main core is still in reset. After release: `SLVERR`, reads return 0. Byte or halfword write: `SLVERR`. An address from `0x2000_1000` up → `DECERR` |
+| `0x2001_0000` 4 KB | Firewall to App RAM | the Secure core reads and writes (also by byte) the App RAM while the Main core is still in reset. After release, or while Boot Guard is clearing: `SLVERR`, reads return 0. An address from `0x2001_1000` up → `DECERR` |
+| `0x2002_0000` 4 KB | SPI (flash) | registers of the SPI controller, table in the SPI section below. Same rule as the Firewall: the Secure core uses it while the Main core is still in reset, afterwards `SLVERR` and reads return 0. An address from `0x2003_0000` up → `DECERR` |
+| the rest | default slave | `DECERR`, the bus does not hang |
 
-## Bus ngoại vi APB (`0x4000_0000`)
+## APB peripheral bus (`0x4000_0000`)
 
-| Địa chỉ | Khối | Trạng thái |
+| Address | Block | Status |
 | --- | --- | --- |
-| `0x4000_0000` | SYSCSR | Có (Tuần 8) |
-| `0x4000_1000` | UART0 | Có (Tuần 8) |
-| `0x4000_2000`, `0x4000_3000` | (trống, GPIO0 và TIMER0 đã bỏ) | `SLVERR` |
-| `0x4000_4000` | WDT | Có (Tuần 8) |
-| `0x4000_5000` | PLIC-lite | Có (Tuần 8) |
-| `0x4000_6000` | MAILBOX (phía Secure) | Có (Tuần 8) |
-| `0x4000_7000` trở đi | (ngoài slave cuối) | `SLVERR` |
+| `0x4000_0000` | SYSCSR | Yes (Week 8) |
+| `0x4000_1000` | UART0 | Yes (Week 8) |
+| `0x4000_2000`, `0x4000_3000` | (empty, GPIO0 and TIMER0 removed) | `SLVERR` |
+| `0x4000_4000` | WDT | Yes (Week 8) |
+| `0x4000_5000` | PLIC-lite | Yes (Week 8) |
+| `0x4000_6000` | MAILBOX (Secure side) | Yes (Week 8) |
+| `0x4000_7000` onward | (beyond the last slave) | `SLVERR` |
 
-Cửa sổ chưa có slave trả `SLVERR`. Offset chưa dùng trong một cửa sổ có slave: đọc ra 0, ghi bị bỏ qua (OKAY).
+A window without a slave returns `SLVERR`. An unused offset inside a window that has a slave: reads return 0, writes are ignored (OKAY).
 
 ## SYSCSR (`0x4000_0000`)
 
-| Offset | Tên | Truy cập | Mô tả |
+| Offset | Name | Access | Description |
 | --- | --- | --- | --- |
-| `0x00` | APP_CTRL | RW | bit0 `APP_RUN`: 1 = nhả reset App Core, 0 = giữ reset |
+| `0x00` | APP_CTRL | RW | bit0 `APP_RUN`: 1 = release the reset of the Main core, 0 = hold the reset |
 | `0x04` | CHIP_ID | RO | `0x4852_4F54` ("HROT") |
 | `0x08` | VERSION | RO | `0x0002_0000` |
-| `0x0C` | BOOT_STRAP | RO | [3:0] chân boot strap, chốt lúc reset |
-| `0x10` | RST_CAUSE | RW1C | bit0 POR, bit1 WDT, bit2 SW. Chỉ POR hoặc ghi 1 mới xóa (còn nguyên sau SW/WDT reset) |
-| `0x14` | SW_RESET | WO | ghi `0x5A5A_0001` → reset toàn thế giới Secure (App bị giữ reset lại) |
-| `0x18` | BUS_ERR | RW1C | Lỗi bus đầu tiên của Master kể từ lần xóa gần nhất: bit0 `VALID`, bit1 `WRITE` (1 = ghi), [3:2] `RESP` (2 = SLVERR, 3 = DECERR), bit4 `OVERFLOW` (có thêm lỗi sau lỗi đầu). Ghi 1 vào bit0 để xóa cả thanh ghi |
-| `0x1C` | BUS_ERR_ADDR | RO | Địa chỉ của lỗi đang giữ trong BUS_ERR |
-| `0x20` | GUARD | RW | Boot Guard. Ghi 1 vào bit0 `LOCK`: giữ App Core trong reset tới khi bật lại nguồn (POR), mặc kệ `APP_CTRL` và mọi SW/WDT reset, đồng thời xóa toàn bộ RAM App. Đọc: bit0 `LOCK`, bit1 `ZERO_BUSY`, bit2 `ZERO_DONE`. Không có cách mở khóa bằng phần mềm |
-| `0x28` | BOOT_STATUS | RW | [7:0] mã kết quả secure boot, ra chân `boot_status` (LED). Về `0x00` khi reset hệ thống |
+| `0x0C` | BOOT_STRAP | RO | [3:0] boot strap pins, latched at reset |
+| `0x10` | RST_CAUSE | RW1C | bit0 POR, bit1 WDT, bit2 SW. Only POR or a write of 1 clears it (it survives an SW/WDT reset) |
+| `0x14` | SW_RESET | WO | write `0x5A5A_0001` → reset the whole Secure zone (the Main core is held in reset again) |
+| `0x18` | BUS_ERR | RW1C | First bus error of the Master since the last clear: bit0 `VALID`, bit1 `WRITE` (1 = write), [3:2] `RESP` (2 = SLVERR, 3 = DECERR), bit4 `OVERFLOW` (more errors after the first one). Write 1 to bit0 to clear the whole register |
+| `0x1C` | BUS_ERR_ADDR | RO | Address of the error held in BUS_ERR |
+| `0x20` | GUARD | RW | Boot Guard. Write 1 to bit0 `LOCK`: hold the Main core in reset until the power is cycled (POR), regardless of `APP_CTRL` and of any SW/WDT reset, and clear the whole App RAM. Read: bit0 `LOCK`, bit1 `ZERO_BUSY`, bit2 `ZERO_DONE`. There is no way to unlock it by software |
+| `0x28` | BOOT_STATUS | RW | [7:0] secure boot result code, driven to the `boot_status` pins (LED). Returns to `0x00` on a system reset |
 
-## UART0 (`0x4000_1000`) — 8N1, lấy mẫu 16x, FIFO TX/RX 8 byte
+## UART0 (`0x4000_1000`) — 8N1, 16x sampling, 8-byte TX/RX FIFO
 
-| Offset | Tên | Truy cập | Mô tả |
+| Offset | Name | Access | Description |
 | --- | --- | --- | --- |
-| `0x00` | TXDATA | WO | [7:0] đẩy vào FIFO TX (bỏ qua nếu đầy) |
-| `0x04` | RXDATA | RO | [7:0] lấy từ FIFO RX (đọc = pop), bit31 = 1 nếu FIFO rỗng |
+| `0x00` | TXDATA | WO | [7:0] push into the TX FIFO (ignored if full) |
+| `0x04` | RXDATA | RO | [7:0] take from the RX FIFO (read = pop), bit31 = 1 if the FIFO is empty |
 | `0x08` | STATUS | RO / W1C | bit0 TX_FULL, bit1 TX_IDLE, bit2 RX_VALID, bit3 RX_OVERRUN (W1C), bit4 FRAME_ERR (W1C) |
-| `0x0C` | BAUD_DIV | RW | `f_clk / (16 × baud) − 1`. Mặc định 26 = 115200 baud @ 50 MHz. Có hiệu lực ngay |
-| `0x10` | IRQ_EN | RW | bit0 ngắt khi RX_VALID, bit1 ngắt khi TX_IDLE |
+| `0x0C` | BAUD_DIV | RW | `f_clk / (16 × baud) − 1`. Default 26 = 115200 baud @ 50 MHz. Takes effect immediately |
+| `0x10` | IRQ_EN | RW | bit0 interrupt on RX_VALID, bit1 interrupt on TX_IDLE |
 
 ## SPI (Secure `0x2002_0000`, App `0x4000_4000`)
 
-Bộ điều khiển một flash, mode 0 (SCK nghỉ ở mức thấp, MOSI đổi ở cạnh xuống, MISO lấy mẫu ở cạnh lên), MSB trước, một chân chọn chip. Phần cứng dịch 1 hoặc 4 byte mỗi lần, firmware lo các byte lệnh (`fw/hal/spi.c`). `SoC_Top` có 4 chân SPI (`spi_sck`, `spi_cs_n`, `spi_mosi`, `spi_miso`). Flash hiện là ROM App sau một mặt tiền nối tiếp (`rtl/mem/SPI_Flash_ROM.v` chứa `SPI_Flash_Model.v` và ROM), đặt ngoài `SoC_Top`, trong từng top FPGA và testbench, chưa nối flash thật trên board. Mô hình hiểu lệnh đọc `03h`, địa chỉ 24 bit, byte ra liên tục với địa chỉ tự tăng, như mục 8.2.6 của datasheet W25Q32FV Rev J. Lệnh khác thì MISO giữ 0.
+A single-flash controller, mode 0 (SCK idles low, MOSI changes on the falling edge, MISO is sampled on the rising edge), MSB first, one chip select pin. The hardware shifts 1 or 4 bytes at a time, the firmware handles the command bytes (`fw/hal/spi.c`). `SoC_Top` has 4 SPI pins (`spi_sck`, `spi_cs_n`, `spi_mosi`, `spi_miso`). The flash is currently the App ROM behind a serial front end (`rtl/mem/SPI_Flash_ROM.v` contains `SPI_Flash_Model.v` and the ROM), placed outside `SoC_Top`, in each FPGA top and testbench, and no real flash is connected on the board yet. The model understands the read command `03h`, a 24-bit address, and a continuous byte output with auto-incrementing address, as in section 8.2.6 of the W25Q32FV Rev J datasheet. For any other command MISO stays 0.
 
-| Offset | Tên | Truy cập | Mô tả |
+| Offset | Name | Access | Description |
 | --- | --- | --- | --- |
-| `0x00` | CTRL | RW | bit0 `CS`: 1 = kéo /CS xuống thấp |
-| `0x04` | TXDATA | WO | [7:0] gửi một byte và nhận một byte. Bỏ qua khi `BUSY` |
-| `0x08` | TXWORD | WO | [31:0] gửi bốn byte (byte 0 ở [7:0] đi trước), nhận bốn byte. Bỏ qua khi `BUSY` |
-| `0x0C` | RXDATA | RO | byte (ở [7:0]) hoặc từ nhận được ở lần truyền cuối, byte 0 ở [7:0] |
+| `0x00` | CTRL | RW | bit0 `CS`: 1 = pull /CS low |
+| `0x04` | TXDATA | WO | [7:0] send one byte and receive one byte. Ignored while `BUSY` |
+| `0x08` | TXWORD | WO | [31:0] send four bytes (byte 0 at [7:0] goes first), receive four bytes. Ignored while `BUSY` |
+| `0x0C` | RXDATA | RO | the byte (at [7:0]) or word received in the last transfer, byte 0 at [7:0] |
 | `0x10` | STATUS | RO | bit0 `BUSY` |
-| `0x14` | CLKDIV | RW | [7:0] nửa chu kỳ SCK là `CLKDIV + 1` chu kỳ clk, reset 5 |
+| `0x14` | CLKDIV | RW | [7:0] a half SCK period is `CLKDIV + 1` clk cycles, reset 5 |
 
-Ngoài reset hệ thống, SPI còn được reset một chu kỳ mỗi lần lõi App được nhả và mỗi lần lõi App bị giữ lại (từ 03/12). Vì vậy CS, CLKDIV và các byte nhận cuối cùng của vùng này không sang được vùng kia.
+Besides the system reset, the SPI is also reset for one cycle each time the Main core is released and each time the Main core is held again (since 03/12). So CS, CLKDIV and the last received bytes of one zone do not pass to the other zone.
 
-Mô hình flash (`SPI_Flash_Model`, ngoài `SoC_Top`) trả lời chậm 3 chu kỳ clk sau mỗi cạnh SCK và MISO còn qua hai tầng đồng bộ, nên nửa chu kỳ SCK phải từ 6 chu kỳ clk, tức `CLKDIV` từ 5. Flash thật chịu được nhanh hơn (tới 50 MHz với W25Q32FV).
+The flash model (`SPI_Flash_Model`, outside `SoC_Top`) answers 3 clk cycles late after each SCK edge and MISO also passes two synchronizer stages, so a half SCK period must be at least 6 clk cycles, that is `CLKDIV` from 5. A real flash can run faster (up to 50 MHz with the W25Q32FV).
 
 ## WDT (`0x4000_4000`)
 
-| Offset | Tên | Truy cập | Mô tả |
+| Offset | Name | Access | Description |
 | --- | --- | --- | --- |
-| `0x00` | CTRL | RW | bit0 `EN`: ghi 1 để bật (nạp COUNT = LOAD). Đã bật thì chỉ reset mới tắt. bit1 `WARN` (chỉ đọc, từ 01/12, P-38): `EN` và COUNT ≤ LOAD/2, KICK xóa, nối ra PLIC-lite nguồn 1 |
-| `0x04` | LOAD | RW | Số chu kỳ tới hạn, mặc định 50.000.000 (1 s @ 50 MHz). Bị khóa khi `EN = 1` |
-| `0x08` | COUNT | RO | Giá trị đếm hiện tại |
-| `0x0C` | KICK | WO | Ghi `0x5A5A_0002` → nạp lại COUNT = LOAD. Giá trị khác bị bỏ qua |
+| `0x00` | CTRL | RW | bit0 `EN`: write 1 to enable (load COUNT = LOAD). Once enabled, only a reset disables it. bit1 `WARN` (read-only, since 01/12, P-38): `EN` and COUNT ≤ LOAD/2, cleared by KICK, wired to PLIC-lite source 1 |
+| `0x04` | LOAD | RW | Number of cycles to the timeout, default 50,000,000 (1 s @ 50 MHz). Locked while `EN = 1` |
+| `0x08` | COUNT | RO | Current count value |
+| `0x0C` | KICK | WO | Write `0x5A5A_0002` → reload COUNT = LOAD. Any other value is ignored |
 
-COUNT về 0 khi đang bật → reset toàn thế giới Secure qua SYSCSR, `RST_CAUSE.WDT = 1`.
+When COUNT reaches 0 while enabled → reset the whole Secure zone through SYSCSR, `RST_CAUSE.WDT = 1`.
 
-## PLIC-lite (`0x4000_5000`) — 8 nguồn mức, nguồn có chỉ số nhỏ nhất thắng
+## PLIC-lite (`0x4000_5000`) — 8 level sources, the source with the lowest index wins
 
-| Offset | Tên | Truy cập | Mô tả |
+| Offset | Name | Access | Description |
 | --- | --- | --- | --- |
-| `0x00` | PENDING | RO | [7:0] trạng thái thô của các nguồn |
-| `0x04` | ENABLE | RW | [7:0] bật từng nguồn |
-| `0x08` | CLAIM | RO | 1 + chỉ số nguồn nhỏ nhất đang pending và được bật, 0 nếu không có |
+| `0x00` | PENDING | RO | [7:0] raw state of the sources |
+| `0x04` | ENABLE | RW | [7:0] enable each source |
+| `0x08` | CLAIM | RO | 1 + the index of the lowest source that is pending and enabled, 0 if there is none |
 
-Không có ưu tiên riêng, ngưỡng hay chốt claim: nguồn còn pending tới khi thiết bị của nó tự xóa. `irq_ext` = OR của (PENDING & ENABLE), nối vào `irq_ext` của lõi Master (nối từ 27/10, P-14, I-01).
+There is no per-source priority, threshold or claim latch: a source stays pending until its device clears it. `irq_ext` = OR of (PENDING & ENABLE), connected to `irq_ext` of the Secure core (connected since 27/10, P-14, I-01).
 
-## Mailbox (Secure `0x4000_6000`, App `0x4000_3000` trên bus App)
+## Mailbox (Secure `0x4000_6000`, App `0x4000_3000` on the App bus)
 
-Cầu dữ liệu giữa hai thế giới lúc đang chạy (IMEM chỉ nạp khi lõi App còn reset): mỗi chiều một từ 32-bit kèm cờ FULL, và một vùng đệm burst 32 từ (128 byte, N-47). Hai phía có cùng bố cục thanh ghi. Đường một từ và đường burst độc lập nhau.
+A data bridge between the two zones at run time (IMEM is loaded only while the Main core is still in reset): one 32-bit word per direction with a FULL flag, and a 32-word burst buffer (128 bytes, N-47). Both sides have the same register layout. The single-word path and the burst path are independent.
 
-| Offset | Tên | Truy cập | Mô tả |
+| Offset | Name | Access | Description |
 | --- | --- | --- | --- |
-| `0x00` | OUT | RW | Ghi để gửi một từ sang phía kia. Bị bỏ qua khi `OUT_FULL` = 1 |
-| `0x04` | IN | RO | Từ phía kia gửi sang. Đọc xong thì xóa `IN_FULL` |
-| `0x08` | STATUS | RO | bit0 `IN_FULL` (có từ đang chờ tôi), bit1 `OUT_FULL` (từ của tôi chưa được đọc), bit2 `BIN_FULL` (có burst đang chờ tôi), bit3 `BOUT_FULL` (burst của tôi chưa được nhả) |
-| `0x0C` | IRQ_EN | RW | bit0: ngắt khi `IN_FULL`, bit1: ngắt khi `BIN_FULL` |
-| `0x10` | BLEN | RW | Ghi n (1 tới 32): gửi n từ đầu của vùng đệm TX của tôi thành một burst. Bị bỏ qua khi `BOUT_FULL` = 1 hoặc n ngoài 1 tới 32. Đọc: n của burst đang chờ tôi, không có thì 0 |
-| `0x14` | BACK | WO | Ghi bất kỳ: nhả burst tôi đã nhận (xóa `BIN_FULL`, bên gửi được gửi tiếp) |
-| `0x80` - `0xFF` | TXBUF | WO | Vùng đệm TX của tôi, 32 từ. Ghi bị bỏ qua khi `BOUT_FULL` = 1 (bên kia có thể đang đọc). Đọc ra 0. Tôn trọng byte strobe |
-| `0x100` - `0x17F` | RXBUF | RO | Vùng đệm TX của bên kia, tức burst đang chờ tôi. Ghi bị bỏ qua |
+| `0x00` | OUT | RW | Write to send one word to the other side. Ignored while `OUT_FULL` = 1 |
+| `0x04` | IN | RO | The word sent by the other side. Reading it clears `IN_FULL` |
+| `0x08` | STATUS | RO | bit0 `IN_FULL` (a word is waiting for me), bit1 `OUT_FULL` (my word has not been read yet), bit2 `BIN_FULL` (a burst is waiting for me), bit3 `BOUT_FULL` (my burst has not been released yet) |
+| `0x0C` | IRQ_EN | RW | bit0: interrupt on `IN_FULL`, bit1: interrupt on `BIN_FULL` |
+| `0x10` | BLEN | RW | Write n (1 to 32): send the first n words of my TX buffer as one burst. Ignored while `BOUT_FULL` = 1 or when n is outside 1 to 32. Read: n of the burst waiting for me, 0 if there is none |
+| `0x14` | BACK | WO | Any write: release the burst I received (clears `BIN_FULL`, the sender may send again) |
+| `0x80` - `0xFF` | TXBUF | WO | My TX buffer, 32 words. Writes are ignored while `BOUT_FULL` = 1 (the other side may be reading). Reads return 0. Byte strobes are honored |
+| `0x100` - `0x17F` | RXBUF | RO | The TX buffer of the other side, that is the burst waiting for me. Writes are ignored |
 
-Quy trình gửi burst: đợi `BOUT_FULL` = 0, ghi n từ vào `TXBUF`, ghi n vào `BLEN`. Bên nhận thấy `BIN_FULL` (hoặc ngắt), đọc `BLEN`, đọc n từ ở `RXBUF`, ghi `BACK`. Khung của giao thức Ascon (`Mailbox_Ascon_Protocol.md`) không đổi, burst chỉ chuyển nhiều từ một lần. Một khung dài nhất 73 từ nên đi trong tối đa 3 burst. Phía nhận chưa dùng burst thì mọi thứ chạy như cũ qua `OUT` và `IN`. Hai vùng đệm là 2.048 flip-flop có reset, đọc kết hợp (chưa đo diện tích).
+Burst send procedure: wait for `BOUT_FULL` = 0, write n words to `TXBUF`, write n to `BLEN`. The receiver sees `BIN_FULL` (or the interrupt), reads `BLEN`, reads n words at `RXBUF`, writes `BACK`. The frame of the Ascon protocol (`Mailbox_Ascon_Protocol.md`) is unchanged, a burst only moves several words at once. The longest frame is 73 words, so it goes in at most 3 bursts. If the receiving side does not use bursts yet, everything works as before through `OUT` and `IN`. The two buffers are 2,048 flip-flops with reset, read combinationally (area not measured yet).
 
-## Thế giới App (chỉ lõi App thấy)
+## App zone (seen only by the Main core)
 
-Bus AXI4-Lite riêng, một master là lõi App (từ M2).
+A separate AXI4-Lite bus, with one master, the Main core (since M2).
 
-| Địa chỉ | Khối |
+| Address | Block |
 | --- | --- |
-| `0x1000_0000` 4 KB | RAM App |
-| `0x4000_0000` | UART1 (cùng bố cục UART0) |
-| `0x4000_1000` | GPIO1 (mục GPIO1 bên dưới) |
-| `0x4000_2000` | TIMER1 (mục TIMER1 bên dưới) |
-| `0x4000_3000` | MAILBOX (phía App) |
-| `0x4000_4000` | SPI (mục SPI bên dưới, lõi App dùng khi đã chạy) |
-| `0x4000_5000` tới `0x4000_FFFF` | `SLVERR` |
-| địa chỉ khác | `DECERR` |
+| `0x1000_0000` 4 KB | App RAM |
+| `0x4000_0000` | UART1 (same layout as UART0) |
+| `0x4000_1000` | GPIO1 (GPIO1 section below) |
+| `0x4000_2000` | TIMER1 (TIMER1 section below) |
+| `0x4000_3000` | MAILBOX (App side) |
+| `0x4000_4000` | SPI (SPI section below, used by the Main core once it is running) |
+| `0x4000_5000` to `0x4000_FFFF` | `SLVERR` |
+| other addresses | `DECERR` |
 
-Lõi App không có đường nào sang bus Secure. Load hoặc store nhận `SLVERR`, `DECERR` thì lõi App trap (`mcause` 5 hoặc 7). Không còn alias RAM. Mỗi truy cập tốn vài chu kỳ, lõi chờ bằng `bus_stall`. Cả bus được giữ reset cùng lõi App. Boot Guard xóa RAM App khi `LOCK`.
+The Main core has no path to the Secure bus. A load or store that gets `SLVERR` or `DECERR` makes the Main core trap (`mcause` 5 or 7). There is no RAM alias any more. Each access takes a few cycles, and the core waits with `bus_stall`. The whole bus is held in reset together with the Main core. Boot Guard clears the App RAM on `LOCK`.
 
-## GPIO1 (App, `0x4000_1000`) — 8 ra, 8 vào
+## GPIO1 (App, `0x4000_1000`) — 8 outputs, 8 inputs
 
-| Offset | Tên | Truy cập | Mô tả |
+| Offset | Name | Access | Description |
 | --- | --- | --- | --- |
-| `0x00` | DATA_OUT | RW | [7:0] → chân `gpio1_o` (LED) |
-| `0x04` | DATA_IN | RO | [7:0] ← chân `gpio1_i`, đã đồng bộ 2 tầng |
-| `0x08` | IRQ_EN | RW | [7:0] bật ngắt cạnh lên theo từng chân |
-| `0x0C` | IRQ_STAT | W1C | [7:0] chân đã có cạnh lên |
+| `0x00` | DATA_OUT | RW | [7:0] → pins `gpio1_o` (LED) |
+| `0x04` | DATA_IN | RO | [7:0] ← pins `gpio1_i`, synchronized with 2 stages |
+| `0x08` | IRQ_EN | RW | [7:0] enable the rising-edge interrupt per pin |
+| `0x0C` | IRQ_STAT | W1C | [7:0] pins that had a rising edge |
 
-## TIMER1 (App, `0x4000_2000`) — kiểu CLINT, `mtime` tăng mỗi chu kỳ clk
+## TIMER1 (App, `0x4000_2000`) — CLINT style, `mtime` increments every clk cycle
 
-| Offset | Tên | Truy cập | Mô tả |
+| Offset | Name | Access | Description |
 | --- | --- | --- | --- |
 | `0x00` | MTIME_LO | RW | `mtime[31:0]` |
-| `0x04` | MTIME_HI | RW | `mtime[63:32]`. Đọc 64-bit: HI → LO → HI, đọc lại nếu HI đổi |
+| `0x04` | MTIME_HI | RW | `mtime[63:32]`. 64-bit read: HI → LO → HI, read again if HI changed |
 | `0x08` | MTIMECMP_LO | RW | `mtimecmp[31:0]` |
-| `0x0C` | MTIMECMP_HI | RW | `mtimecmp[63:32]`. Reset = toàn 1 (không ngắt sau reset) |
+| `0x0C` | MTIMECMP_HI | RW | `mtimecmp[63:32]`. Reset = all ones (no interrupt after reset) |
 
-Chỉ ghi cả word 32-bit. `timer1_irq` mức cao khi `mtime >= mtimecmp` (trễ 1 chu kỳ). Xóa ngắt bằng cách ghi `mtimecmp` mới.
-Khi đặt `mtimecmp` 64-bit, ghi `MTIMECMP_HI = 0xFFFF_FFFF` trước, rồi LO, rồi HI thật, để tránh ngắt giả giữa chừng.
+Only whole 32-bit word writes. `timer1_irq` is high when `mtime >= mtimecmp` (1 cycle late). Clear the interrupt by writing a new `mtimecmp`.
+When setting a 64-bit `mtimecmp`, write `MTIMECMP_HI = 0xFFFF_FFFF` first, then LO, then the real HI, to avoid a false interrupt in between.
 
-## Ngắt
+## Interrupts
 
-| Nguồn | Tín hiệu | Đích |
+| Source | Signal | Destination |
 | --- | --- | --- |
-| UART0 | `uart0_irq` | PLIC-lite nguồn 0 |
-| WDT sắp hết giờ (P-38) | `wdt_warn` | PLIC-lite nguồn 1, đánh thức lõi Secure đang ngủ để đá WDT |
-| Mailbox (từ App đang chờ) | `mbox_irq_s` | PLIC-lite nguồn 3 (nguồn 2 để trống) |
-| (không có) | | `irq_timer` của lõi Master nối 0 (phía Secure không còn timer) |
-| PLIC-lite | `plic_irq` | `irq_ext` của lõi Master (nối từ 27/10, I-01) |
-| TIMER1 | `timer1_irq` | `irq_timer` của lõi App (nối từ 27/10) |
-| UART1, GPIO1, Mailbox (từ Secure đang chờ) | OR của `uart1_irq`, `gpio1_irq`, `mbox_irq_a` | `irq_ext` của lõi App (nối từ 27/10) |
+| UART0 | `uart0_irq` | PLIC-lite source 0 |
+| WDT about to expire (P-38) | `wdt_warn` | PLIC-lite source 1, wakes the sleeping Secure core to kick the WDT |
+| Mailbox (from the App, waiting) | `mbox_irq_s` | PLIC-lite source 3 (source 2 is left empty) |
+| (none) | | `irq_timer` of the Secure core is tied to 0 (the Secure side has no timer any more) |
+| PLIC-lite | `plic_irq` | `irq_ext` of the Secure core (connected since 27/10, I-01) |
+| TIMER1 | `timer1_irq` | `irq_timer` of the Main core (connected since 27/10) |
+| UART1, GPIO1, Mailbox (from the Secure side, waiting) | OR of `uart1_irq`, `gpio1_irq`, `mbox_irq_a` | `irq_ext` of the Main core (connected since 27/10) |
 
-## Kiến trúc hai vùng theo slide Proposal (đang thiết kế)
+## Two-zone architecture per the Proposal slide (under design)
 
-Các bảng ở trên mô tả RTL hiện tại. Mục này là đặc tả cho phần chưa nối vào `SoC_Top`. Chốt ngày 30/11.
+The tables above describe the current RTL. This section is the specification of the part not yet connected to `SoC_Top`. Fixed on 30/11.
 
-### Hai bus và Firewall
+### Two buses and the Firewall
 
-| Phía | Bus | Khối |
+| Side | Bus | Blocks |
 | --- | --- | --- |
-| Secure | AXI4-Lite | Lõi Secure, Secure ROM 16 KB, Secure RAM 8 KB, SHA-256, SYSCSR, UART0, WDT, PLIC-lite |
-| Normal | AXI4-Lite | Lõi Main, RAM Normal, ROM (SPI), UART1, GPIO1, TIMER1 |
-| Ranh giới | | Firewall, Mailbox |
+| Secure | AXI4-Lite | Secure core, Secure ROM 16 KB, Secure RAM 8 KB, SHA-256, SYSCSR, UART0, WDT, PLIC-lite |
+| Normal | AXI4-Lite | Main core, Normal RAM, ROM (SPI), UART1, GPIO1, TIMER1 |
+| Boundary | | Firewall, Mailbox |
 
-Firewall (`rtl/bus/Firewall.v`, từ M3) chọn chủ ở cổng thanh ghi của khối đích, không phải trên bus Normal, nên không có giao dịch nào bị cắt ngang. Hiện cho lõi Secure đọc, ghi RAM App khi lõi App còn bị giữ reset, IMEM tự chặn theo cùng luật. Thanh ghi SPI đi qua một Firewall thứ hai ở `0x2002_0000`, cùng luật. Lõi Main không có đường vào bus Secure.
+The Firewall (`rtl/bus/Firewall.v`, since M3) selects the owner at the register port of the target block, not on the Normal bus, so no transaction is cut in the middle. For now it lets the Secure core read and write the App RAM while the Main core is held in reset, and IMEM blocks itself by the same rule. The SPI registers go through a second Firewall at `0x2002_0000`, with the same rule. The Main core has no path into the Secure bus.
 
-### IMEM (`rtl/mem/IMEM.v`, đã nối vào `SoC_Top` từ M1)
+### IMEM (`rtl/mem/IMEM.v`, connected to `SoC_Top` since M1)
 
-| Trạng thái lõi Main | Secure ghi cả từ | Secure ghi byte, nửa từ | Secure đọc | Lõi Main |
+| State of the Main core | Secure writes a whole word | Secure writes a byte or halfword | Secure reads | Main core |
 | --- | --- | --- | --- | --- |
-| Còn reset | OKAY | `SLVERR`, không đổi dữ liệu | OKAY | Không chạy |
-| Đã được nhả | `SLVERR`, không đổi dữ liệu | `SLVERR` | `SLVERR` | Chỉ lấy lệnh |
+| Still in reset | OKAY | `SLVERR`, data unchanged | OKAY | Not running |
+| Released | `SLVERR`, data unchanged | `SLVERR` | `SLVERR` | Instruction fetch only |
 
-IMEM rộng 4 KB, đọc ở cạnh lên, dữ liệu có sau 1 chu kỳ. Khi lấy lệnh, IMEM đọc trước từ kế tiếp: lệnh liền nhau hoặc lõi đứng yên không phải chờ, lệnh nhảy chờ 1 chu kỳ qua `instr_stall` (I-09). Lệnh lấy ngoài `0x0000_0000`..`0x0000_0FFF` trả về từ `0x0000_0000`, lõi coi là lệnh không hợp lệ (`mcause` 2).
+IMEM is 4 KB wide, reads on the rising edge, data is available after 1 cycle. On an instruction fetch, IMEM reads the next word ahead: sequential instructions, or a core that stands still, do not wait, a jump waits 1 cycle through `instr_stall` (I-09). A fetch outside `0x0000_0000`..`0x0000_0FFF` returns the word `0x0000_0000`, which the core treats as an illegal instruction (`mcause` 2).
 
-### Bus phía Normal
+### Normal side bus
 
-| Địa chỉ | Khối | Ghi chú |
+| Address | Block | Notes |
 | --- | --- | --- |
-| `0x1000_0000` 4 KB | RAM Normal | Cùng địa chỉ với `fw/app/app.ld` |
+| `0x1000_0000` 4 KB | Normal RAM | Same address as `fw/app/app.ld` |
 | `0x4000_0000` | UART1 | |
 | `0x4000_1000` | GPIO1 | |
 | `0x4000_2000` | TIMER1 | |
-| `0x4000_3000` | MAILBOX (phía Normal) | |
-| ROM (SPI) | | Địa chỉ: TBD |
-| Địa chỉ khác | (không có) | Lỗi bus nối vào `data_err` của lõi Main |
+| `0x4000_3000` | MAILBOX (Normal side) | |
+| ROM (SPI) | | Address: TBD |
+| Other addresses | (none) | A bus error is wired to `data_err` of the Main core |
 
-Bốn nguồn ngắt của phía Normal nối OR như hiện tại, không thêm bộ điều khiển ngắt.
+The four interrupt sources of the Normal side are ORed as they are now, no interrupt controller is added.
 
-### Trình tự khởi động
+### Boot sequence
 
-Lõi Secure đọc gói firmware từ ROM (SPI) vào Secure RAM, kiểm HMAC-SHA256 với KEY và kiểm số phiên bản, chép lệnh vào IMEM và dữ liệu vào RAM Normal, rồi nhả lõi Main. Kiểm sai thì giữ lõi Main trong reset. Định dạng gói ở `fw/hal/fw_image.h`.
+The Secure core reads the firmware package from the ROM (SPI) into the Secure RAM, checks HMAC-SHA256 with KEY and checks the version number, copies the instructions into IMEM and the data into the Normal RAM, then releases the Main core. If a check fails, the Main core stays in reset. The package format is in `fw/hal/fw_image.h`.
 
-Hiện tại (02/12): ROM App 4 KB đóng vai flash, nằm sau `SPI_Flash_Model` ngoài `SoC_Top` (`SPI_Flash_ROM`), và chứa gói firmware đã ký (header, lệnh, dữ liệu, tag). Lõi Master đọc gói qua SPI (`spi_flash_read`, M4): đọc header 32 byte trước, header sai thì dừng, đúng thì đọc tiếp đúng phần lệnh, dữ liệu và tag, không đọc phần trống sau tag. Firmware tính HMAC-SHA256 trên bản chép trong Secure RAM và so với tag, kiểm phiên bản với `FW_IMAGE_MIN_VERSION`, ghi đoạn dữ liệu (`.rodata` và `.data` của App, tối đa 1 KB) vào đầu RAM App qua Firewall `0x2001_0000` (P-25), chép đoạn lệnh vào IMEM (phần còn lại của RAM App và IMEM ghi 0) rồi nhả lõi App.
+Current state (02/12): a 4 KB App ROM plays the flash, sits behind `SPI_Flash_Model` outside `SoC_Top` (`SPI_Flash_ROM`), and holds the signed firmware package (header, instructions, data, tag). The Secure core reads the package over SPI (`spi_flash_read`, M4): it reads the 32-byte header first, stops if the header is wrong, otherwise reads exactly the instruction part, the data part and the tag, and does not read the empty part after the tag. The firmware computes HMAC-SHA256 over the copy in the Secure RAM and compares it with the tag, checks the version against `FW_IMAGE_MIN_VERSION`, writes the data segment (`.rodata` and `.data` of the App, at most 1 KB) to the start of the App RAM through the Firewall `0x2001_0000` (P-25), copies the instruction segment into IMEM (the rest of the App RAM and IMEM is written with 0), then releases the Main core.
 
-### Mã hóa dữ liệu qua mailbox
+### Data encryption through the mailbox
 
-Ascon-AEAD128 (NIST SP 800-232) làm bằng firmware trên lõi Secure. Khóa chỉ nằm bên Secure.
+Ascon-AEAD128 (NIST SP 800-232) is done by firmware on the Secure core. The key stays only on the Secure side.
