@@ -6,7 +6,7 @@ File `HRoT_SoC_Diagrams.drawio` gồm 22 trang, mở bằng [draw.io](https://ap
 
 | Trang | Ảnh | Nội dung | Gợi ý dùng ở chương | Nguồn |
 | --- | --- | --- | --- | --- |
-| 01 | `01_system_overview.png` | Tổng quan hai vùng Secure và Normal: Firewall, SPI, flash ngoài `SoC_Top` qua 4 chân, Mailbox, IMEM, App Reset, Zeroization. Cũng là ảnh `two_world_architecture.png` | Kiến trúc tổng thể | `rtl/top/SoC_Top.v` |
+| 01 | `01_system_overview.png` | Tổng quan hai vùng Secure và Normal: Firewall, SPI, flash ngoài `SoC_Top` qua 4 chân, Mailbox, IMEM, App Reset, Zeroization. | Kiến trúc tổng thể | `rtl/top/SoC_Top.v` |
 | 02 | `02_memory_map.png` | Bản đồ địa chỉ bus Secure, các khe APB và bus Normal. Cửa sổ ROM App `0x6000_0000` đã bỏ | Kiến trúc, bản đồ bộ nhớ | `docs/spec/SoC_Memory_Map.md` |
 | 03 | `03_secure_bus_fabric.png` | AXI4-Lite Master, giải mã 9 slave, cầu APB, bắt lỗi bus | Bus và kết nối | `SoC_Top.v`, `rtl/bus/` |
 | 04 | `04_master_core.png` | Pipeline 5 tầng, Hazard, Forwarding, CSR_Unit, ngắt, `data_err`, WFI | Lõi RISC-V | `rtl/top/RISCV_Core.v`, `rtl/core/` |
