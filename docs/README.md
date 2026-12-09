@@ -11,6 +11,7 @@ Progress, deadlines and the agreed interfaces (I-xx) of the two-zone Secure and 
 | `spec/` | [SHA256_Register_Map.md](spec/SHA256_Register_Map.md) | Registers and hardware-HAL contract of the SHA-256 block | Phát |
 | `spec/` | [Core_Datapath.md](spec/Core_Datapath.md) | Block diagram of the 5-stage RISC-V core datapath, mapped to RTL modules and the stall/flush/forward signals | Phát |
 | `spec/` | [Mailbox_Ascon_Protocol.md](spec/Mailbox_Ascon_Protocol.md) | Mailbox protocol for Ascon-AEAD128 (I-10, P-36): message frame, ENCRYPT/DECRYPT commands, STATUS, key, nonce, AD | Phát |
+| `verification/` | [SHA256_UVM_TestPlan.md](verification/SHA256_UVM_TestPlan.md) | UVM verification plan for SHA-256 | Phát |
 | `guides/` | [Dev_Guide.md](guides/Dev_Guide.md) | Task split, core contracts, how to run the checks, code conventions | Phát |
 | `project/` | [PPA_FPGA.md](project/PPA_FPGA.md) | FPGA PPA report of three kits (speed, resources, estimated power) for N-30 | Nguyên |
 | `project/` | [ASIC_Flow.md](project/ASIC_Flow.md) | 11 steps of the ASIC flow (Genus, LEC, GLS, Innovus, Tempus, Voltus), commands and acceptance gate of each step, following the "Flow ASIC" (ASIC Flow) tab of the Sheet | Nguyên |

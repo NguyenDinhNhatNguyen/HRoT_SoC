@@ -7,7 +7,7 @@
 #   code.txt       statement, branch, condition and FSM coverage per design unit
 #   summary.txt    the table printed at the end
 #   html/          the same in HTML (open html/index.html)
-# Exit code 0 when every run passed and the coverage targets set in cov_summary.py
+# Exit code 0 when every run passed and the targets of docs/verification/SHA256_UVM_TestPlan.md section 6
 # are met: functional coverage 100%, SHA256_Wrapper statements and branches >= 95%, SHA256_Core >= 90%.
 # make test is not changed by this script. QUESTA=<path to vsim.exe> as in sim/regress.sh.
 cd "$(dirname "$0")/.." || exit 2
