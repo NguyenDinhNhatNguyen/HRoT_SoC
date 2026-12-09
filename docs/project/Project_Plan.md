@@ -80,7 +80,7 @@ Chi tiết thanh ghi: `docs/spec/SoC_Memory_Map.md` (Nguyên giữ).
 - Mô phỏng (Questa, 26/10, `make test` toàn bộ PASS): 11 TB đơn vị, chương trình ISA, `RISCV_Core_tb`, hazard, UVM AXI4-Lite và SHA-256, HAL 9.692 test host, APB 79/79 (thêm Boot Guard, PLIC-lite, Mailbox), `SoC_Top_tb` PASS ở hai kịch bản (firmware hợp lệ: CPU và DMA hash cả 4 KB ROM App khớp golden trong Boot ROM, firmware bị sửa: Boot Guard khóa App và RAM App về 0), VP PASS ở hai kịch bản.
 - DE2 (EP2C35, 26/10): 9.358 LE (28%), 4.390 thanh ghi, 135 Kbit M4K (28%), Fmax 53,02 MHz, đạt 50 MHz. Số này đo với lõi đã đổi reset đồng bộ (rủi ro R15). Lần đo 25/10 trước khi thêm DMA, PLIC, Mailbox và bus App: 8.011 LE, 54,69 MHz.
 - Artix-7 xc7a35t (thử, 26/10): 5.530 LUT (27%), 4.092 FF, 2,5 BRAM, WNS +3,519 ns @ 50 MHz, đạt. Lần đo 25/10: 3.360 LUT, WNS +2,891 ns.
-- Lần đo mới nhất (DE2, `9f9e66a` + P-13, P-14 với dây ngắt đã nối, Phát đo 27/10): 10.509 LE (32%), 4.842 thanh ghi, Fmax 54,21 MHz. Artix-7 chưa đo lại. Số của mọi lần đo: [FPGA_Results.md](FPGA_Results.md).
+- Lần đo mới nhất (DE2, `9f9e66a` + P-13, P-14 với dây ngắt đã nối, Phát đo 27/10): 10.509 LE (32%), 4.842 thanh ghi, Fmax 54,21 MHz. Artix-7 chưa đo lại.
 
 **Còn thiếu hoặc trễ**
 - Ngắt trong lõi (Zicsr, irq): PLIC/TIMER cần để dùng ngắt (vẫn chạy được bằng polling). Lõi đã có cổng `irq_timer`/`irq_ext` (P-09, 26/10), còn nối `timer0_irq`, `plic_irq` trong `SoC_Top`.
