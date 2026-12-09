@@ -1,10 +1,10 @@
-Core box (um): {15.0 15.01 503.8 500.65}
-Die box (um) : {0.0 0.0 518.8 515.66}
+Core box (um): {15.0 15.01 511.4 509.2}
+Die box (um) : {0.0 0.0 526.4 524.21}
 BUFX2 instances: 0 (must be 0)
 CLKBUFX2 instances: 0 (must be 0)
 Macro soc/imem/u_macro at {110.0 20.01} R0
-Macro soc/master_ram/g_bank1.u_macro1 at {20.0 395.65} MX
-Macro soc/master_ram/u_macro0 at {110.0 395.65} MX
+Macro soc/master_ram/g_bank1.u_macro1 at {20.0 404.2} MX
+Macro soc/master_ram/u_macro0 at {110.0 404.2} MX
 Macro soc/app_ram_u_macro0 at {20.0 20.01} R0
-Standard cell area 146596 um2, macro area 32000 um2, core 237381 um2
-Standard cell density outside macros: 71.4%
+Standard cell area 156486 um2, macro area 32000 um2, core 245316 um2
+Standard cell density outside macros: 73.4%

@@ -1,3 +1,4 @@
-stage=postcts_async setup_ns=0.004 hold_ns=0.020 recovery_ns=8.989 removal_ns=0.109
-stage=postroute_async setup_ns=0.047 hold_ns=0.020 recovery_ns=8.959 removal_ns=0.098
-stage=postroute_fix setup_ns=0.045 hold_ns=0.020 recovery_ns=8.951 removal_ns=0.099
+stage=postcts_async setup_ns=0.011 hold_ns=0.020 recovery_ns=8.612 removal_ns=0.126
+stage=postroute_async setup_ns=-0.003 hold_ns=0.019 recovery_ns=8.543 removal_ns=0.120
+stage=postroute_eco setup_ns=0.065 hold_ns=0.019 recovery_ns=8.538 removal_ns=0.121
+stage=postroute_eco setup_ns=0.063 hold_ns=0.020 recovery_ns=8.537 removal_ns=0.121

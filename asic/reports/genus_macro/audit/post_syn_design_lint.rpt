@@ -156,10 +156,7 @@ No multidriven unloaded nets in 'ASIC_Top'
 
   Constant Pin(s)
   ----------------
-design 'ASIC_Top' has the following constant input combinational pin(s)
-pin:ASIC_Top/soc/boot_rom_g_boot.port_a/g269105/A0
-pin:ASIC_Top/soc/boot_rom_g_boot.port_b/g269111/A0
-Total number of constant combinational pins in design 'ASIC_Top' : 2
+No constant combinational pin(s) in design 'ASIC_Top'
 
 design 'ASIC_Top' has the following constant input sequential pin(s)
 pin:ASIC_Top/rst_sync_reg[0]/D
@@ -334,8 +331,8 @@ inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[31]
 inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/g707
 inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[26]
 inst:ASIC_Top/soc/g_slave[2].g_sha.sha256/axi_slave/S_AXI_RDATA_reg[20]
-... 41913 more lines cut by asic/genus/save.sh, the full report stays on the server
-Total number of logical only instances in design 'ASIC_Top' : 41963
+... 45040 more lines cut by asic/genus/save.sh, the full report stays on the server
+Total number of logical only instances in design 'ASIC_Top' : 45090
 
 design 'ASIC_Top' has the following logical only libcells linked to above instance(s)
 lib_cell:default_emulate_libset_max/slow_vdd1v0/AO21XL
@@ -396,10 +393,10 @@ lib_cell:default_emulate_libset_max/slow_vdd1v0/AO21X2
 lib_cell:default_emulate_libset_max/slow_vdd1v0/OAI221X1
 lib_cell:default_emulate_libset_max/slow_vdd1v0/AOI221X1
 lib_cell:default_emulate_libset_max/slow_vdd1v0/AND2X1
-lib_cell:default_emulate_libset_max/slow_vdd1v0/AND2X2
 lib_cell:default_emulate_libset_max/slow_vdd1v0/OR2X2
 lib_cell:default_emulate_libset_max/slow_vdd1v0/NAND2BXL
 lib_cell:default_emulate_libset_max/slow_vdd1v0/AND3XL
+lib_cell:default_emulate_libset_max/slow_vdd1v0/AND2X2
 lib_cell:default_emulate_libset_max/slow_vdd1v0/ADDHX1
 lib_cell:default_emulate_libset_max/slow_vdd1v0/AO22X1
 lib_cell:default_emulate_libset_max/slow_vdd1v0/AOI22XL
@@ -410,7 +407,6 @@ lib_cell:default_emulate_libset_max/slow_vdd1v0/AO21X4
 lib_cell:default_emulate_libset_max/slow_vdd1v0/AOI222X1
 lib_cell:default_emulate_libset_max/slow_vdd1v0/AND2X4
 lib_cell:default_emulate_libset_max/slow_vdd1v0/TLATNTSCAX2
-lib_cell:default_emulate_libset_max/slow_vdd1v0/NOR4BX1
 lib_cell:default_emulate_libset_max/slow_vdd1v0/NAND3BX1
 lib_cell:default_emulate_libset_max/slow_vdd1v0/MX2X1
 lib_cell:default_emulate_libset_max/slow_vdd1v0/CLKMX2X2
@@ -426,26 +422,27 @@ lib_cell:default_emulate_libset_max/slow_vdd1v0/NOR2BX2
 lib_cell:default_emulate_libset_max/slow_vdd1v0/ADDFX1
 lib_cell:default_emulate_libset_max/slow_vdd1v0/NAND2X2
 lib_cell:default_emulate_libset_max/slow_vdd1v0/AOI33XL
-lib_cell:default_emulate_libset_max/slow_vdd1v0/NAND4BXL
-lib_cell:default_emulate_libset_max/slow_vdd1v0/NOR3XL
-lib_cell:default_emulate_libset_max/slow_vdd1v0/BUFX6
-lib_cell:default_emulate_libset_max/slow_vdd1v0/CLKINVX3
-lib_cell:default_emulate_libset_max/slow_vdd1v0/NAND4BBXL
+lib_cell:default_emulate_libset_max/slow_vdd1v0/NOR4BX1
+lib_cell:default_emulate_libset_max/slow_vdd1v0/NAND3XL
 lib_cell:default_emulate_libset_max/slow_vdd1v0/OAI222XL
-lib_cell:default_emulate_libset_max/slow_vdd1v0/INVX3
-lib_cell:default_emulate_libset_max/slow_vdd1v0/CLKINVX4
+lib_cell:default_emulate_libset_max/slow_vdd1v0/NOR3XL
 lib_cell:default_emulate_libset_max/slow_vdd1v0/INVX4
-lib_cell:default_emulate_libset_max/slow_vdd1v0/BUFX8
+lib_cell:default_emulate_libset_max/slow_vdd1v0/INVX3
+lib_cell:default_emulate_libset_max/slow_vdd1v0/CLKINVX2
+lib_cell:default_emulate_libset_max/slow_vdd1v0/NAND4BXL
+lib_cell:default_emulate_libset_max/slow_vdd1v0/NAND4BBXL
+lib_cell:default_emulate_libset_max/slow_vdd1v0/CLKINVX3
+lib_cell:default_emulate_libset_max/slow_vdd1v0/BUFX6
+lib_cell:default_emulate_libset_max/slow_vdd1v0/CLKINVX4
 lib_cell:default_emulate_libset_max/slow_vdd1v0/AND3X2
 lib_cell:default_emulate_libset_max/slow_vdd1v0/AND3X6
 lib_cell:default_emulate_libset_max/slow_vdd1v0/NAND4X1
 lib_cell:default_emulate_libset_max/slow_vdd1v0/OR3X2
 lib_cell:default_emulate_libset_max/slow_vdd1v0/OAI2BB2XL
 lib_cell:default_emulate_libset_max/slow_vdd1v0/DFFTRXL
-lib_cell:default_emulate_libset_max/slow_vdd1v0/NAND3XL
+lib_cell:default_emulate_libset_max/slow_vdd1v0/AND3X1
 lib_cell:default_emulate_libset_max/slow_vdd1v0/OR2X4
 lib_cell:default_emulate_libset_max/slow_vdd1v0/OA21X2
-lib_cell:default_emulate_libset_max/slow_vdd1v0/AND3X1
 lib_cell:default_emulate_libset_max/slow_vdd1v0/CLKINVX6
 lib_cell:default_emulate_libset_max/slow_vdd1v0/TLATNXL
 lib_cell:default_emulate_libset_max/slow_vdd1v0/DFFHQX8
@@ -479,7 +476,7 @@ Multidriven Leaf Pin(s)                      0
 Multidriven hierarchical Pin(s)              0
 Multidriven unloaded net(s)                  0
 Constant Port(s)                             0
-Constant Leaf Pin(s)                        80
+Constant Leaf Pin(s)                        78
 Constant hierarchical Pin(s)               494
 Preserved leaf instance(s)                   0
 Preserved hierarchical instance(s)           0
@@ -488,6 +485,6 @@ Libcells with no LEF cell                    0
 Physical (LEF) cells with no libcell         0
 Subdesigns with long module name             0
 Physical only instance(s)                    0
-Logical only instance(s)                 41963
+Logical only instance(s)                 45090
 
   Done Checking the design.

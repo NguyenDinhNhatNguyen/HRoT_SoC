@@ -267,8 +267,8 @@ hpin:ASIC_Top/soc/master_core/u_ID_Stage/u_Control_Unit/Main_Decoder/mux_control
 hpin:ASIC_Top/soc/master_core/u_ID_Stage/u_Control_Unit/Main_Decoder/mux_control_signals_20_11/in_3[3] 	 (fanout : 1)
 hpin:ASIC_Top/soc/master_core/u_ID_Stage/u_Control_Unit/Main_Decoder/mux_control_signals_20_11/in_3[2] 	 (fanout : 1)
 hpin:ASIC_Top/soc/master_core/u_ID_Stage/u_Control_Unit/Main_Decoder/mux_control_signals_20_11/in_3[1] 	 (fanout : 1)
-... 125637 more lines cut by asic/genus/save.sh, the full report stays on the server
-Total number of constant hierarchical pins in design 'ASIC_Top' : 125687
+... 148357 more lines cut by asic/genus/save.sh, the full report stays on the server
+Total number of constant hierarchical pins in design 'ASIC_Top' : 148407
 
 No constant connected ports in design 'ASIC_Top'
 
@@ -323,7 +323,7 @@ Multidriven hierarchical Pin(s)               0
 Multidriven unloaded net(s)                   0
 Constant Port(s)                              0
 Constant Leaf Pin(s)                          4
-Constant hierarchical Pin(s)             125687
+Constant hierarchical Pin(s)             148407
 Preserved leaf instance(s)                    0
 Preserved hierarchical instance(s)            0
 Feedthrough Modules(s)                        0
