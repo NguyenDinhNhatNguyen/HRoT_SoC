@@ -138,7 +138,7 @@ Giới hạn của lần chạy mặc định: bộ nhớ là black box nên rep
 
 ## Thứ tự chạy P-33 (soạn 04/12/2026)
 
-Đã chạy đủ ngày 04/12/2026, kết quả ở mục "Kết quả buổi chạy 04/12/2026 (P-33)". Lần chạy lại dùng các lệnh của bảng dưới, trừ bước 10: GLS có SDF chạy không kèm `SAIF=1`, SAIF lấy từ một lượt trễ 0 riêng (`SAIF=1 NETLIST=asic/out_innovus/ASIC_Top_pnr.v make asic-gls`, khoảng 1 giờ).
+Đã chạy đủ ngày 04/12/2026, kết quả ở mục "Kết quả buổi chạy 04/12/2026 (P-33)". Chạy lại ngày 09/12/2026 với Boot ROM 16 KB và gói hex `hrot_fw_hex_0912`, xem mục "Kết quả buổi chạy lại 09/12/2026". Lần chạy lại dùng các lệnh của bảng dưới, trừ bước 10: GLS có SDF chạy không kèm `SAIF=1`, SAIF lấy từ một lượt trễ 0 riêng (`SAIF=1 NETLIST=asic/out_innovus/ASIC_Top_pnr.v make asic-gls`, khoảng 1 giờ).
 
 Chạy lại toàn luồng trên RTL sau M7 và các sửa ngày 03/12 (commit `223976a`), rồi làm ba bước còn thiếu: LEC sau route, GLS có SDF, công suất. Netlist `SRAM=1 ROM=1` giờ có 4 macro (RAM Secure 2, RAM App 1, IMEM 1) và 4 chân SPI, ROM App đã ra khỏi chip. Ba script mới chỉ chạy thử khô ở nhà (lệnh `xrun`, `lec`, Innovus giả), chưa chạy với công cụ Cadence. Lệnh dài chạy bằng `nohup ... < /dev/null &`, theo dõi bằng `ps`, không chạy hai Genus hoặc hai Innovus cùng lúc.
 
@@ -191,6 +191,34 @@ Lỗi gặp trong buổi và đã sửa ở nhà (sau commit `94b07d4`):
 - `run_all.tcl` chạy `ecoRoute` sau `editTrim`, như lần sửa tay ở trên.
 
 Còn mở: skew 116 ps chưa đạt 80 ps, mật độ ngoài macro 71,4% hơi trên khoảng 50 tới 70%, IR drop (rail analysis) chưa chạy vì thiếu power-grid view của cell.
+
+## Kết quả buổi chạy lại 09/12/2026 (P-33, Boot ROM 16 KB)
+
+Chạy lại luồng P-33 trên RTL và firmware sau M9 (commit `fc4c438`: Host link trên UART1, trao đổi khoá, bản ghi boot epoch trong RAM Secure, nonce dừng ở 0xFFFFFFFE, Boot ROM 16 KB). Phát chạy thay vì máy Nguyên hỏng. Gói hex `D:\Downloads\hrot_fw_hex_0912` (firmware Secure 8.873 byte). Netlist `SRAM=1 ROM=1` ở 11 ns, 4 macro như ngày 04/12. Report ở `asic/reports/genus_macro/`, `lec_macro/`, `lec_pnr/`, `innovus/`, `sta/` (commit `2b8a02b`). Công suất chưa chạy (hết giờ ở trường), report `power/` vẫn là của ngày 04/12.
+
+| Bước | Kết quả |
+| --- | --- |
+| Genus 11 ns | 4 macro, 0 black box, 0 `assign`, 0 scan flop, 9.427 flop, 494 ICG, 1 latch, WNS +1,081 ns. Các số này giống ngày 04/12 vì chỉ nội dung Boot ROM đổi |
+| Diện tích Genus | 146.887 µm² tổng (+4.781 µm² so với 04/12). Boot ROM 22.214 µm² (2 cổng, mỗi cổng khoảng 11.100 µm²) so với 17.467 µm². Lõi App 18.886 µm² không đổi |
+| LEC RTL với netlist | PASS, 9.381 điểm tương đương, black box chỉ `sram_2k_macro` |
+| GLS netlist Genus | PASS 8/8, boot 917.163 chu kỳ (04/12: 800.564, firmware M9 làm thêm việc của Mailbox Host và bản ghi epoch). Lần đầu chạy firmware có bản ghi epoch trên macro thật: 3 từ đầu của bank 0 RAM Secure được đặt 0 lúc bật nguồn (`ram_powerup.v`) |
+| Tempus trước layout | Setup +1,160 ns, hold −0,193 ns, recovery +8,903 ns, removal +0,002 ns |
+| Innovus | 1 giờ 20 phút. Die 526,4 × 524,2 µm, cell chuẩn 156.486 µm², mật độ ngoài macro 73,4%. CTS skew 122 ps ở góc setup (mục tiêu 80 ps, 93,4% điểm nhận trong cửa sổ), 43 ps ở góc hold, độ trễ cây clock 0,52 tới 0,65 ns |
+| Route | Setup −0,003 ns, hold +0,019 ns. `verify_drc` 1 lỗi khoảng cách Metal1, `ecoRoute` theo hộp của `run_all.tcl` sửa còn 0. Connectivity 0, antenna 0 (bước `ecoRoute` sau `editTrim` thêm ngày 04/12 đã chặn lỗi VSS) |
+| Tempus SPEF trước ECO | Setup **−0,023 ns**, hold +0,018 ns. Không đạt |
+| ECO sau route | Script tạm `asic/run_innovus/eco_0912.tcl` (không ở trong repo): `restoreDesign route_drcfix`, `deleteFiller`, `setupTargetSlack 0.080`, `optDesign -postRoute -setup -hold`, `addFiller`, `ecoRoute`, kiểm, ghi lại netlist, SPEF, SDF. Lượt đầu không có `deleteFiller` nên `optDesign` báo mật độ 100% (`IMPSP-2002`, `IMPOPT-310`) và bị dừng giữa chừng. Kết quả cuối: setup +0,063 ns, hold +0,020 ns, 0 DRC, 0 connectivity, 0 antenna. `slack_summary.txt` có hai dòng `postroute_eco`, dòng 0,065 là của lượt bị dừng, dòng 0,063 là kết quả cuối |
+| **Tempus signoff (SPEF) sau ECO** | **Setup +0,071 ns, hold +0,019 ns, recovery +8,589 ns, removal +0,128 ns. Đạt ở 11 ns** |
+| LEC sau route (`G2G=1`) | PASS, 9.317 điểm tương đương, trên netlist sau ECO |
+| **GLS có SDF** | **PASS 8/8, 0 vi phạm timing, boot 917.163 chu kỳ, clock 11 ns.** Model cell có 489 khối `specify`, 988 thông báo SDF như ngày 04/12 (`SDFNSB` của macro, `SDFNET` của `RECREM`) |
+| Công suất | Chưa chạy. Lượt GLS trễ 0 ghi SAIF trên netlist sau ECO đã chạy tiếp sau buổi, file ở `asic/out_gls/ASIC_Top.saif` trên server. Buổi sau chỉ cần `SAIF=$PWD/asic/out_gls/ASIC_Top.saif make asic-power` (15 phút) |
+
+Lỗi gặp trong buổi và đã sửa (commit `3accaf4`):
+
+- `gls/run.sh` đọc model macro của PDK bằng bảng mã mặc định, Python 3.6 trên server dùng ASCII mà model có byte khác ASCII trong comment, nên dừng ở "could not write the memory wrappers".
+- Regex lấy tên instance để dựng đường dẫn tới macro nhận cả `soc(.clk` khi Genus viết tên dính dấu ngoặc, nên `ram_powerup.v` sai cú pháp. Netlist giả dùng thử ở nhà có dấu cách trước ngoặc nên không lộ lỗi.
+- Dòng đếm khối `specify` chỉ nhận dòng thụt bằng dấu cách, model `gsclib045` thụt bằng tab, nên `gls_summary.txt` của lượt SDF in "0 specify blocks" và cảnh báo giả. Report đã lưu ghi số đúng.
+
+Còn mở: `run_all.tcl` vẫn kết thúc route với setup âm khi `addFiller`, `editTrim`, `ecoRoute` sau `optDesign` làm mất khoảng 50 ps, nên lần này phải ECO tay. Skew 122 ps chưa đạt 80 ps. Mật độ ngoài macro 73,4%, sát ngưỡng 75%.
 
 ## Thứ tự chạy buổi Innovus (soạn 18/11/2026)
 
