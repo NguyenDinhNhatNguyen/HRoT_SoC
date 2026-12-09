@@ -1,79 +1,79 @@
-# Mô hình bảo mật
+# Security model
 
-Tài liệu này nêu tài sản cần bảo vệ, kẻ tấn công được giả định, các yêu cầu bảo mật (SR), cách mỗi yêu cầu được thực hiện trong RTL và kiểm bằng test nào, cùng những giới hạn đã biết. Địa chỉ và thanh ghi xem `SoC_Memory_Map.md`.
+This document lists the assets to protect, the assumed attackers, the security requirements (SR), how each requirement is implemented in RTL and which test checks it, and the known limits. For addresses and registers, see `SoC_Memory_Map.md`.
 
-## Tài sản và ranh giới tin cậy
+## Assets and trust boundary
 
-| Tài sản | Vị trí | Vì sao cần bảo vệ |
+| Asset | Location | Why it needs protection |
 | --- | --- | --- |
-| Mã secure boot | Boot ROM `0x0000_0000` | Gốc tin cậy, chạy trước mọi mã khác |
-| Gói firmware App (header, lệnh, dữ liệu, tag HMAC) | Flash ngoài `SoC_Top`, qua 4 chân SPI (ROM App sau `SPI_Flash_Model`) | Thứ cần được xác minh trước khi chạy. Tag che cả header nên không đổi được phiên bản hay độ dài. Gói không bí mật: lõi App đọc được flash qua SPI của nó sau khi được nhả |
-| Khóa HMAC | Secure ROM, `.rodata` của firmware Secure (`fw/secure_boot/fw_key.h`, khóa thử vì repo công khai) | Xác thực nguồn gốc firmware, không chỉ toàn vẹn. Lộ khóa là ký được firmware giả |
-| Ngưỡng phiên bản | Hằng trong Secure ROM (`FW_IMAGE_MIN_VERSION`, biến CMake `FW_MIN_VERSION`) | Chống chạy lại firmware cũ có lỗi |
-| RAM Secure | `0x1000_0000` | Chứa trạng thái của thế giới Secure |
-| Cờ khóa Boot Guard | SYSCSR `GUARD.LOCK` | Giữ App bị cô lập sau khi phát hiện firmware xấu |
+| Secure boot code | Boot ROM `0x0000_0000` | Root of trust, runs before any other code |
+| App firmware package (header, instructions, data, HMAC tag) | Flash outside `SoC_Top`, through 4 SPI pins (App ROM behind `SPI_Flash_Model`) | Must be verified before it runs. The tag covers the header, so the version and length cannot be changed. The package is not secret: the App core can read the flash through its own SPI after it is released |
+| HMAC key | Secure ROM, `.rodata` of the Secure firmware (`fw/secure_boot/fw_key.h`, a test key because the repo is public) | Authenticates the origin of the firmware, not only its integrity. If the key leaks, fake firmware can be signed |
+| Version threshold | Constant in Secure ROM (`FW_IMAGE_MIN_VERSION`, CMake variable `FW_MIN_VERSION`) | Prevents running old firmware that has bugs |
+| Secure RAM | `0x1000_0000` | Holds the state of the Secure world |
+| Boot Guard lock flag | SYSCSR `GUARD.LOCK` | Keeps the App isolated after bad firmware is detected |
 
-Hai thế giới: **Secure** (lõi Master, bus AXI, ngoại vi APB, SHA-256) là vùng tin cậy. **App** (lõi App, RAM và ngoại vi riêng) là vùng không tin cậy cho tới khi firmware của nó được xác minh. Lõi App không có đường tới bus Secure.
+Two worlds: **Secure** (Master core, AXI bus, APB peripherals, SHA-256) is the trusted zone. **App** (App core, its own RAM and peripherals) is the untrusted zone until its firmware is verified. The App core has no path to the Secure bus.
 
-## Kẻ tấn công giả định
+## Assumed attackers
 
-| Mã | Khả năng | Ngoài phạm vi |
+| ID | Capability | Out of scope |
 | --- | --- | --- |
-| A1 | Cung cấp firmware App bị sửa hoặc firmware cũ có lỗi | |
-| A2 | Mã App đã bị chiếm, cố truy cập tài nguyên Secure | |
-| A3 | Lỗi phần mềm trong firmware Secure khiến bỏ qua bước kiểm. Từ 01/12 không còn lớp chặn bằng phần cứng, xem L1 | Glitch điện áp hoặc xung nhịp ở mức vật lý |
-| | | Tấn công kênh phụ, đọc khóa bằng thăm dò vật lý, JTAG (không có cổng debug) |
+| A1 | Supplies modified App firmware or old firmware that has bugs | |
+| A2 | App code has been taken over and tries to access Secure resources | |
+| A3 | A software bug in the Secure firmware makes it skip the check. Since 01/12 there is no hardware blocking layer, see L1 | Voltage or clock glitch at the physical level |
+| | | Side-channel attack, reading the key by physical probing, JTAG (there is no debug port) |
 
-## Yêu cầu bảo mật và truy vết
+## Security requirements and traceability
 
-| Mã | Yêu cầu | Thực hiện trong RTL | Kiểm bằng |
+| ID | Requirement | Implementation in RTL | Checked by |
 | --- | --- | --- | --- |
-| SR-01 | Lõi App giữ trong reset cho tới khi firmware Secure nhả | `SYSCSR.v`: `app_run` reset về 0, `app_rst = sys_rst_q \| ~app_run \| lock_q` | `SoC_Top_tb` (App chỉ chạy sau secure boot), `APB_Periph_tb` |
-| SR-02 | (Đã gỡ 01/12) Cổng nhả bằng phần cứng | Bỏ cùng Boot_Verifier, xem L1 | |
-| SR-03 | (Đã gỡ 01/12) Kết quả xác minh do phần cứng tự tính | Bỏ cùng Boot_Verifier, xem L1 | |
-| SR-04 | Khóa HMAC và mã secure boot không sửa được, firmware App bị sửa (cả header) thì bị từ chối | `Dual_Port_ROM.v` không có đường ghi, ghi vào Boot ROM trả `SLVERR`, cửa sổ ROM App đã bỏ nên ghi vào `0x6000_0000` trả `DECERR`. Firmware Secure tính HMAC-SHA256 trên header, lệnh và so với tag trong gói (từ 01/12, P-25) | `SoC_Top_tb` (ghi Boot ROM trả `SLVERR`, ghi và đọc cửa sổ ROM App cũ trả `DECERR`, đọc ra 0), `SoC_Fw_tb +TAMPER` (sửa lệnh), `SoC_Fw_tb +HEADER` (sửa phiên bản), `sb_host_test` S2, S8, S14, S22, S23 |
-| SR-05 | Firmware xấu bị khóa vĩnh viễn tới khi cấp nguồn lại, RAM App và IMEM bị xóa | `SYSCSR.v`: `lock_q` chỉ xóa bởi `por_rst`, FSM zeroization xóa RAM App và IMEM cùng lượt | `APB_Periph_tb` (LOCK, quét RAM, giữ qua SW reset), `SoC_Top_tb +TAMPER`, `SoC_Fw_tb +TAMPER` |
-| SR-06 | Chống chạy lại firmware cũ | Firmware Secure so phiên bản trong header (đã qua kiểm tag) với `FW_IMAGE_MIN_VERSION` (từ 01/12, `fw/hal/fw_image.h`) | `sb_host_test` S20, `SoC_Fw_tb +ROLLBACK` (gói cũ ký đúng, phiên bản 0, bị khóa, P-32) |
-| SR-07 | (Đã gỡ 01/12) Khóa đọc KEY sau khi dùng | Bỏ cùng Boot_Verifier, xem L3 | |
-| SR-08 | (Đã gỡ 01/12) Tường lửa của Secure DMA | Bỏ cùng Secure DMA | |
-| SR-09 | Lõi App không chạm tài nguyên Secure | Bus App riêng (RAM, UART1, GPIO1, TIMER1, Mailbox), không nối vào AXI Secure | `SoC_App_tb`, đọc `SoC_Top.v` mục thế giới App, `SoC_Attack_tb` (firmware App bị chiếm ghi và đọc địa chỉ IMEM, vùng khóa ở Boot ROM, SHA-256, ROM App, cửa sổ Firewall `0x2001_0000` và SPI `0x2002_0000` phía Secure: đủ 14 lần trap access fault, lệnh load không mang về dữ liệu nào, Master không truy cập `0x2000_0000`–`0x2002_FFFF` sau khi nhả, phía Secure không đổi, P-32) |
-| SR-10 | Địa chỉ ngoài vùng không bị lặp về bộ nhớ (không alias) | `SoC_Top.v`: Boot ROM giải mã 16 KB, RAM 8 KB, IMEM 4 KB, ngoài vùng `DECERR`. Flash chỉ tới được qua SPI (M7). Lệnh lấy ngoài IMEM trả 0 (lệnh không hợp lệ) | `SoC_Top_tb` (`DECERR_R=7`, nửa trên RAM không lặp), `IMEM_tb` |
-| SR-11 | Lỗi bus được ghi lại cho firmware | `SYSCSR.BUS_ERR` (W1C) và `BUS_ERR_ADDR` | `APB_Periph_tb`, `SoC_Top_tb` |
+| SR-01 | The App core is held in reset until the Secure firmware releases it | `SYSCSR.v`: `app_run` resets to 0, `app_rst = sys_rst_q \| ~app_run \| lock_q` | `SoC_Top_tb` (App runs only after secure boot), `APB_Periph_tb` |
+| SR-02 | (Removed 01/12) Hardware release gate | Removed together with Boot_Verifier, see L1 | |
+| SR-03 | (Removed 01/12) Verification result computed by hardware | Removed together with Boot_Verifier, see L1 | |
+| SR-04 | The HMAC key and the secure boot code cannot be modified, and App firmware that is modified (header included) is rejected | `Dual_Port_ROM.v` has no write path, a write to Boot ROM returns `SLVERR`, the App ROM window was removed so a write to `0x6000_0000` returns `DECERR`. The Secure firmware computes HMAC-SHA256 over the header and instructions and compares it with the tag in the package (since 01/12, P-25) | `SoC_Top_tb` (write to Boot ROM returns `SLVERR`, write and read of the old App ROM window return `DECERR`, read gives 0), `SoC_Fw_tb +TAMPER` (modified instruction), `SoC_Fw_tb +HEADER` (modified version), `sb_host_test` S2, S8, S14, S22, S23 |
+| SR-05 | Bad firmware is locked permanently until power is cycled, App RAM and IMEM are cleared | `SYSCSR.v`: `lock_q` is cleared only by `por_rst`, the zeroization FSM clears App RAM and IMEM in the same pass | `APB_Periph_tb` (LOCK, RAM scan, kept through SW reset), `SoC_Top_tb +TAMPER`, `SoC_Fw_tb +TAMPER` |
+| SR-06 | Prevent running old firmware (rollback) | The Secure firmware compares the version in the header (already past the tag check) with `FW_IMAGE_MIN_VERSION` (since 01/12, `fw/hal/fw_image.h`) | `sb_host_test` S20, `SoC_Fw_tb +ROLLBACK` (old package with a valid signature, version 0, locked, P-32) |
+| SR-07 | (Removed 01/12) Lock KEY reads after use | Removed together with Boot_Verifier, see L3 | |
+| SR-08 | (Removed 01/12) Firewall of the Secure DMA | Removed together with the Secure DMA | |
+| SR-09 | The App core does not touch Secure resources | Separate App bus (RAM, UART1, GPIO1, TIMER1, Mailbox), not connected to the Secure AXI | `SoC_App_tb`, reading the App world section of `SoC_Top.v`, `SoC_Attack_tb` (taken-over App firmware writes and reads the IMEM address, the lock area in Boot ROM, SHA-256, App ROM, the Firewall window `0x2001_0000` and the SPI window `0x2002_0000` on the Secure side: 14 access fault traps in total, load instructions return no data, the Master does not access `0x2000_0000`–`0x2002_FFFF` after release, the Secure side does not change, P-32) |
+| SR-10 | Addresses outside the regions are not wrapped onto memory (no alias) | `SoC_Top.v`: Boot ROM decodes 16 KB, RAM 8 KB, IMEM 4 KB, outside these regions `DECERR`. Flash is reachable only through SPI (M7). An instruction fetch outside IMEM returns 0 (invalid instruction) | `SoC_Top_tb` (`DECERR_R=7`, upper half of RAM does not wrap), `IMEM_tb` |
+| SR-11 | Bus errors are recorded for the firmware | `SYSCSR.BUS_ERR` (W1C) and `BUS_ERR_ADDR` | `APB_Periph_tb`, `SoC_Top_tb` |
 
-## Giới hạn đã biết
+## Known limits
 
-| # | Giới hạn | Hệ quả |
+| # | Limit | Consequence |
 | --- | --- | --- |
-| L1 | Việc nhả lõi App chỉ do firmware Secure quyết định | Firmware lỗi có thể nhả khi chưa kiểm. Lớp chặn còn lại là Boot Guard `LOCK` và WDT |
-| L2 | Không có bộ nhớ giữ được khi mất điện | Ngưỡng phiên bản chỉ đổi khi thay Secure ROM |
-| L3 | Khóa HMAC nằm trong Secure ROM và firmware Secure đọc được bất cứ lúc nào | Chỉ để demo, không khóa đọc được sau khi dùng |
-| L4 | Chỉ so hash hoặc HMAC, không có chữ ký bất đối xứng | Không có chuỗi chứng chỉ và không thu hồi khóa |
-| L6 | (Đã đóng ở M2) `data_err` của cả hai lõi đã nối. Phía App chưa có thanh ghi ghi lại địa chỉ lỗi như `BUS_ERR` | Truy cập lỗi của lõi App gây trap (`mcause` 5/7) |
-| L7 | Lõi chỉ có chế độ máy (M), không có PMP hay phân quyền | Bảo vệ dựa vào tách bus chứ không phải đặc quyền trong lõi |
-| L8 | Không có cổng debug (JTAG) | Không có lỗ hổng debug, nhưng cũng không có đường debug an toàn |
-| L9 | Không có bộ phát hiện glitch hay so sánh dư thừa | Không chống glitch phần mềm hay vật lý ở bước nhả |
-| L11 | Zeroization chỉ xóa RAM App | Mailbox (cả hai vùng đệm burst) và thanh ghi lõi không được xóa. Vùng đệm giữ dữ liệu cho tới khi bị ghi đè hoặc reset hệ thống |
-| L12 | Bộ nhớ dùng cạnh xuống của xung nhịp (suy ra M4K/BRAM) | Phù hợp FPGA, không phù hợp ASIC (R8) |
+| L1 | Releasing the App core is decided only by the Secure firmware | Faulty firmware can release it without checking. The remaining blocking layers are Boot Guard `LOCK` and the WDT |
+| L2 | No memory that survives power loss | The version threshold changes only when the Secure ROM is replaced |
+| L3 | The HMAC key is in the Secure ROM and the Secure firmware can read it at any time | For demo only, the key cannot be locked against reads after use |
+| L4 | Only a hash or HMAC is compared, no asymmetric signature | No certificate chain and no key revocation |
+| L6 | (Closed at M2) `data_err` of both cores is connected. The App side has no register that records the error address like `BUS_ERR` | A faulty access by the App core causes a trap (`mcause` 5/7) |
+| L7 | The core has machine mode (M) only, no PMP and no privilege levels | Protection relies on bus separation, not on privilege inside the core |
+| L8 | No debug port (JTAG) | No debug vulnerability, but also no secure debug path |
+| L9 | No glitch detector and no redundant comparison | No protection against software or physical glitches at the release step |
+| L11 | Zeroization clears only App RAM | The Mailbox (both burst buffers) and the core registers are not cleared. The buffers keep their data until it is overwritten or the system is reset |
+| L12 | Memory uses the falling edge of the clock (inferred as M4K/BRAM) | Suitable for FPGA, not suitable for ASIC (R8) |
 
-## Kiến trúc hai vùng theo slide Proposal: yêu cầu mới (đang thiết kế)
+## Two-region architecture from the Proposal slides: new requirements (in design)
 
-Lý do thay đổi: Firmware của lõi Main phải được vùng Secure kiểm rồi mới đưa sang vùng Normal. Địa chỉ và quyền xem `SoC_Memory_Map.md`.
+Reason for the change: The firmware of the Main core must be checked by the Secure region before it is passed to the Normal region. For addresses and permissions, see `SoC_Memory_Map.md`.
 
-| Mã | Yêu cầu | Cách thực hiện dự kiến | Kiểm dự kiến |
+| ID | Requirement | Planned implementation | Planned check |
 | --- | --- | --- | --- |
-| SR-12 | Byte lõi Main chạy và dữ liệu nó dùng là byte đã được kiểm (lệnh ở M1, đoạn dữ liệu 02/12, P-25) | Kiểm bản trong Secure RAM rồi ghi bản đó sang IMEM và RAM App (qua Firewall), không đọc lại flash. Chỉ ghi sau khi tag và phiên bản đạt, phần còn lại của IMEM và RAM App ghi 0 | `SoC_Fw_tb` (sửa ROM App sau lần đọc cuối, IMEM không đổi), `sb_host_test` S18, S21, S25 tới S27, `SoC_App_tb` (RAM App lúc nhả bằng đoạn dữ liệu rồi tới 0, `+TAMPERDATA`) |
-| SR-13 | Lõi Main không ghi được bộ nhớ lệnh (đã làm ở M1) | IMEM chỉ có cổng lấy lệnh về phía Normal | `IMEM_tb`, đọc `SoC_Top.v`, `SoC_Attack_tb` (lõi Main ghi vào địa chỉ lệnh của nó, IMEM không đổi) |
-| SR-14 | Vùng Secure chỉ ghi được vùng Normal khi lõi Main còn reset (đã làm ở M1, M3) | IMEM và Firewall trả `SLVERR` khi lõi Main đã chạy hoặc Boot Guard đang xóa | `IMEM_tb`, `Firewall_tb`, `SoC_Top_tb` |
-| SR-16 | Dữ liệu qua mailbox được mã hóa và xác thực bằng khóa chỉ Secure biết | Ascon-AEAD128 bằng firmware trên lõi Secure (`fw/hal/ascon_aead.c`), giao thức mailbox I-10 (`fw/hal/mbox_proto.c`, dịch vụ `fw/secure_boot/mbox_service.c`, khóa riêng `mbox_key.h`), xong 01/12 | `ascon_host_test`: 12 vector KAT của nhóm Ascon (SP 800-232), sửa bản mã, tag, AD, nonce, khóa đều bị từ chối và bản rõ bị xóa. `ascon_core_test` chạy cùng code trên lõi RTL (vector 1089, sai tag bị từ chối). `mbox_host_test`: ENCRYPT, DECRYPT, nonce mới mỗi lần, sửa nonce, bản mã hay tag đều bị từ chối, LEN và CMD sai. `SoC_App_tb`: App mã hóa, giải mã qua mailbox, bản mã bị sửa bị từ chối |
-| SR-17 | Dịch vụ Ascon của lõi Secure chịu được lưu lượng Mailbox xấu từ App | Header kiểm LEN trước khi đọc burst, burst sai độ dài bị nhả và khung bị từ chối, burst không có header bị vòng relay nhả, mỗi lần chờ có giới hạn nên WDT luôn được đá (I-10, N-55) | `mbox_host_test` A4, A5, A8, `sb_host_test` S13, `SoC_Attack_tb` bước 6 (burst lạc, LEN 4095, burst ngắn, rồi yêu cầu đúng vẫn được phục vụ, Master không trap, WDT không reset, P-32) |
-| SR-18 | Flash xấu không làm lõi Secure đọc hay ghi ngoài vùng của gói | Header kiểm trước, độ dài sai thì dừng sau 8 từ, chỉ đọc đúng độ dài gói, SPI không trả lời thì có giới hạn chờ (P-25, N-53) | `sb_host_test` S3, S23, S24, S27, `SoC_Fw_tb +BADLEN` (độ dài vượt 4 KB: chỉ đọc 8 từ, khóa App, P-32) |
-| SR-19 | Host ngoài chỉ điều khiển được SoC sau khi chứng minh có khóa gốc, và khóa phiên không rời lõi Secure | Bắt tay HMAC-SHA256 hai chiều (Ts, Th), Ks chỉ trong Secure RAM, mỗi hướng một AD và tiền tố nonce, bộ đếm chống phát lại gói CMD, KX_START mới hoặc KX_FINISH sai hủy phiên, epoch khởi động trong Ns nên phiên ghi được không phát lại được sau reset (`Mailbox_Ascon_Protocol.md` mục 8) | `mbox_host_test` `t_kx`, `t_epoch` (111 check), `SoC_Link_tb` (phần C: reset rồi phát lại phiên), `kx_host.py selftest` |
+| SR-12 | The bytes the Main core runs and the data it uses are the bytes that were checked (instructions at M1, data segment 02/12, P-25) | Check the copy in Secure RAM, then write that same copy to IMEM and App RAM (through the Firewall), without reading the flash again. Write only after the tag and version pass, the rest of IMEM and App RAM is written with 0 | `SoC_Fw_tb` (modify App ROM after the last read, IMEM does not change), `sb_host_test` S18, S21, S25 to S27, `SoC_App_tb` (App RAM at release holds the data segment then 0, `+TAMPERDATA`) |
+| SR-13 | The Main core cannot write the instruction memory (done at M1) | IMEM has only an instruction fetch port toward Normal | `IMEM_tb`, reading `SoC_Top.v`, `SoC_Attack_tb` (Main core writes to its instruction address, IMEM does not change) |
+| SR-14 | The Secure region can write the Normal region only while the Main core is still in reset (done at M1, M3) | IMEM and Firewall return `SLVERR` when the Main core is running or Boot Guard is clearing | `IMEM_tb`, `Firewall_tb`, `SoC_Top_tb` |
+| SR-16 | Data through the mailbox is encrypted and authenticated with a key that only Secure knows | Ascon-AEAD128 in firmware on the Secure core (`fw/hal/ascon_aead.c`), mailbox protocol I-10 (`fw/hal/mbox_proto.c`, service `fw/secure_boot/mbox_service.c`, separate key `mbox_key.h`), done 01/12 | `ascon_host_test`: 12 KAT vectors from the Ascon team (SP 800-232), modified ciphertext, tag, AD, nonce and key are all rejected and the plaintext is cleared. `ascon_core_test` runs the same code on the RTL core (vector 1089, wrong tag is rejected). `mbox_host_test`: ENCRYPT, DECRYPT, fresh nonce each time, modified nonce, ciphertext or tag are rejected, wrong LEN and CMD. `SoC_App_tb`: App encrypts and decrypts through the mailbox, a modified ciphertext is rejected |
+| SR-17 | The Ascon service of the Secure core withstands bad Mailbox traffic from the App | The header checks LEN before reading a burst, a burst with the wrong length is released and the frame is rejected, a burst without a header is released by the relay loop, each wait has a limit so the WDT is always kicked (I-10, N-55) | `mbox_host_test` A4, A5, A8, `sb_host_test` S13, `SoC_Attack_tb` step 6 (stray burst, LEN 4095, short burst, then a correct request is still served, Master does not trap, WDT does not reset, P-32) |
+| SR-18 | A bad flash does not make the Secure core read or write outside the package region | The header is checked first, a wrong length stops after 8 words, only the exact package length is read, if SPI does not respond the wait has a limit (P-25, N-53) | `sb_host_test` S3, S23, S24, S27, `SoC_Fw_tb +BADLEN` (length over 4 KB: only 8 words are read, App is locked, P-32) |
+| SR-19 | An external host can control the SoC only after proving it has the root key, and the session key never leaves the Secure core | Two-way HMAC-SHA256 handshake (Ts, Th), Ks only in Secure RAM, one AD and one nonce prefix per direction, a counter against replay of CMD frames, a new KX_START or a wrong KX_FINISH cancels the session, the boot epoch is in Ns so a recorded session cannot be replayed after a reset (`Mailbox_Ascon_Protocol.md` section 8) | `mbox_host_test` `t_kx`, `t_epoch` (111 checks), `SoC_Link_tb` (part C: reset then replay the session), `kx_host.py selftest` |
 
-SR-15 (Secure Monitor) chuyển sang hướng phát triển. Yêu cầu cũ bị ảnh hưởng: SR-05 xóa cả IMEM. SR-10 thêm cửa sổ 4 KB của IMEM trên đường lấy lệnh. L6 đóng khi bus Normal nối `data_err`.
+SR-15 (Secure Monitor) moves to future work. Older requirements that are affected: SR-05 also clears IMEM. SR-10 adds the 4 KB IMEM window on the instruction fetch path. L6 is closed when the Normal bus connects `data_err`.
 
-| # | Giới hạn mới | Hệ quả |
+| # | New limit | Consequence |
 | --- | --- | --- |
-| L14 | Flash là ROM App sau mô hình SPI (`SPI_Flash_ROM`) đặt trong top FPGA và testbench. `SoC_Top` đã có 4 chân SPI, nhưng chưa có flash thật trên board (N-44) | Tấn công vào nội dung flash được kiểm bằng cách sửa ROM trong testbench (`+TAMPER`, `+TAMPERDATA`, `+HEADER`, `+BADLEN`, sửa sau lần đọc cuối). Chưa kiểm được tấn công trên dây SPI thật, hay flash thật bị thay hoặc bị đọc trộm trên đường dây |
-| L16 | Chưa có bộ nhớ giữ được khi mất điện cho bộ đếm nonce. Từ 05/12 nửa cao bộ đếm là epoch khởi động giữ trong RAM Secure qua reset mà nguồn vẫn còn | Sau nút reset, reset WDT hay reset mềm nonce không lặp. Sau khi mất điện, trên FPGA epoch về 0 nên nonce có thể lặp với cùng khóa. Chỉ chấp nhận cho demo |
-| L17 | Không có Secure Monitor | Không phát hiện lỗi vật lý lúc chạy như lật bit |
-| L18 | Ns là bộ đếm, SoC không có nguồn ngẫu nhiên. Từ 05/12 nửa cao của Ns là epoch khởi động giữ trong RAM Secure qua reset mà nguồn vẫn còn. Khóa gốc `kx_psk` là khóa thử trong repo công khai | Nếu Ns lặp thì kẻ gian phát lại được cả một phiên đã ghi (Th cũ được nhận, Ks cũ, gói CMD cũ được nhận lại, SEALED lặp nonce). Sau nút reset, reset WDT hay reset mềm thì Ns không lặp và Th cũ bị từ chối (`SoC_Link_tb` phần C). Còn hở sau khi mất điện: trên FPGA epoch về 0. Chỉ chấp nhận cho demo, cần nguồn ngẫu nhiên hoặc bộ đếm giữ được khi mất điện |
+| L14 | The flash is the App ROM behind the SPI model (`SPI_Flash_ROM`) placed in the FPGA top and the testbench. `SoC_Top` already has 4 SPI pins, but there is no real flash on the board yet (N-44) | Attacks on the flash content are checked by modifying the ROM in the testbench (`+TAMPER`, `+TAMPERDATA`, `+HEADER`, `+BADLEN`, modify after the last read). Not yet checked: attacks on real SPI wires, or a real flash that is swapped or read on the wire |
+| L16 | No memory that survives power loss for the nonce counter. Since 05/12 the upper half of the counter is the boot epoch kept in Secure RAM across resets while power stays on | After a reset button, WDT reset or soft reset the nonce does not repeat. After a power loss, on FPGA the epoch goes back to 0 so the nonce may repeat with the same key. Accepted for demo only |
+| L17 | No Secure Monitor | Physical faults at run time such as bit flips are not detected |
+| L18 | Ns is a counter, the SoC has no random source. Since 05/12 the upper half of Ns is the boot epoch kept in Secure RAM across resets while power stays on. The root key `kx_psk` is a test key in the public repo | If Ns repeats, an attacker can replay a whole recorded session (old Th is accepted, old Ks, old CMD frames are accepted again, SEALED repeats the nonce). After a reset button, WDT reset or soft reset Ns does not repeat and the old Th is rejected (`SoC_Link_tb` part C). Still open after a power loss: on FPGA the epoch goes back to 0. Accepted for demo only, needs a random source or a counter that survives power loss |

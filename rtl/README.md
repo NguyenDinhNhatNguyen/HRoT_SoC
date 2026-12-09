@@ -1,14 +1,14 @@
 # rtl/
 
-RTL Verilog-2001 (Quartus II 13.0sp1 đọc được), dùng chung cho mô phỏng, DE2 và Xilinx. Reset mức cao, đồng bộ.
+Verilog-2001 RTL (readable by Quartus II 13.0sp1), shared by simulation, DE2 and Xilinx. Active-high, synchronous reset.
 
-| Thư mục | File | Ghi chú |
+| Folder | Files | Notes |
 | --- | --- | --- |
-| `core/` | 26 khối của lõi RV32I 5 tầng, có Zicsr và trap máy (`Sys_Decoder`, `CSR_Unit`, `Pipe_Reg`, P-09) | Phát |
-| `bus/` | `AXI4_Lite_Master`, `AXI4_Lite_Slave_Template`, `AXI4_Lite_to_APB`, `APB_Decoder` | Interconnect AXI 1 master (lõi Master) – 6 slave nằm trong `SoC_Top.v` |
-| `periph/` | `SYSCSR`, `UART`, `GPIO`, `TIMER`, `WDT`, `PLIC`, `Mailbox`, `Sync_FIFO` | APB slave, 0 wait state. Mailbox có hai cổng APB (Secure và App) |
-| `mem/` | `Data_Memory` (RAM), `Dual_Port_ROM` (ROM App và Boot ROM, cổng B chỉ đọc qua AXI). Không thêm cổng đọc thứ ba: Quartus khi đó không suy ra M4K và bỏ cả lõi Master | Đọc/ghi ở cạnh xuống để suy ra M4K/BRAM |
-| `crypto/` | `SHA256_Core`, `SHA256_Wrapper` | 66 chu kỳ mỗi block |
-| `top/` | `RISCV_Core.v`, `SoC_Top.v` | `SoC_Top` dùng `` `default_nettype none `` |
+| `core/` | 26 blocks of the 5-stage RV32I core, with Zicsr and machine trap (`Sys_Decoder`, `CSR_Unit`, `Pipe_Reg`, P-09) | Phát |
+| `bus/` | `AXI4_Lite_Master`, `AXI4_Lite_Slave_Template`, `AXI4_Lite_to_APB`, `APB_Decoder` | AXI interconnect with 1 master (Master core) – 6 slaves are in `SoC_Top.v` |
+| `periph/` | `SYSCSR`, `UART`, `GPIO`, `TIMER`, `WDT`, `PLIC`, `Mailbox`, `Sync_FIFO` | APB slaves, 0 wait states. The Mailbox has two APB ports (Secure and App) |
+| `mem/` | `Data_Memory` (RAM), `Dual_Port_ROM` (App ROM and Boot ROM, port B is read-only through AXI). Do not add a third read port: Quartus then does not infer M4K and drops the whole Master core | Read/write on the falling edge to infer M4K/BRAM |
+| `crypto/` | `SHA256_Core`, `SHA256_Wrapper` | 66 cycles per block |
+| `top/` | `RISCV_Core.v`, `SoC_Top.v` | `SoC_Top` uses `` `default_nettype none `` |
 
-Bản đồ địa chỉ: [docs/spec/SoC_Memory_Map.md](../docs/spec/SoC_Memory_Map.md). Thêm file mới vào một thư mục có sẵn thì không phải sửa script: `sim/*.do` và `fpga/<hãng>/<kit>/build.tcl` lấy hết `*.v` trong `core`, `bus`, `periph`, `mem`, `crypto`.
+Address map: [docs/spec/SoC_Memory_Map.md](../docs/spec/SoC_Memory_Map.md). Adding a new file to an existing folder needs no script change: `sim/*.do` and `fpga/<vendor>/<kit>/build.tcl` take all `*.v` in `core`, `bus`, `periph`, `mem`, `crypto`.

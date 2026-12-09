@@ -1,108 +1,108 @@
 # HRoT_SoC
 
-SoC RISC-V hai lõi bất đối xứng với cách ly vật lý và khởi động bảo mật (Hardware Root of Trust & Secure Boot).
-Hai vùng tách rời: vùng **Secure** (lõi Secure, Secure ROM, Secure RAM, SHA-256, WDT, UART gỡ lỗi) giữ khóa và quyết
-định có cho lõi **Main** (vùng Normal: IMEM, RAM, UART1, GPIO1, TIMER1) chạy hay không.
+Asymmetric dual-core RISC-V SoC with physical isolation and secure boot (Hardware Root of Trust & Secure Boot).
+Two separate zones: the **Secure** zone (Secure core, Secure ROM, Secure RAM, SHA-256, WDT, debug UART) holds the keys and decides
+whether the **Main** core (Normal zone: IMEM, RAM, UART1, GPIO1, TIMER1) may run.
 
-## Chức năng
+## Features
 
-- **Secure Boot:** lõi Secure đọc gói firmware của lõi Main (`fw/hal/fw_image.h`: header, lệnh, tag) từ flash qua SPI vào Secure RAM, kiểm
-  HMAC-SHA256 bằng khóa trong Secure ROM (dùng SHA-256 phần cứng) và kiểm phiên bản, chép lệnh vào IMEM và dữ liệu
-  (`.rodata`, `.data` của App) vào RAM App qua Firewall rồi nhả lõi Main.
-  Firmware sai thì Boot Guard giữ lõi Main trong reset tới khi cấp nguồn lại và xóa RAM của nó cùng IMEM.
-- **Cách ly:** lõi Main có bus AXI4-Lite riêng, truy cập sai địa chỉ thì trap. Nó chỉ lấy lệnh từ IMEM, không ghi được IMEM
-  và không với tới bus Secure. Lõi Secure chỉ chạm RAM App và SPI qua Firewall, khi lõi Main còn bị giữ reset.
-- **Mã hóa mailbox:** lõi Main nhờ lõi Secure mã hóa hoặc giải mã bằng Ascon-AEAD128 (NIST SP 800-232), khóa chỉ nằm bên
-  Secure (`docs/spec/Mailbox_Ascon_Protocol.md`).
-- **Kênh Host:** máy ngoài nói chuyện với lõi Main qua UART1, lõi Main chuyển tiếp tới lõi Secure qua mailbox. Hai bên bắt
-  tay bằng HMAC-SHA256 với khóa gốc chung, khóa phiên Ascon chỉ nằm trong lõi Secure, gói lệnh cũ bị từ chối. Epoch khởi
-  động giữ trong Secure RAM nên phiên đã ghi không phát lại được sau khi SoC reset (`Mailbox_Ascon_Protocol.md` mục 8,
-  Host giả `fw/tools/kx_host.py`).
-- **Giảm công suất:** lõi Secure ngủ bằng WFI khi chờ và có thể dừng clock (`CORE_CLOCK_GATE`, bật ở bản ASIC). Cờ báo trước
-  của WDT đánh thức nó đúng lúc để đá WDT.
-- **Kiểm chứng:** TB đơn vị, UVM, chương trình tự kiểm cho lõi, test host cho firmware, TB toàn SoC với firmware thật và các
-  bài tấn công (firmware hay dữ liệu bị sửa, sửa header, độ dài sai, firmware cũ ký đúng, lõi Main bị chiếm tấn công
-  địa chỉ Secure, Firewall, SPI và dịch vụ Ascon, phát lại phiên Host sau reset), Virtual Platform SystemC, coverage.
+- **Secure Boot:** the Secure core reads the firmware package of the Main core (`fw/hal/fw_image.h`: header, instructions, tag) from flash over SPI into Secure RAM, checks
+  the HMAC-SHA256 with the key in Secure ROM (using the hardware SHA-256) and checks the version, copies the instructions into IMEM and the data
+  (`.rodata`, `.data` of the App) into App RAM through the Firewall, then releases the Main core.
+  If the firmware is wrong, Boot Guard holds the Main core in reset until power is cycled and clears its RAM and IMEM.
+- **Isolation:** the Main core has its own AXI4-Lite bus, and an access to a wrong address traps. It fetches instructions only from IMEM, cannot write IMEM
+  and cannot reach the Secure bus. The Secure core touches App RAM and SPI only through the Firewall, while the Main core is still held in reset.
+- **Mailbox encryption:** the Main core asks the Secure core to encrypt or decrypt with Ascon-AEAD128 (NIST SP 800-232), the key stays only on the
+  Secure side (`docs/spec/Mailbox_Ascon_Protocol.md`).
+- **Host channel:** an external machine talks to the Main core over UART1, and the Main core forwards to the Secure core through the mailbox. The two sides
+  handshake with HMAC-SHA256 using a shared root key, the Ascon session key stays only in the Secure core, and an old command packet is rejected. The boot epoch
+  is kept in Secure RAM, so a recorded session cannot be replayed after the SoC resets (`Mailbox_Ascon_Protocol.md` section 8,
+  dummy Host `fw/tools/kx_host.py`).
+- **Power reduction:** the Secure core sleeps with WFI while waiting and can stop its clock (`CORE_CLOCK_GATE`, enabled in the ASIC build). The early warning flag
+  of the WDT wakes it in time to kick the WDT.
+- **Verification:** unit TBs, UVM, self-checking programs for the core, host tests for the firmware, whole-SoC TBs with real firmware and the
+  attack tests (modified firmware or data, modified header, wrong length, an old firmware with a correct signature, a Main core that is taken over and attacks
+  the Secure addresses, the Firewall, SPI and the Ascon service, replay of a Host session after reset), SystemC Virtual Platform, coverage.
 
-## Cài đặt
+## Setup
 
-Chạy trong WSL2 (Ubuntu). Công cụ cần có:
+Runs in WSL2 (Ubuntu). Required tools:
 
-| Công cụ | Dùng cho | Ghi chú |
+| Tool | Used for | Notes |
 | --- | --- | --- |
-| `riscv64-unknown-elf-gcc` (multilib rv32i/ilp32), `cmake`, `python3` | `make fw`, test host | lệnh CSR cần `-march=rv32i_zicsr` |
-| SystemC 2.3.3 hoặc 2.3.4 | `make vp`, bước VP của `make test` | đặt `SYSTEMC_HOME`. Shell của `make` không đọc `~/.bashrc`, nên truyền thẳng trên dòng lệnh |
-| QuestaSim (Windows) | `make test`, `make cov`, `make sim-*` | đường dẫn `vsim.exe` qua biến `QUESTA` |
-| Quartus II 13.0sp1, Vivado 2025.2 (Windows) | build FPGA | biến `QUARTUS`, `VIVADO` |
-| Cadence Genus, Innovus, Tempus, Conformal, Xcelium | luồng ASIC | chỉ có trên server trường |
+| `riscv64-unknown-elf-gcc` (multilib rv32i/ilp32), `cmake`, `python3` | `make fw`, host tests | CSR instructions need `-march=rv32i_zicsr` |
+| SystemC 2.3.3 or 2.3.4 | `make vp`, the VP step of `make test` | set `SYSTEMC_HOME`. The shell of `make` does not read `~/.bashrc`, so pass it directly on the command line |
+| QuestaSim (Windows) | `make test`, `make cov`, `make sim-*` | path of `vsim.exe` through the variable `QUESTA` |
+| Quartus II 13.0sp1, Vivado 2025.2 (Windows) | FPGA build | variables `QUARTUS`, `VIVADO` |
+| Cadence Genus, Innovus, Tempus, Conformal, Xcelium | ASIC flow | only on the school server |
 
-Giá trị mặc định của `QUESTA`, `QUARTUS`, `VIVADO` nằm ở đầu `Makefile`. Ví dụ chạy regression:
+The default values of `QUESTA`, `QUARTUS`, `VIVADO` are at the top of the `Makefile`. Example of running the regression:
 
 ```bash
 make fw
-SYSTEMC_HOME=/usr/local/systemc-2.3.4 QUESTA=<đường dẫn tới vsim.exe> make test
+SYSTEMC_HOME=/usr/local/systemc-2.3.4 QUESTA=<path to vsim.exe> make test
 ```
 
-## Lệnh
+## Commands
 
-| Lệnh | Việc |
+| Command | Purpose |
 | --- | --- |
-| `make test` | Regression toàn bộ bằng QuestaSim + SystemC (40 bước: TB đơn vị, lõi, UVM, test host của firmware, ngoại vi APB, SPI, Firewall, IMEM, wrapper SRAM, SoC secure boot, firmware thật của hai lõi, các bài tấn công, ngắt, top ASIC `ASIC_Top`, VP). Log ở `build/logs/` |
-| `make cov` | Coverage trên QuestaSim (code coverage và covergroup của lõi, SHA-256, APB), báo cáo ở `build/cov/` |
-| `make -C fw/hal/test test` | Test host của firmware: driver, Secure Boot, HMAC, Ascon, giao thức mailbox, ảnh ROM, HAL SHA-256 (thêm `crosscheck`, `rv32`) |
-| `make sim-unit` | 11 testbench đơn vị của lõi |
-| `make sim-core TB=RISCV_Core_tb` | Mô phỏng lõi (mặc định `RISCV_Core_prog_tb`: ISA, trap, Ascon trên lõi, 4 chế độ stall và clock) |
-| `make sim-uvm TEST=<test> SEED=<n>` | UVM AXI4-Lite (mặc định `axi4_lite_full_test`) |
-| `make sim-soc` / `make sim-ip` | Mô phỏng toàn SoC / ngoại vi APB (SYSCSR, UART, GPIO, TIMER, WDT, PLIC, Mailbox) |
-| `make sim-ram` / `make rom-images` + `make sim-rom` | Wrapper SRAM của bản ASIC / ROM dựng thành logic từ file hex firmware |
-| `make vp` | Virtual Platform SystemC chạy HAL và firmware Secure Boot thật (firmware hợp lệ và firmware bị sửa) |
-| `make fw` | Build firmware Secure và App (`fw/build/firmware_imem.hex`, `firmware_dmem.hex`, `app_firmware.hex` là gói App đã ký) |
-| `make de2`, `make xilinx PART=<part>`, `make kv260` | Build FPGA cho DE2, Artix-7 thử, Kria KV260. Các kit DE10, Basys 3, Arty S7-50, ZedBoard build bằng script trong thư mục của chúng (xem `fpga/README.md`) |
-| `make asic-yosys` | Số sơ bộ ASIC của `SoC_Top` bằng Yosys + NanGate45 trong docker |
-| `make asic-genus`, `asic-genus-sweep`, `asic-lec`, `asic-gls`, `asic-innovus`, `asic-sta` | Luồng ASIC của `ASIC_Top` với GPDK45, chỉ chạy trên server trường (xem `asic/README.md`) |
+| `make test` | Full regression with QuestaSim + SystemC (40 steps: unit TBs, core, UVM, host tests of the firmware, APB peripherals, SPI, Firewall, IMEM, SRAM wrapper, SoC secure boot, real firmware of both cores, attack tests, interrupts, ASIC top `ASIC_Top`, VP). Logs in `build/logs/` |
+| `make cov` | Coverage on QuestaSim (code coverage and covergroups of the core, SHA-256, APB), report in `build/cov/` |
+| `make -C fw/hal/test test` | Host tests of the firmware: drivers, Secure Boot, HMAC, Ascon, mailbox protocol, ROM image, SHA-256 HAL (add `crosscheck`, `rv32`) |
+| `make sim-unit` | 11 unit testbenches of the core |
+| `make sim-core TB=RISCV_Core_tb` | Core simulation (default `RISCV_Core_prog_tb`: ISA, trap, Ascon on the core, 4 stall and clock modes) |
+| `make sim-uvm TEST=<test> SEED=<n>` | UVM AXI4-Lite (default `axi4_lite_full_test`) |
+| `make sim-soc` / `make sim-ip` | Simulation of the whole SoC / APB peripherals (SYSCSR, UART, GPIO, TIMER, WDT, PLIC, Mailbox) |
+| `make sim-ram` / `make rom-images` + `make sim-rom` | SRAM wrapper of the ASIC build / ROM built as logic from the firmware hex file |
+| `make vp` | SystemC Virtual Platform running the HAL and the real Secure Boot firmware (valid firmware and modified firmware) |
+| `make fw` | Build the Secure and App firmware (`fw/build/firmware_imem.hex`, `firmware_dmem.hex`, `app_firmware.hex` is the signed App package) |
+| `make de2`, `make xilinx PART=<part>`, `make kv260` | FPGA build for DE2, trial Artix-7, Kria KV260. The DE10, Basys 3, Arty S7-50 and ZedBoard kits are built with scripts in their own folders (see `fpga/README.md`) |
+| `make asic-yosys` | Preliminary ASIC numbers of `SoC_Top` with Yosys + NanGate45 in docker |
+| `make asic-genus`, `asic-genus-sweep`, `asic-lec`, `asic-gls`, `asic-innovus`, `asic-sta` | ASIC flow of `ASIC_Top` with GPDK45, runs only on the school server (see `asic/README.md`) |
 
-Quy ước: chỉ làm việc trên nhánh `main`, chạy `make test` trước khi push. Mô phỏng RTL chính thức dùng QuestaSim
-(Makefile gọi Questa, Quartus, Vivado trên Windows qua WSL interop). Mỗi testbench in một dòng tổng kết bằng tiếng Anh
-(`... RESULT: PASS|FAIL`, `SUMMARY ...`, `TEST PASSED`) để `sim/regress.sh` đọc. Khóa trong `fw/secure_boot/fw_key.h` và
-`mbox_key.h` chỉ là khóa thử vì repo công khai.
+Conventions: work only on the `main` branch, run `make test` before pushing. The official RTL simulation uses QuestaSim
+(the Makefile calls Questa, Quartus and Vivado on Windows through WSL interop). Each testbench prints one summary line in English
+(`... RESULT: PASS|FAIL`, `SUMMARY ...`, `TEST PASSED`) for `sim/regress.sh` to read. The keys in `fw/secure_boot/fw_key.h` and
+`mbox_key.h` are only test keys because the repo is public.
 
-## Cấu trúc
+## Structure
 
 ```text
 HRoT_SoC/
-├── rtl/            RTL dùng chung cho mô phỏng, FPGA và ASIC (xem rtl/README.md)
-│   ├── core/       lõi RV32I 5 tầng, có Zicsr, trap máy, WFI
-│   ├── bus/        AXI4-Lite master/slave, cầu AXI→APB, bộ giải mã APB, Firewall
-│   ├── periph/     SYSCSR, UART, GPIO, TIMER, WDT, PLIC-lite, Mailbox, SPI, FIFO, cổng clock
-│   ├── mem/        Boot ROM, RAM, ROM hai cổng, `SPI_Flash_ROM` (mô hình flash SPI chứa gói App, đặt ngoài `SoC_Top`), IMEM, wrapper SRAM và ROM logic cho ASIC
-│   ├── crypto/     lõi SHA-256 và vỏ AXI
+├── rtl/            RTL shared by simulation, FPGA and ASIC (see rtl/README.md)
+│   ├── core/       5-stage RV32I core, with Zicsr, machine trap, WFI
+│   ├── bus/        AXI4-Lite master/slave, AXI→APB bridge, APB decoder, Firewall
+│   ├── periph/     SYSCSR, UART, GPIO, TIMER, WDT, PLIC-lite, Mailbox, SPI, FIFO, clock gate
+│   ├── mem/        Boot ROM, RAM, dual-port ROM, `SPI_Flash_ROM` (SPI flash model holding the App package, placed outside `SoC_Top`), IMEM, SRAM wrapper and logic ROM for ASIC
+│   ├── crypto/     SHA-256 core and AXI wrapper
 │   └── top/        RISCV_Core.v, SoC_Top.v
-├── dv/             kiểm chứng (xem dv/README.md)
-│   ├── tb/         testbench lõi và toàn SoC, tb/soc/ ngoại vi APB, tb/mem/ bộ nhớ
-│   ├── agents/ env/ tests/   môi trường UVM AXI4-Lite, SHA-256 và APB
-│   ├── tests/asm/ tests/c/   chương trình tự kiểm cho lõi và SoC (assembly, C)
-│   ├── models/     mô hình SRAM macro cho mô phỏng
-│   └── sw/         mkhex.py: firmware thử viết tay cho SoC_Top_tb và FPGA
-├── fw/             firmware (xem docs/guides/Dev_Guide.md)
-│   ├── hal/        HAL SHA-256, HMAC, Ascon, driver UART/GPIO/Mailbox/WDT/SPI, khung mailbox, test host (hal/test/)
-│   ├── secure_boot/  Secure Boot và dịch vụ mailbox của lõi Secure, khóa thử
-│   ├── app/        firmware demo của lõi Main
+├── dv/             verification (see dv/README.md)
+│   ├── tb/         core and whole-SoC testbenches, tb/soc/ APB peripherals, tb/mem/ memories
+│   ├── agents/ env/ tests/   UVM environments for AXI4-Lite, SHA-256 and APB
+│   ├── tests/asm/ tests/c/   self-checking programs for the core and SoC (assembly, C)
+│   ├── models/     SRAM macro models for simulation
+│   └── sw/         mkhex.py: hand-written test firmware for SoC_Top_tb and FPGA
+├── fw/             firmware (see docs/guides/Dev_Guide.md)
+│   ├── hal/        HAL for SHA-256, HMAC, Ascon, UART/GPIO/Mailbox/WDT/SPI drivers, mailbox framing, host tests (hal/test/)
+│   ├── secure_boot/  Secure Boot and mailbox service of the Secure core, test keys
+│   ├── app/        demo firmware of the Main core
 │   ├── startup/    crt0
-│   └── tools/      ký gói App, dựng ảnh Boot ROM, ROM logic
-├── vp/             Virtual Platform SystemC/TLM-2.0 (xem vp/README.md)
-├── sim/            script Questa, regress.sh, cov.sh, run_vp.sh
-├── fpga/           top bọc chân, constraints, script build và báo cáo FPGA (xem fpga/README.md)
-├── asic/           top cấp chip ASIC_Top, SDC, luồng Yosys và Cadence (xem asic/README.md)
-└── docs/           tài liệu (xem docs/README.md)
+│   └── tools/      signing the App package, building the Boot ROM image, logic ROM
+├── vp/             SystemC/TLM-2.0 Virtual Platform (see vp/README.md)
+├── sim/            Questa scripts, regress.sh, cov.sh, run_vp.sh
+├── fpga/           pin wrapper tops, constraints, build scripts and FPGA reports (see fpga/README.md)
+├── asic/           chip-level top ASIC_Top, SDC, Yosys and Cadence flows (see asic/README.md)
+└── docs/           documents (see docs/README.md)
 ```
 
-## Tài liệu nên đọc trước
+## Documents to read first
 
-- [docs/guides/Dev_Guide.md](docs/guides/Dev_Guide.md): phân công, quy ước, cách chạy
-- [docs/spec/SoC_Memory_Map.md](docs/spec/SoC_Memory_Map.md): bản đồ địa chỉ và thanh ghi, trình tự khởi động
-- [docs/spec/Security_Model.md](docs/spec/Security_Model.md): mô hình bảo mật, yêu cầu và truy vết tới test
-- [docs/spec/Mailbox_Ascon_Protocol.md](docs/spec/Mailbox_Ascon_Protocol.md): giao thức mailbox cho Ascon
-- [docs/diagrams/](docs/diagrams/README.md): bộ sơ đồ kiến trúc và lưu đồ (draw.io)
+- [docs/guides/Dev_Guide.md](docs/guides/Dev_Guide.md): task split, conventions, how to run
+- [docs/spec/SoC_Memory_Map.md](docs/spec/SoC_Memory_Map.md): address and register map, boot sequence
+- [docs/spec/Security_Model.md](docs/spec/Security_Model.md): security model, requirements and traceability to tests
+- [docs/spec/Mailbox_Ascon_Protocol.md](docs/spec/Mailbox_Ascon_Protocol.md): mailbox protocol for Ascon
+- [docs/diagrams/](docs/diagrams/README.md): set of architecture diagrams and flowcharts (draw.io). The labels inside the diagrams are in Vietnamese.
 
 ## Known limits and open items
 
@@ -115,4 +115,4 @@ HRoT_SoC/
 - Power numbers of the FPGA are PowerPlay estimates, not measurements.
 - Task IDs such as P-37 or N-30 in comments and documents refer to the task list of the project, kept in the git history.
 
-Tiến độ và giao diện giữa hai người theo dõi ở Google Sheet "Tiến độ Kiến trúc hai vùng" (link trong `docs/README.md`).
+Progress and the interfaces between the two people are tracked in the Google Sheet "Tiến độ Kiến trúc hai vùng" (Two-Zone Architecture Progress) (link in `docs/README.md`).
