@@ -1,6 +1,6 @@
 # Báo cáo PPA FPGA (N-30)
 
-> Đo ngày 07/11/2026 (Nguyên) trên cùng một RTL, `VERIFY_GATE = 1`, firmware thử của `dv/sw/mkhex.py`, clock 50 MHz. Lịch sử các lần đo và đường găng ở `FPGA_Results.md`. Báo cáo gốc ở `fpga/reports/`.
+> Đo ngày 07/11/2026 (Nguyên) trên cùng một RTL, `VERIFY_GATE = 1`, firmware thử của `dv/sw/mkhex.py`, clock 50 MHz. Báo cáo gốc ở `fpga/reports/`.
 
 ## Tóm tắt
 
