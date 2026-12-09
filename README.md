@@ -93,7 +93,6 @@ HRoT_SoC/
 ├── sim/            script Questa, regress.sh, cov.sh, run_vp.sh
 ├── fpga/           top bọc chân, constraints, script build và báo cáo FPGA (xem fpga/README.md)
 ├── asic/           top cấp chip ASIC_Top, SDC, luồng Yosys và Cadence (xem asic/README.md)
-├── pd/             constraints, scripts, reports của luồng PD
 └── docs/           tài liệu (xem docs/README.md)
 ```
 

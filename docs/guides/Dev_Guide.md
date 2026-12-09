@@ -13,7 +13,7 @@
 | `dv/tests/asm/`, `dv/tests/c/` · `dv/sw/mkhex.py` | Chương trình tự kiểm tra cho lõi (`core_isa_test`, `core_trap_test`, `ascon_core_test` bằng C, P-36), chương trình tấn công `soc_attack_app` (P-32) · firmware thử viết tay cho `SoC_Top_tb` | Phát · Nguyên |
 | `fw/` | HAL SHA-256, HMAC-SHA256 (`hmac_sha256.h`, P-35), Ascon-AEAD128 bằng phần mềm (`ascon_aead.h`, NIST SP 800-232, P-36), khung mailbox Ascon và hàm gọi phía App (`mbox_proto.h`, I-10), định dạng gói firmware (`fw_image.h`, P-35), driver UART/GPIO (`uart.h`, `gpio.h`, P-11), driver Mailbox (`mailbox.h`, P-16), driver WDT (`wdt.h`), crt0, linker script, Secure Boot (`fw/secure_boot`, P-13), firmware App demo (`fw/app`, P-16), `fw/tools/rom_image.py`, Host giả `fw/tools/kx_host.py` (M9) | Phát |
 | `vp/` | Virtual Platform SystemC/TLM-2.0 (chạy HAL thật) | Nguyên |
-| `fpga/` (`intel/de2`, `xilinx/artix7`, `xilinx/kv260`, `reports`) · `asic/`, `pd/` | Tổng hợp FPGA và báo cáo · luồng ASIC (`asic/`: SDC, `ASIC_Top`, luồng thử Yosys, luồng Genus cho server trường, xem `asic/README.md`) | Nguyên · Phát |
+| `fpga/` (`intel/de2`, `xilinx/artix7`, `xilinx/kv260`, `reports`) · `asic/` | Tổng hợp FPGA và báo cáo · luồng ASIC (`asic/`: SDC, `ASIC_Top`, luồng thử Yosys, luồng Genus cho server trường, xem `asic/README.md`) | Nguyên · Phát |
 
 ## 2. Giao kèo của `RISCV_Core` với bên ngoài
 
