@@ -196,7 +196,7 @@ try_cmd {addFiller -cell [dbGet [dbGet -p head.libCells.name FILL*].name] -prefi
 try_cmd {editTrim -nets [list $PWR_NET $GND_NET]}
 # On 04/12 editTrim also cut the regular VSS wires of 7 tie-low pins (globalNetConnect -type tielo):
 # 7 IMPVFC-92 opens and 7 IMPVFC-94 dangling Metal1 pieces. One ecoRoute after it joined them again
-# and also removed the last Metal1 spacing DRC, setup stayed at +45 ps (asic/reports/innovus/fix_route.txt)
+# and also removed the last Metal1 spacing DRC, setup stayed at +45 ps (asic/reports/innovus/run_0412/fix_route.txt)
 try_cmd {ecoRoute}
 saveDesign DBS/route.enc
 
