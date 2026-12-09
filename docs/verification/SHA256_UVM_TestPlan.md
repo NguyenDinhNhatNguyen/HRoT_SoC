@@ -1,143 +1,143 @@
 # Test Plan UVM — SHA-256 AXI4-Lite Slave
 
-> Viết Tuần 6, cập nhật 25/10/2026 theo P-08 và I-05, 30/10/2026 theo P-17, 05/11/2026 theo P-19 · Người viết: Phát (DV) · Phục vụ: P-08 (sequence ngẫu nhiên, xong), P-17 (scoreboard DPI, xong), P-19 (coverage, xong)
-> Register map và hợp đồng: `docs/spec/SHA256_Register_Map.md`
+> Written in Week 6, updated 25/10/2026 for P-08 and I-05, 30/10/2026 for P-17, 05/11/2026 for P-19 · Author: Phát (DV) · Serves: P-08 (random sequences, done), P-17 (DPI scoreboard, done), P-19 (coverage, done)
+> Register map and contract: `docs/spec/SHA256_Register_Map.md`
 
-## 1. Phạm vi và mục tiêu
+## 1. Scope and goals
 
-**DUT:** `SHA256_Wrapper` (AXI4-Lite slave, base `0x5000_0000`) bọc `SHA256_Core` (66 chu kỳ từ START đến DONE cho mỗi khối).
+**DUT:** `SHA256_Wrapper` (AXI4-Lite slave, base `0x5000_0000`) wraps `SHA256_Core` (66 cycles from START to DONE for each block).
 
-**Mục tiêu:** chứng minh (a) hash đúng với mọi độ dài message, (b) giao thức thanh ghi đúng (START/INIT/BUSY/DONE), (c) tuân thủ AXI4-Lite dưới mọi thứ tự và độ trễ handshake, (d) hồi phục đúng sau reset, (e) không hỏng dữ liệu khi bị truy cập sai thứ tự.
+**Goals:** prove (a) the hash is correct for every message length, (b) the register protocol is correct (START/INIT/BUSY/DONE), (c) AXI4-Lite compliance under every handshake order and delay, (d) correct recovery after reset, (e) no data corruption under out-of-order accesses.
 
-**Ngoài phạm vi:** logic Secure Boot ở mức SoC (Tuần 10), Dual-Port ROM và SYSCSR.
+**Out of scope:** Secure Boot logic at SoC level (Week 10), Dual-Port ROM and SYSCSR.
 
-## 2. Thông số đã chốt (I-05)
+## 2. Fixed parameters (I-05)
 
-| # | Thông số | Nguồn |
+| # | Parameter | Source |
 | --- | --- | --- |
-| A1 | Offset trống trong cửa sổ 64 KB (`0x48`, `0x4C`, `0x70`–`0xFFFF`): `OKAY`, đọc 0, ghi bỏ qua, không alias. Ngoài mọi slave: `DECERR` từ default slave của `SoC_Top` | I-05, RTL sửa ở `a968cce` |
-| A2 | Độ trễ khối = 66 chu kỳ từ lúc START được chấp nhận đến DONE (64 vòng + 1 cộng H + 1 nhận lệnh AXI). Sequence chờ DONE tối đa `poll_limit` = 500 lần đọc STATUS | I-05 |
-| A3 | `DONE` sticky, xóa khi START. Ghi BLOCK hoặc START lúc `BUSY` bị bỏ qua | Hợp đồng HAL #3, #4, #6 |
-| A4 | Reset ở RTL là active-high, interface UVM là active-low (`rst_n`) → `tb_sha256_top` nối `~rst_n` | – |
-| A5 | Wrapper bỏ qua `WSTRB`, mỗi lần ghi luôn ghi cả word | Hợp đồng HAL #7 |
+| A1 | Unused offsets in the 64 KB window (`0x48`, `0x4C`, `0x70`–`0xFFFF`): `OKAY`, read 0, write ignored, no alias. Outside every slave: `DECERR` from the default slave of `SoC_Top` | I-05, RTL fixed in `a968cce` |
+| A2 | Block latency = 66 cycles from the accepted START to DONE (64 rounds + 1 H addition + 1 AXI command accept). The sequence waits for DONE for at most `poll_limit` = 500 STATUS reads | I-05 |
+| A3 | `DONE` is sticky, cleared by START. A BLOCK or START write while `BUSY` is ignored | HAL contract #3, #4, #6 |
+| A4 | Reset is active-high in the RTL, the UVM interface is active-low (`rst_n`) → `tb_sha256_top` connects `~rst_n` | – |
+| A5 | The wrapper ignores `WSTRB`, every write always writes the whole word | HAL contract #7 |
 
-## 3. Kiến trúc kiểm chứng
+## 3. Verification architecture
 
-Tái sử dụng agent AXI4-Lite đã có (driver, monitor, sequencer, SVA trong `axi4_lite_if`). Top `dv/env/tb_sha256_top.sv` nối agent thẳng vào DUT thật.
+Reuse the existing AXI4-Lite agent (driver, monitor, sequencer, SVA in `axi4_lite_if`). The top `dv/env/tb_sha256_top.sv` connects the agent directly to the real DUT.
 
-| Thành phần | Vai trò | Tình trạng |
+| Component | Role | Status |
 | --- | --- | --- |
-| `dv/env/sha256_ref.svh` | Mô hình tham chiếu SHA-256 bằng SV (cùng thuật toán với `fw/hal/test/sha256_ref.c`) | Có (P-08) |
-| `dv/tests/sha256_seq_lib.svh` | Sequence tự kiểm tra: băm message theo luồng HAL, so với `sha256_ref`, gom lỗi và bỏ qua kết quả bị reset cắt ngang | Có (P-08) |
-| `dv/tests/sha256_tests.svh` | `sha256_base_test` + test con, mỗi test ghi đè `run_stimulus()` | Có (P-08) |
-| `dv/env/sha256_ref_dpi.c` + `sha256_scoreboard` | Golden bọc `fw/hal/test/sha256_ref.c` bằng DPI-C, scoreboard thụ động dựng lại khối từ các ghi BLOCK, dự đoán mọi lần đọc (STATUS, HASH, thanh ghi đọc 0) | Có (P-17), bật trong mọi test `sha256_*` |
-| `sha256_reg_model` | Mô hình thanh ghi khớp chu kỳ: BLOCK (W), CTRL, STATUS, HASH (RO), BUSY từ cạnh START + 1 tới + 65, DONE và digest mới từ + 66, bỏ qua ghi khi BUSY, khối không rõ sau reset | Có (P-17), trong `sha256_scoreboard.svh` |
-| `dv/env/sha256_coverage.svh` | Covergroup mục 6, subscriber thụ động trên monitor AXI, chỉ biên dịch khi có `+define+HROT_COV` (`make cov`) | Có (P-19, 05/11) |
+| `dv/env/sha256_ref.svh` | SHA-256 reference model in SV (same algorithm as `fw/hal/test/sha256_ref.c`) | Done (P-08) |
+| `dv/tests/sha256_seq_lib.svh` | Self-checking sequences: hash a message following the HAL flow, compare with `sha256_ref`, collect errors and skip results cut by a reset | Done (P-08) |
+| `dv/tests/sha256_tests.svh` | `sha256_base_test` + child tests, each test overrides `run_stimulus()` | Done (P-08) |
+| `dv/env/sha256_ref_dpi.c` + `sha256_scoreboard` | Golden model wrapping `fw/hal/test/sha256_ref.c` through DPI-C, passive scoreboard rebuilds the block from the BLOCK writes, predicts every read (STATUS, HASH, registers that read 0) | Done (P-17), enabled in every `sha256_*` test |
+| `sha256_reg_model` | Cycle-accurate register model: BLOCK (W), CTRL, STATUS, HASH (RO), BUSY from the START edge + 1 to + 65, DONE and the new digest from + 66, writes ignored while BUSY, block unknown after reset | Done (P-17), in `sha256_scoreboard.svh` |
+| `dv/env/sha256_coverage.svh` | Covergroups of section 6, passive subscriber on the AXI monitor, compiled only with `+define+HROT_COV` (`make cov`) | Done (P-19, 05/11) |
 
-`axi4_lite_scoreboard` (mô hình bộ nhớ chung) **không dùng** cho DUT này vì thanh ghi RO/W1-clear/side-effect không khớp mô hình bộ nhớ.
+`axi4_lite_scoreboard` (generic memory model) is **not used** for this DUT because RO/W1-clear/side-effect registers do not fit a memory model.
 
-Hàm `hash_msg` trong `sha256_base_seq` (tham số: nội dung message, độ trễ AXI ngẫu nhiên, thứ tự ghi BLOCK, đọc STATUS xen kẽ) thực hiện đúng luồng của HAL: kiểm BUSY → ghi 16 BLOCK → ghi CTRL → poll STATUS đến DONE (có timeout) → đọc 8 HASH.
+The `hash_msg` function in `sha256_base_seq` (parameters: message content, random AXI delay, BLOCK write order, interleaved STATUS reads) follows the HAL flow exactly: check BUSY → write 16 BLOCK → write CTRL → poll STATUS until DONE (with timeout) → read 8 HASH.
 
-## 4. Danh sách tính năng cần kiểm (Verification Plan)
+## 4. Feature list to verify (Verification Plan)
 
-| ID | Tính năng | Kiểm tra / Tiêu chí PASS | Cách kiểm | Ưu tiên |
+| ID | Feature | Check / PASS criterion | Method | Priority |
 | --- | --- | --- | --- | --- |
-| F-REG-01 | Giá trị sau reset | STATUS=0, BLOCK/CTRL đọc 0, HASH đọc IV (lõi nạp IV khi reset) | Test đọc | Cao |
-| F-REG-02 | BLOCK chỉ ghi, luôn ghi cả word | Ghi với WSTRB bất kỳ vẫn ghi cả word (A5), đọc BLOCK ra 0. Kiểm gián tiếp qua hash | Directed | Cao |
-| F-REG-03 | Thanh ghi RO không bị ghi đè | Ghi vào STATUS/HASH không đổi giá trị | Scoreboard | Trung bình |
-| F-REG-04 | Địa chỉ ngoài map | Theo A1; không tác dụng phụ lên trạng thái | Scoreboard | Trung bình |
-| F-HASH-01 | Một khối, KAT chuẩn | Digest rỗng, "abc" khớp NIST | KAT test | Cao |
-| F-HASH-02 | Nhiều khối, chaining | "abcdbcde…nopq" (56 byte, 2 khối) và 1M×'a' khớp | KAT test | Cao |
-| F-HASH-03 | Mọi độ dài biên | Độ dài 0,1,55,56,57,63,64,65,119,120,127,128 khớp golden | Directed + rand | Cao |
-| F-HASH-04 | INIT đúng | INIT nạp lại IV: hai message liên tiếp độc lập; thiếu INIT thì chaining | Directed | Cao |
-| F-CTL-01 | START tự xóa | Sau START, ghi lại CTRL không tự chạy thêm | Scoreboard | Cao |
-| F-CTL-02 | BUSY/DONE đúng pha | START → BUSY=1,DONE=0 → BUSY=0,DONE=1, không bao giờ cả hai bằng 1 | Sequence + scoreboard | Cao |
-| F-CTL-03 | DONE sticky, xóa khi START | DONE giữ 1 qua nhiều lần đọc; về 0 khi START kế | Scoreboard | Cao |
-| F-CTL-04 | Độ trễ khối | DONE đúng 66 chu kỳ sau khi START được chấp nhận (A2) | SVA | Trung bình |
-| F-CTL-05 | START khi BUSY | Bị bỏ qua, hash đang chạy không đổi | Directed | Cao |
-| F-CTL-06 | Ghi BLOCK khi BUSY | Bị bỏ qua, hash đang chạy không đổi | Directed | Cao |
-| F-CTL-07 | Đọc HASH trước DONE | Không treo bus; (không kiểm giá trị) | Directed | Thấp |
-| F-RST-01 | Reset giữa chừng | Reset khi BUSY → STATUS=0, IV phục hồi, message kế đúng | Directed | Cao |
-| F-AXI-01 | AW/W đến theo mọi thứ tự | AW trước W, W trước AW, đồng thời | Rand delay | Cao |
-| F-AXI-02 | Back-pressure | BREADY/RREADY trễ 0–8 chu kỳ, DUT giữ ổn định | Rand delay + SVA | Cao |
-| F-AXI-03 | Truy cập đọc/ghi đan xen khi BUSY | Đọc STATUS liên tục trong lúc ghi khối kế | Stress | Cao |
-| F-AXI-04 | Tuân thủ giao thức | 0 lỗi SVA (`assert_fail_count == 0`) | SVA có sẵn | Cao |
-| F-ROB-01 | Dữ liệu nhiễu (Tuần 10) | Địa chỉ/WSTRB/thứ tự bất hợp lệ không làm hỏng message đang chạy hay treo bus | Noise test | Trung bình |
+| F-REG-01 | Value after reset | STATUS=0, BLOCK/CTRL read 0, HASH reads IV (the core loads IV on reset) | Read test | High |
+| F-REG-02 | BLOCK is write-only, always writes the whole word | A write with any WSTRB still writes the whole word (A5), a BLOCK read returns 0. Checked indirectly through the hash | Directed | High |
+| F-REG-03 | RO registers are not overwritten | A write to STATUS/HASH does not change the value | Scoreboard | Medium |
+| F-REG-04 | Address outside the map | Per A1; no side effect on the state | Scoreboard | Medium |
+| F-HASH-01 | One block, standard KAT | Empty digest, "abc" match NIST | KAT test | High |
+| F-HASH-02 | Multiple blocks, chaining | "abcdbcde…nopq" (56 bytes, 2 blocks) and 1M×'a' match | KAT test | High |
+| F-HASH-03 | Every boundary length | Lengths 0,1,55,56,57,63,64,65,119,120,127,128 match the golden model | Directed + rand | High |
+| F-HASH-04 | Correct INIT | INIT reloads IV: two consecutive messages are independent; without INIT the blocks chain | Directed | High |
+| F-CTL-01 | START clears itself | After START, writing CTRL again does not start another run | Scoreboard | High |
+| F-CTL-02 | BUSY/DONE in the right phase | START → BUSY=1,DONE=0 → BUSY=0,DONE=1, never both 1 | Sequence + scoreboard | High |
+| F-CTL-03 | DONE sticky, cleared by START | DONE stays 1 over many reads, goes to 0 at the next START | Scoreboard | High |
+| F-CTL-04 | Block latency | DONE exactly 66 cycles after the accepted START (A2) | SVA | Medium |
+| F-CTL-05 | START while BUSY | Ignored, the running hash does not change | Directed | High |
+| F-CTL-06 | BLOCK write while BUSY | Ignored, the running hash does not change | Directed | High |
+| F-CTL-07 | HASH read before DONE | Does not hang the bus; (value not checked) | Directed | Low |
+| F-RST-01 | Reset in the middle | Reset while BUSY → STATUS=0, IV restored, the next message is correct | Directed | High |
+| F-AXI-01 | AW/W arrive in any order | AW before W, W before AW, simultaneous | Rand delay | High |
+| F-AXI-02 | Back-pressure | BREADY/RREADY delayed 0–8 cycles, DUT stays stable | Rand delay + SVA | High |
+| F-AXI-03 | Interleaved reads/writes while BUSY | Continuous STATUS reads while writing the next block | Stress | High |
+| F-AXI-04 | Protocol compliance | 0 SVA errors (`assert_fail_count == 0`) | Existing SVA | High |
+| F-ROB-01 | Noisy data (Week 10) | Illegal address/WSTRB/order does not corrupt the running message or hang the bus | Noise test | Medium |
 
-## 5. Danh sách test
+## 5. Test list
 
-Chạy bằng `vsim -c -do "set DUT sha256; set TEST <tên>; do run_uvm.do"`.
+Run with `vsim -c -do "set DUT sha256; set TEST <name>; do run_uvm.do"`.
 
-Đã có (P-08, 25/10):
+Done (P-08, 25/10):
 
-| Test | Sequence | Feature | Ghi chú |
+| Test | Sequence | Feature | Notes |
 | --- | --- | --- | --- |
-| `sha256_kat_test` | `sha256_kat_seq`: rỗng, "abc", 56 byte | F-HASH-01/02 | Đáp án cứng, không phụ thuộc mô hình SV |
-| `sha256_ctl_test` | `sha256_ctl_seq`: rác và START khi BUSY, đọc HASH sớm, DONE sticky, CTRL không START, ghi RO và offset trống, chaining, INIT nạp lại IV | F-CTL-01/03/05/06/07, F-HASH-04, F-REG-03/04 | Trình tự cố định, không phụ thuộc delay |
-| `sha256_rand_test` | `sha256_rand_seq`: độ dài có trọng số vào các biên, delay AXI, thứ tự ghi BLOCK và đọc HASH ngẫu nhiên, đọc STATUS xen kẽ | F-HASH-03, F-AXI-01/02/03 | `+NUM_MSGS=<n>` (mặc định 40), `+MAX_LEN=<byte>` (mặc định 600, mọi độ dài kể cả các biên đều ≤ `MAX_LEN` từ 05/11). Thêm `+RESET_AT_NS=<t>` để kiểm F-RST-01, `+RESET_EVERY_NS=<t>` để reset lặp lại mỗi t đến 2t ns (P-19) |
-| `sha256_reg_test` | `sha256_reg_seq` (P-19): đọc cả map sau reset, CTRL không START khi IDLE và khi BUSY, START không INIT khi IDLE, ghi BLOCK với WSTRB khác `F`, poll lần đầu đã thấy DONE | F-REG-01, F-REG-02, F-CTL-01 | Phải chạy ngay sau reset (khi còn IDLE) |
-| `sha256_full_test` | reg → KAT → ctl → rand | các mục trên | Nằm trong `make test` |
-| `sha256_alias_test` | `sha256_alias_seq`: offset từ `0x100` trở lên | F-REG-04 | Tìm ra lỗi alias, RTL sửa ở `a968cce`. Không nằm trong `make test` |
+| `sha256_kat_test` | `sha256_kat_seq`: empty, "abc", 56 bytes | F-HASH-01/02 | Hard-coded answers, independent of the SV model |
+| `sha256_ctl_test` | `sha256_ctl_seq`: garbage and START while BUSY, early HASH read, sticky DONE, CTRL without START, writes to RO and unused offsets, chaining, INIT reloads IV | F-CTL-01/03/05/06/07, F-HASH-04, F-REG-03/04 | Fixed order, independent of delay |
+| `sha256_rand_test` | `sha256_rand_seq`: weighted lengths toward the boundaries, AXI delay, random BLOCK write order and HASH read order, interleaved STATUS reads | F-HASH-03, F-AXI-01/02/03 | `+NUM_MSGS=<n>` (default 40), `+MAX_LEN=<byte>` (default 600, every length including the boundaries is ≤ `MAX_LEN` since 05/11). Add `+RESET_AT_NS=<t>` to check F-RST-01, `+RESET_EVERY_NS=<t>` to repeat the reset every t to 2t ns (P-19) |
+| `sha256_reg_test` | `sha256_reg_seq` (P-19): read the whole map after reset, CTRL without START while IDLE and while BUSY, START without INIT while IDLE, BLOCK write with WSTRB other than `F`, first poll already sees DONE | F-REG-01, F-REG-02, F-CTL-01 | Must run right after reset (while still IDLE) |
+| `sha256_full_test` | reg → KAT → ctl → rand | the items above | Part of `make test` |
+| `sha256_alias_test` | `sha256_alias_seq`: offsets from `0x100` up | F-REG-04 | Found the alias bug, RTL fixed in `a968cce`. Not part of `make test` |
 
-Chưa có (làm khi cần, coverage ở mục 6 đã đạt mà không cần chúng):
+Not done yet (to do when needed, the coverage in section 6 is already reached without them):
 
-| Test | Feature | Ghi chú |
+| Test | Feature | Notes |
 | --- | --- | --- |
-| `sha256_len_sweep_test` | F-HASH-03 | Quét đủ 0..300 byte, hiện `sha256_rand_test` mới chọn ngẫu nhiên có trọng số |
-| `sha256_reset_mid_op_test` | F-RST-01 | Reset ở pha ngẫu nhiên khi BUSY. Từ P-19 `+RESET_EVERY_NS` đã cho reset rơi vào mọi pha (`cg_reset` 100%) |
-| `sha256_axi_stress_test` | F-AXI-03 | Back-pressure tối đa liên tục |
-| `sha256_noise_test` | F-ROB-01 | Xen giao dịch bất hợp lệ vào luồng hợp lệ |
+| `sha256_len_sweep_test` | F-HASH-03 | Sweep every length 0..300 bytes, today only `sha256_rand_test` picks them randomly with weights |
+| `sha256_reset_mid_op_test` | F-RST-01 | Reset at a random phase while BUSY. Since P-19, `+RESET_EVERY_NS` already makes the reset hit every phase (`cg_reset` 100%) |
+| `sha256_axi_stress_test` | F-AXI-03 | Continuous maximum back-pressure |
+| `sha256_noise_test` | F-ROB-01 | Insert illegal transactions into the legal flow |
 
-**Seed:** mỗi test ngẫu nhiên nên chạy tối thiểu 20 seed trước khi báo cáo cuối. P-08 mới chạy 3 seed mỗi test.
+**Seed:** every random test should run at least 20 seeds before the final report. P-08 ran only 3 seeds per test.
 
 ## 6. Functional Coverage (P-19)
 
-Covergroup nằm ở `dv/env/sha256_coverage.svh`. Đây là subscriber thụ động nghe monitor AXI, giống `sha256_scoreboard`, và tự dựng lại pha BUSY/DONE, chuỗi khối và độ dài message từ bus. Chỉ biên dịch khi có `+define+HROT_COV`, nên `make test` và build Verilator không đổi. Chạy bằng `make cov` (`sim/cov.sh`, mục 6.1).
+The covergroups are in `dv/env/sha256_coverage.svh`. It is a passive subscriber on the AXI monitor, like `sha256_scoreboard`, and rebuilds the BUSY/DONE phase, the block sequence and the message length from the bus by itself. It is compiled only with `+define+HROT_COV`, so `make test` and the Verilator build do not change. Run it with `make cov` (`sim/cov.sh`, section 6.1).
 
-| Covergroup | Điểm lấy mẫu (bins) |
+| Covergroup | Sampling points (bins) |
 | --- | --- |
-| `cg_reg_access` | lớp thanh ghi {BLOCK, CTRL, STATUS, HASH, offset trống trong `0x00`–`0xFF`, từ `0x100` trở lên} × đọc/ghi, `wstrb` của lần ghi ∈ {F, 0, từng lane, khác} |
-| `cg_msg` | độ dài {0, 1–54, 55, 56, 57–62, 63, 64, 65–118, 119, 120, 121–127, 128, >128} và số khối {1, 2, 3, 4+}. Một message là chuỗi START bắt đầu bằng INIT, độ dài đọc từ phần pad của khối cuối (word 14, 15), chỉ lấy mẫu khi số khối khớp độ dài, nên khối ngẫu nhiên của `sha256_ctl_seq` không bị tính |
-| `cg_ctrl` | `INIT` × `START` × pha (IDLE/BUSY/DONE) khi ghi CTRL, gồm START khi BUSY |
-| `cg_block_write` | pha khi ghi BLOCK, gồm ghi khi BUSY (phải bị bỏ qua) |
-| `cg_status` | chuyển giá trị STATUS giữa hai lần đọc: IDLE→BUSY, BUSY→DONE, DONE→BUSY, giữ BUSY, giữ DONE, giữ IDLE |
-| `cg_axi` | thứ tự AWVALID/WVALID {AW trước, W trước, cùng lúc}, độ trễ phản hồi {0–1, 2–4, 5+} × đọc/ghi, khoảng nghỉ trước yêu cầu {0–1, 2–4, 5+} chu kỳ, đo trên bus (monitor ghi cạnh VALID lên đầu tiên và cạnh B/R) |
-| `cg_reset` | pha khi reset tới: IDLE, BUSY đầu (chu kỳ 1–22), giữa (23–44), cuối (45–65), DONE |
-| `cg_poll` | số lần đọc STATUS sau START tới lần đầu thấy DONE {1, 2–10, >10} |
+| `cg_reg_access` | register class {BLOCK, CTRL, STATUS, HASH, unused offset in `0x00`–`0xFF`, from `0x100` up} × read/write, `wstrb` of the write ∈ {F, 0, single lane, other} |
+| `cg_msg` | length {0, 1–54, 55, 56, 57–62, 63, 64, 65–118, 119, 120, 121–127, 128, >128} and block count {1, 2, 3, 4+}. A message is a chain of START beginning with INIT, the length is read from the pad of the last block (word 14, 15), sampled only when the block count matches the length, so the random blocks of `sha256_ctl_seq` are not counted |
+| `cg_ctrl` | `INIT` × `START` × phase (IDLE/BUSY/DONE) at the CTRL write, including START while BUSY |
+| `cg_block_write` | phase at the BLOCK write, including a write while BUSY (must be ignored) |
+| `cg_status` | STATUS value change between two reads: IDLE→BUSY, BUSY→DONE, DONE→BUSY, stay BUSY, stay DONE, stay IDLE |
+| `cg_axi` | AWVALID/WVALID order {AW first, W first, same time}, response delay {0–1, 2–4, 5+} × read/write, idle gap before the request {0–1, 2–4, 5+} cycles, measured on the bus (the monitor records the first VALID rising edge and the B/R edge) |
+| `cg_reset` | phase when the reset arrives: IDLE, BUSY early (cycles 1–22), middle (23–44), late (45–65), DONE |
+| `cg_poll` | number of STATUS reads after START until DONE is first seen {1, 2–10, >10} |
 
-**Mục tiêu đóng:** functional coverage 100% (bin bất khả thi phải có waiver ghi lý do), code coverage (statement, branch) ≥ 95% trên `SHA256_Wrapper`, ≥ 90% trên `SHA256_Core`, 0 lỗi UVM, 0 lỗi SVA.
+**Closure target:** functional coverage 100% (an unreachable bin needs a waiver with a reason), code coverage (statement, branch) ≥ 95% on `SHA256_Wrapper`, ≥ 90% on `SHA256_Core`, 0 UVM errors, 0 SVA errors.
 
-**Kết quả 05/11 (Questa 10.2c, `make cov`):** cả 8 covergroup 100%, không cần waiver. `SHA256_Wrapper` và `SHA256_Core` đạt 100% statement, branch, condition và expression. `AXI4_Lite_Slave_Template` 94,1% statement, 90% branch: thiếu nhánh `default` của hai FSM (không thể chạm tới) và hạng tử `AWVALID = 0` trong `reg_wen` (agent luôn gửi AW cùng W).
+**Result 05/11 (Questa 10.2c, `make cov`):** all 8 covergroups 100%, no waiver needed. `SHA256_Wrapper` and `SHA256_Core` reach 100% statement, branch, condition and expression. `AXI4_Lite_Slave_Template` 94.1% statement, 90% branch: the `default` branch of two FSMs is missing (unreachable) and the `AWVALID = 0` term in `reg_wen` (the agent always sends AW together with W).
 
 ### 6.1 `make cov`
 
-`sim/cov.sh` chạy trên Questa các test của lõi, SHA-256 và APB với code coverage trên RTL (`+cover=sbcef`) và covergroup bật, gộp các UCDB rồi ghi vào `build/cov/`: `merged.ucdb`, `cvg.txt` (mọi bin), `code.txt` (theo design unit), `html/`, `summary.txt`. Script trả mã 0 khi mọi lần chạy PASS và đạt mục tiêu ở trên. Ngoài SHA-256, cùng lần chạy còn có:
+`sim/cov.sh` runs the core, SHA-256 and APB tests on Questa with code coverage on the RTL (`+cover=sbcef`) and covergroups enabled, merges the UCDBs and writes to `build/cov/`: `merged.ucdb`, `cvg.txt` (every bin), `code.txt` (per design unit), `html/`, `summary.txt`. The script returns code 0 when every run PASSes and meets the targets above. Besides SHA-256, the same run also has:
 
-- APB (`dv/env/apb_coverage.svh`): cửa sổ slave × đọc/ghi, PSLVERR, wait state của RAM model, PSTRB, thanh ghi của GPIO, TIMER và hai phía Mailbox, hai bus cùng kết thúc truyền Mailbox trên một cạnh, cạnh lên và xuống của 4 dây ngắt. 100%. GPIO, TIMER, Mailbox đạt 100% code coverage.
-- Lõi, assertion (07/11): `dv/tb/RISCV_Core_sva.sv`, 11 assertion bind vào mọi `RISCV_Core` (cổng dữ liệu, fetch, trap), chạy trong mọi TB của lõi và trên cả hai lõi của các TB firmware SoC, 0 lần FAIL. Cài thử 3 lỗi vào `CSR_Unit` (mepc lệch, MPIE luôn 1, mtvec lệch): assertion bắt cả 3, riêng lỗi MPIE thì `core_trap_test` không bắt được.
-- Lõi (`RISCV_Core_prog_tb` với `+define+HROT_COV`): mọi lệnh RV32I, Zicsr, FENCE, FENCE.I, ECALL, EBREAK, MRET, WFI, load/store × có và không `bus_stall`, mọi nguyên nhân trap × stall, forwarding, load-use, rẽ nhánh, redirect. 100%. Code coverage của lõi 99% statement, 98,6% branch. Phần còn thiếu là nhánh `default` của mux không thể chạm tới (`ALU`, `ALU_decoder`, forwarding trong `RISCV_Core`) và hai hạng tử chặn thừa (`illegal_ID` cùng `Branch_ID_out`/`Jump_ID_out`, vì `Control_Unit` đã không bật hai tín hiệu này với mã lệnh sai).
+- APB (`dv/env/apb_coverage.svh`): slave window × read/write, PSLVERR, wait state of the RAM model, PSTRB, registers of GPIO, TIMER and both sides of the Mailbox, both buses ending a Mailbox transfer on the same edge, rising and falling edges of the 4 interrupt wires. 100%. GPIO, TIMER, Mailbox reach 100% code coverage.
+- Core, assertions (07/11): `dv/tb/RISCV_Core_sva.sv`, 11 assertions bound into every `RISCV_Core` (data port, fetch, trap), run in every core TB and on both cores of the SoC firmware TBs, 0 FAILs. Three bugs were injected into `CSR_Unit` (wrong mepc, MPIE always 1, wrong mtvec): the assertions caught all 3, but `core_trap_test` did not catch the MPIE bug.
+- Core (`RISCV_Core_prog_tb` with `+define+HROT_COV`): every RV32I, Zicsr, FENCE, FENCE.I, ECALL, EBREAK, MRET, WFI instruction, load/store × with and without `bus_stall`, every trap cause × stall, forwarding, load-use, branch, redirect. 100%. Code coverage of the core is 99% statement, 98.6% branch. What is missing is the unreachable `default` branch of muxes (`ALU`, `ALU_decoder`, forwarding in `RISCV_Core`) and two redundant blocking terms (`illegal_ID` together with `Branch_ID_out`/`Jump_ID_out`, because `Control_Unit` already does not raise these two signals for a wrong opcode).
 
-Coverage tìm ra 4 lỗ hổng test, đã đóng ngày 05/11: lệnh `ORI` chưa từng chạy (`core_isa_test` chỉ có `ori` ở nhánh `fail`), FENCE, FENCE.I, WFI chưa có trong chương trình nào, các mã lệnh dành riêng (nhánh funct3 010/011, JALR funct3 ≠ 0, funct7 lạ, URET, SRET...), CSR `mvendorid`/`marchid`/`mimpid`, ghi `mcause`/`mtval` và ngắt ngoài bị che bởi `mie.MEIE` chưa được kiểm. Tất cả đã thêm vào `core_isa_test` và `core_trap_test`.
+Coverage found 4 test gaps, closed on 05/11: the `ORI` instruction never ran (`core_isa_test` has `ori` only in the `fail` branch), FENCE, FENCE.I, WFI were in no program, reserved opcodes (funct3 010/011 branches, JALR funct3 ≠ 0, unknown funct7, URET, SRET...), CSRs `mvendorid`/`marchid`/`mimpid`, writes to `mcause`/`mtval` and the external interrupt masked by `mie.MEIE` were not checked. All were added to `core_isa_test` and `core_trap_test`.
 
-## 7. Tiêu chí PASS/FAIL tổng thể
+## 7. Overall PASS/FAIL criteria
 
-- Test PASS khi: không có `UVM_ERROR/UVM_FATAL`, `assert_fail_count == 0`, sequence không còn lỗi gom lại, và không chạm timeout toàn cục (`+TEST_TIMEOUT_US`). Scoreboard bộ nhớ tắt cho DUT này (`has_mem_scoreboard = 0`), scoreboard SHA bật (`has_sha_scoreboard = 1`, P-17).
-- Mọi test lỗi phải tái lập được bằng `TEST`+`SEED` (ghi vào log).
-- Mỗi lỗi RTL tìm ra được ghi vào bảng bug với ID, test phát hiện, seed.
+- A test PASSes when: there is no `UVM_ERROR/UVM_FATAL`, `assert_fail_count == 0`, the sequence has no collected error left, and the global timeout (`+TEST_TIMEOUT_US`) is not hit. The memory scoreboard is off for this DUT (`has_mem_scoreboard = 0`), the SHA scoreboard is on (`has_sha_scoreboard = 1`, P-17).
+- Every failing test must be reproducible with `TEST`+`SEED` (written to the log).
+- Every RTL bug found is recorded in the bug table with ID, detecting test, seed.
 
-## 8. Lộ trình triển khai
+## 8. Implementation roadmap
 
-| Tuần | Việc |
+| Week | Work |
 | --- | --- |
-| 6 (xong) | Test plan này + HAL (`fw/hal`) + golden C có sẵn |
-| 7 (xong, P-08) | Mô hình SV, sequence tự kiểm tra và 5 test đã có ở mục 5, chạy trên DUT thật |
-| 10 (P-17, hạn 15/11) | DPI golden, `sha256_scoreboard`, `sha256_reg_model`: xong 30/10. Các test còn thiếu ở mục 5 chưa làm |
-| 11 (P-18, hạn 22/11) | Regression UVM toàn SoC |
-| 12 (P-19, hạn 29/11) | Covergroup mục 6 và `make cov`: xong 05/11, mọi covergroup 100% |
-| 13 (P-20) | Báo cáo coverage cho M4 |
+| 6 (done) | This test plan + HAL (`fw/hal`) + existing C golden model |
+| 7 (done, P-08) | SV model, self-checking sequences and the 5 tests already listed in section 5, run on the real DUT |
+| 10 (P-17, due 15/11) | DPI golden model, `sha256_scoreboard`, `sha256_reg_model`: done 30/10. The missing tests in section 5 are not done |
+| 11 (P-18, due 22/11) | Full-SoC UVM regression |
+| 12 (P-19, due 29/11) | Covergroups of section 6 and `make cov`: done 05/11, every covergroup 100% |
+| 13 (P-20) | Coverage report for M4 |
 
-## 9. Phụ thuộc và rủi ro
+## 9. Dependencies and risks
 
-- **RTL SHA-256:** đã hoàn chỉnh và khớp hợp đồng. Lỗi alias offset ≥ `0x100` do P-08 tìm ra đã sửa ở `a968cce`.
-- **Reset khác cực** giữa RTL (active-high) và interface UVM (active-low): xử lý ở `tb_sha256_top`.
-- **Thông số:** A1, A2 đã chốt ở I-05 (mục 2).
+- **SHA-256 RTL:** complete and matches the contract. The alias bug at offset ≥ `0x100` found by P-08 was fixed in `a968cce`.
+- **Different reset polarity** between the RTL (active-high) and the UVM interface (active-low): handled in `tb_sha256_top`.
+- **Parameters:** A1, A2 fixed at I-05 (section 2).
