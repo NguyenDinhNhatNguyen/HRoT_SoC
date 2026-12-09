@@ -174,11 +174,12 @@ n_macro = len(re.findall(r"^\s*sram_2k_macro\w*\s+\S+\s*\(", text, re.M))
 pu = ["// Written by asic/gls/run.sh: power-up value of the boot epoch record in the Master RAM macro",
       "`timescale 1ns / 1ps", "module gls_ram_powerup;"]
 if n_macro:
-    model = open(sys.argv[3]).read() if sys.argv[3] else ""
+    # The PDK macro model has non-ASCII bytes in its comments and the server's Python 3.6 reads with ASCII
+    model = open(sys.argv[3], errors="replace").read() if sys.argv[3] else ""
     arr = re.search(r"\breg\s*\[[^\]]+\]\s*(\w+)\s*\[[^\]]+\]", model)
     mods = {}
     for m in re.finditer(r"^\s*module\s+(\\?\S+?)\s*[(#;](.*?)^\s*endmodule", text, re.M | re.S):
-        mods[m.group(1).lstrip("\\")] = re.findall(r"^\s*(\\?[\w$]+)\s+(?:#\s*\(.*?\)\s*)?(\\?\S+)\s*\(", m.group(2), re.M | re.S)
+        mods[m.group(1).lstrip("\\")] = re.findall(r"^\s*(\\?[\w$]+)\s+(?:#\s*\(.*?\)\s*)?(\\\S+|[\w$]+)\s*\(", m.group(2), re.M | re.S)
     def ident(name):
         return name + " " if name.startswith("\\") else name
     paths = []
@@ -230,8 +231,8 @@ grep -qE '^[[:space:]]*IMEM[A-Za-z0-9_]*[[:space:]]+imem[[:space:]]*\(' "$netlis
     echo "netlist: $n_bb memory black boxes (RTL models), $n_macro SRAM macros${macro_note:+, $macro_note}"
     if [ -n "$sdf" ]; then
         echo "SDF: $sdf, clock period $(awk "BEGIN {print 2 * ${GLS_HALF:-5.5}}") ns, timing checks $([ "${TCHECKS:-1}" = 0 ] && echo off || echo on)"
-        echo "cell model: $lib, $(grep -c '^ *specify' "$lib") specify blocks"
-        grep -q '^ *specify' "$lib" || echo "WARNING: the cell model has no specify block, no delay is annotated, set GLS_LIB"
+        echo "cell model: $lib, $(grep -c '^[[:space:]]*specify' "$lib") specify blocks"
+        grep -q '^[[:space:]]*specify' "$lib" || echo "WARNING: the cell model has no specify block, no delay is annotated, set GLS_LIB"
         echo "SDF annotation messages: $(grep -cE '\*(W|E),SDF' "$out/xrun.log"), timing violations: $(grep -c 'Timing violation' "$out/xrun.log")"
     fi
     if [ "${SAIF:-0}" = 1 ]; then
