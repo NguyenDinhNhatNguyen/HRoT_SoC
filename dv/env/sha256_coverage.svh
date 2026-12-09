@@ -1,4 +1,4 @@
-// SHA-256 functional coverage (P-19, test plan docs/verification/SHA256_UVM_TestPlan.md section 6)
+// SHA-256 functional coverage (P-19)
 //
 // Passive: it listens to the AXI4-Lite monitor only, like sha256_scoreboard, and rebuilds what it needs
 // from the bus (BUSY/DONE phase, block chains, message length). Compiled only with +define+HROT_COV

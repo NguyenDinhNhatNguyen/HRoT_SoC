@@ -1,4 +1,4 @@
-// SHA-256 register model and passive scoreboard (P-17, test plan docs/verification/SHA256_UVM_TestPlan.md)
+// SHA-256 register model and passive scoreboard (P-17)
 //
 // The scoreboard listens to the AXI4-Lite monitor only. It rebuilds each block from the BLOCK writes,
 // computes the digest with the C reference model through DPI (dv/env/sha256_ref_dpi.c, the same

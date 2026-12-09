@@ -6,7 +6,7 @@ Usage: cov_summary.py <cvg.txt> <code.txt>
   code.txt  vcover report -code bcesf -byDU merged.ucdb
 
 Prints one line per covergroup type and per design unit of the RTL under test, lists the bins that were
-never hit, and checks the targets of docs/verification/SHA256_UVM_TestPlan.md section 6. Exit code 1
+never hit, and checks the coverage targets set below. Exit code 1
 when a target is missed.
 """
 import re
