@@ -75,3 +75,9 @@ sram_2k_macro*
 # Local work notes, not shared
 HANDOFF.md
 sim/wlft*
+
+# Local tooling, never pushed
+.vscode/
+.claude/
+CLAUDE.md
+graphify-out/
