@@ -1,6 +1,6 @@
 # HRoT_SoC v2 — Bản đồ địa chỉ & thanh ghi
 
-> Người giữ: Nguyên (RTL). Cập nhật: 01/12/2026 (gỡ Secure DMA và Boot_Verifier, ROM và RAM của vùng Secure lên 8 KB). Firmware/HAL lấy địa chỉ từ file này, bản C của nó là `fw/hal/soc_map.h`.
+> Người giữ: Nguyên (RTL). Cập nhật: 05/12/2026 (01/12: gỡ Secure DMA và Boot_Verifier, ROM và RAM của vùng Secure lên 8 KB. 04/12, M9: Boot ROM lên 16 KB. 05/12: bản ghi epoch `.noinit` ở đầu RAM Master). Firmware/HAL lấy địa chỉ từ file này, bản C của nó là `fw/hal/soc_map.h`.
 > Mọi thanh ghi 32-bit, truy cập word căn lề. Ngoại vi APB trả kết quả ngay (0 wait state).
 
 ## Thế giới Secure: bus Master (AXI4-Lite)

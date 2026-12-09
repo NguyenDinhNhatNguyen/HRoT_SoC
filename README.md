@@ -14,11 +14,15 @@ Hai vùng tách rời: vùng **Secure** (lõi Secure, Secure ROM, Secure RAM, SH
   và không với tới bus Secure. Lõi Secure chỉ chạm RAM App và SPI qua Firewall, khi lõi Main còn bị giữ reset.
 - **Mã hóa mailbox:** lõi Main nhờ lõi Secure mã hóa hoặc giải mã bằng Ascon-AEAD128 (NIST SP 800-232), khóa chỉ nằm bên
   Secure (`docs/spec/Mailbox_Ascon_Protocol.md`).
+- **Kênh Host:** máy ngoài nói chuyện với lõi Main qua UART1, lõi Main chuyển tiếp tới lõi Secure qua mailbox. Hai bên bắt
+  tay bằng HMAC-SHA256 với khóa gốc chung, khóa phiên Ascon chỉ nằm trong lõi Secure, gói lệnh cũ bị từ chối. Epoch khởi
+  động giữ trong Secure RAM nên phiên đã ghi không phát lại được sau khi SoC reset (`Mailbox_Ascon_Protocol.md` mục 8,
+  Host giả `fw/tools/kx_host.py`).
 - **Giảm công suất:** lõi Secure ngủ bằng WFI khi chờ và có thể dừng clock (`CORE_CLOCK_GATE`, bật ở bản ASIC). Cờ báo trước
   của WDT đánh thức nó đúng lúc để đá WDT.
 - **Kiểm chứng:** TB đơn vị, UVM, chương trình tự kiểm cho lõi, test host cho firmware, TB toàn SoC với firmware thật và các
   bài tấn công (firmware hay dữ liệu bị sửa, sửa header, độ dài sai, firmware cũ ký đúng, lõi Main bị chiếm tấn công
-  địa chỉ Secure, Firewall, SPI và dịch vụ Ascon), Virtual Platform SystemC, coverage.
+  địa chỉ Secure, Firewall, SPI và dịch vụ Ascon, phát lại phiên Host sau reset), Virtual Platform SystemC, coverage.
 
 ## Cài đặt
 

@@ -9,10 +9,10 @@
 | `run_yosys.sh`, `yosys/` | Chạy thử Yosys + NanGate45 cho `SoC_Top` trong docker để lấy số sơ bộ (`make asic-yosys`). Bộ nhớ là black box (`yosys/mem_bb.v`) |
 | `genus/` | Luồng Genus cho `ASIC_Top` với GPDK45, chỉ chạy trên server trường (`make asic-genus`, Phát, 12/11). `sweep.sh` quét chu kỳ, `save.sh` chép report của Genus, lượt quét và GLS. Xem mục "Chạy Genus trên server trường" |
 | `gls/`, `macro_info.sh` | Mô phỏng mức cổng bằng Xcelium (`make asic-gls`), đọc thông số macro SRAM (`make asic-macro-info`) (Phát, 13/11, chạy trên server từ 18/11). Từ 16/11 `gls/run.sh` nhận cả netlist `SRAM=1 ROM=1` |
-| `rtl/mem/RAM_Macro_*.v`, `dv/models/sram_macro_model.v` | Wrapper SRAM cho hai RAM 4 KB trên macro `sram_2k_macro` (Nguyên, 16/11, phase 1). Bật bằng `make asic-genus SRAM=1 ROM=1` và `make asic-lec SRAM=1 ROM=1`, mặc định tắt. Mô hình macro chỉ để mô phỏng (`make sim-ram`, `make test`). Hai ROM là logic sinh từ file hex (`make rom-images`, `rtl/mem/ROM_Logic.v`, bật bằng `ROM=1`), Phase 2, 16/11. Chi tiết ở `docs/project/ASIC_Flow.md` |
+| `rtl/mem/RAM_Macro_*.v`, `dv/models/sram_macro_model.v` | Wrapper SRAM trên macro `sram_2k_macro` (Nguyên, 16/11, phase 1): lúc đầu hai RAM 4 KB, từ 01/12 RAM Master 8 KB (2 macro), RAM App 4 KB và IMEM 4 KB, tổng 4 macro. Bật bằng `make asic-genus SRAM=1 ROM=1` và `make asic-lec SRAM=1 ROM=1`, mặc định tắt. Mô hình macro chỉ để mô phỏng (`make sim-ram`, `make test`). ROM là logic sinh từ file hex (`make rom-images`, `rtl/mem/ROM_Logic.v`, bật bằng `ROM=1`), Phase 2, 16/11. Từ M7 chỉ còn Boot ROM trên chip (16 KB từ M9), ROM App là flash ngoài chip. Chi tiết ở `docs/project/ASIC_Flow.md` |
 | `lec/`, `pnr/`, `sta/`, `save_reports.sh` | Script nháp cho LEC (Conformal), Innovus và Tempus (Nguyên, 15/11), dựa trên flow đã chạy của RV32i-SoC, đã chạy trên HRoT_SoC ngày 18/11, 25/11 và 04/12. Các bước, cổng nghiệm thu và việc còn lại ở `docs/project/ASIC_Flow.md` |
 
-`SoC_Top.sdc` không ghi sẵn chu kỳ clock và độ trễ I/O: phải đặt hai biến `CLK_PERIOD_NS` và `IO_DELAY_NS` trước khi `source`, nếu thiếu thì SDC báo lỗi. Cổng lấy từ `rtl/top/SoC_Top.v`. Luồng Genus và Innovus dùng `ASIC_Top.sdc`, chỉ cần `CLK_PERIOD_NS` (`synth.tcl` đặt từ biến `PERIOD`), độ trễ vào ra theo tỉ lệ chu kỳ của Lab 01 (vào 24%, ra 20%, xem mục "Chạy Genus trên server trường"). Chu kỳ chốt là 11 ns: quét 12 tới 6 ns ngày 18/11 rồi chọn theo quy tắc chừa 10%, dùng cho các lần chạy 25/11 và 04/12 (P-33). Giá trị đề xuất ban đầu 20 ns (09/11) chỉ để chạy thử lần đầu. Các đầu vào được coi là bất đồng bộ theo ràng buộc FPGA (`fpga/intel/de2/constraints.sdc`), cần kiểm lại khi có vòng pad của ASIC, nhất là `reset_system` (top FPGA đồng bộ nó trước khi vào `SoC_Top`).
+`SoC_Top.sdc` không ghi sẵn chu kỳ clock và độ trễ I/O: phải đặt hai biến `CLK_PERIOD_NS` và `IO_DELAY_NS` trước khi `source`, nếu thiếu thì SDC báo lỗi. Cổng lấy từ `rtl/top/SoC_Top.v`. Luồng Genus và Innovus dùng `ASIC_Top.sdc`, chỉ cần `CLK_PERIOD_NS` (`synth.tcl` đặt từ biến `PERIOD`), độ trễ vào ra theo tỉ lệ chu kỳ của Lab 01 (vào 24%, ra 20%, xem mục "Chạy Genus trên server trường"). Chu kỳ chốt là 11 ns: quét 12 tới 6 ns ngày 18/11 rồi chọn theo quy tắc chừa 10%, dùng cho các lần chạy 25/11, 04/12 và 09/12 (P-33). Giá trị đề xuất ban đầu 20 ns (09/11) chỉ để chạy thử lần đầu. Các đầu vào được coi là bất đồng bộ theo ràng buộc FPGA (`fpga/intel/de2/constraints.sdc`), cần kiểm lại khi có vòng pad của ASIC, nhất là `reset_system` (top FPGA đồng bộ nó trước khi vào `SoC_Top`).
 
 Số đo FPGA để so sánh nằm ở `docs/project/PPA_FPGA.md`.
 
@@ -88,13 +88,13 @@ Soạn 12/11/2026 cho riêng HRoT_SoC (top `ASIC_Top`, SDC `ASIC_Top.sdc`, kết
 | Clock gating | Bật mặc định (`CG=1`, `lp_clock_gating_min_flops 4`). `CG=0` cho bản so sánh |
 | Thư viện | `slow_vdd1v0_basiccells.lib` (corner setup). Genus chỉ kiểm setup, hold và recovery, removal để cho Tempus |
 
-Mặc định các bộ nhớ là black box (không đọc `rtl/mem`): 4 ở lần chạy 12/11, 3 từ M7 (`master_ram`, `app_ram`, `boot_rom`, ROM App thành flash ngoài chip). Từ 16/11 có wrapper SRAM cho hai RAM và ROM logic cho hai ROM (Nguyên, `dbbefa9`, `5dbb80c`): `make asic-genus SRAM=1 ROM=1` đọc thêm `sram_2k_macro.lib`, không còn black box, và `synth.tcl` kiểm đúng số instance `sram_2k_macro` (2 lúc đó, 4 từ 01/12: Secure RAM 8 KB thành 2 macro, thêm IMEM N-46). Cách này chưa chạy trên server.
+Mặc định các bộ nhớ là black box (không đọc `rtl/mem`): 4 ở lần chạy 12/11, 3 từ M7 (`master_ram`, `app_ram`, `boot_rom`, ROM App thành flash ngoài chip). Từ 16/11 có wrapper SRAM cho hai RAM và ROM logic cho hai ROM (Nguyên, `dbbefa9`, `5dbb80c`): `make asic-genus SRAM=1 ROM=1` đọc thêm `sram_2k_macro.lib`, không còn black box, và `synth.tcl` kiểm đúng số instance `sram_2k_macro` (2 lúc đó, 4 từ 01/12: Secure RAM 8 KB thành 2 macro, thêm IMEM N-46). Cách này đã chạy trên server từ 18/11.
 
 Các bước trong MobaXterm (SSH vào server):
 
 ```bash
 git clone https://github.com/NguyenDinhNhatNguyen/HRoT_SoC.git ~/HRoT_SoC   # lần đầu
-cd ~/HRoT_SoC && git pull                                                   # các lần sau
+cd ~/HRoT_SoC && git pull --rebase origin main                              # các lần sau, không merge
 which genus && ls ~/PDK_GPDK45/lib/slow_vdd1v0_basiccells.lib               # kiểm tool và PDK
 make asic-genus > genus_run.txt 2>&1 &                                      # chạy nền
 grep -E 'Genus done|ERROR|WARNING' genus_run.txt                            # xem tiến độ
@@ -105,7 +105,7 @@ grep -E 'Genus done|ERROR|WARNING' genus_run.txt                            # xe
 | `make asic-genus` | Genus, có clock gating, 20 ns | `asic/out_genus/` (netlist, SDC, SDF, `reports/`), log ở `asic/run_genus/genus.log` |
 | `make asic-genus PERIOD=10` | Đổi chu kỳ, độ trễ vào ra đổi theo | Như trên, ghi đè |
 | `make asic-genus CG=0` | Không clock gating, để so công suất | Như trên, ghi đè. Bản so sánh có sẵn trong lượt quét |
-| `make asic-genus SRAM=1 ROM=1` | Hai RAM trên macro `sram_2k_macro`, hai ROM là logic. Cần `make rom-images` trước (3 file hex trong `fw/build/`, `python3`). `SRAM=1` hoặc `ROM=1` riêng lẻ cũng chạy được | Như trên, ghi đè. `summary.txt` phải ra `memories_black_box=0`, `macros=2`. Chưa chạy thật |
+| `make asic-genus SRAM=1 ROM=1` | Các RAM trên macro `sram_2k_macro`, Boot ROM là logic. Cần `make rom-images` trước (3 file hex trong `fw/build/`, `python3`). `SRAM=1` hoặc `ROM=1` riêng lẻ cũng chạy được | Như trên, ghi đè. `summary.txt` phải ra `memories_black_box=0`, `macros=4` (2 trước 01/12). Chạy trên server từ 18/11 |
 | `make asic-genus MEM_BB=stub` | Thử khai hướng chân cho 3 bộ nhớ bằng `yosys/mem_bb.v` | Chỉ nhận nếu `summary.txt` vẫn ra `flops=7069` và `assigns=0`. Chưa chạy thật |
 | `make asic-genus-sweep` | Quét 20, 12, 10, 8, 7, 6 ns rồi một lần `CG=0` ở 20 ns, lần lượt từng lần (khoảng 70 phút). Đổi danh sách: `PERIODS="10 9 8"`. Thêm `SRAM=1 ROM=1` thì quét netlist không còn black box, tên lần chạy có đuôi `_sram_rom` nên không ghi đè lượt quét trước | `asic/out_sweep/<lần chạy>/`, bảng ở `asic/out_sweep/summary.md` (hoặc `summary_sram_rom.md`) |
 | `make asic-lec` | Conformal so RTL với netlist (`lec/run_lec.sh` của Nguyên), bộ nhớ là black box ở cả hai phía. `DRY_RUN=1` chỉ sinh dofile. Netlist `SRAM=1 ROM=1` thì chạy `make asic-lec SRAM=1 ROM=1` | `asic/out_lec/lec.txt`, report ở `asic/out_lec/reports/`. Lưu bằng `make asic-lec-save` |
@@ -134,7 +134,7 @@ Tiêu chí nghiệm thu, report trong `asic/out_genus/reports/`:
 
 Lưu ý về Genus trên server: Genus đọc Verilog-2001 nên không khai báo `localparam` trong `generate` (RTL hiện tại không có). Genus không ghi đè log mà tạo `genus.log1`, `genus.log2` (`make` đã xoá log cũ). Không dùng `git add -f`.
 
-Giới hạn của lần chạy mặc định: bộ nhớ là black box nên report không có diện tích bộ nhớ và đường đi qua bộ nhớ không được tính giờ, giống lần chạy Yosys. Số đầy đủ lấy từ lần chạy `SRAM=1 ROM=1` (wrapper có từ 16/11, chưa chạy trên server). Ở lần chạy đó `.lib` của macro chỉ có góc typical còn cell chuẩn ở góc slow, nên timing qua macro lạc quan hơn thực tế.
+Giới hạn của lần chạy mặc định: bộ nhớ là black box nên report không có diện tích bộ nhớ và đường đi qua bộ nhớ không được tính giờ, giống lần chạy Yosys. Số đầy đủ lấy từ lần chạy `SRAM=1 ROM=1` (wrapper có từ 16/11, chạy trên server từ 18/11). Ở lần chạy đó `.lib` của macro chỉ có góc typical còn cell chuẩn ở góc slow, nên timing qua macro lạc quan hơn thực tế.
 
 ## Thứ tự chạy P-33 (soạn 04/12/2026)
 
@@ -194,7 +194,7 @@ Còn mở: skew 116 ps chưa đạt 80 ps, mật độ ngoài macro 71,4% hơi t
 
 ## Kết quả buổi chạy lại 09/12/2026 (P-33, Boot ROM 16 KB)
 
-Chạy lại luồng P-33 trên RTL và firmware sau M9 (commit `fc4c438`: Host link trên UART1, trao đổi khoá, bản ghi boot epoch trong RAM Secure, nonce dừng ở 0xFFFFFFFE, Boot ROM 16 KB). Phát chạy thay vì máy Nguyên hỏng. Gói hex `D:\Downloads\hrot_fw_hex_0912` (firmware Secure 8.873 byte). Netlist `SRAM=1 ROM=1` ở 11 ns, 4 macro như ngày 04/12. Report ở `asic/reports/genus_macro/`, `lec_macro/`, `lec_pnr/`, `innovus/`, `sta/` (commit `2b8a02b`). Công suất chưa chạy (hết giờ ở trường), report `power/` vẫn là của ngày 04/12.
+Chạy lại luồng P-33 trên RTL và firmware sau M9 (commit `fc4c438`: Host link trên UART1, trao đổi khoá, bản ghi boot epoch trong RAM Secure, nonce dừng ở 0xFFFFFFFE, Boot ROM 16 KB). Phát chạy thay vì máy Nguyên hỏng. Gói hex `D:\Downloads\hrot_fw_hex_0912` (firmware Secure 8.873 byte). Netlist `SRAM=1 ROM=1` ở 11 ns, 4 macro như ngày 04/12. Report ở `asic/reports/genus_macro/`, `lec_macro/`, `lec_pnr/`, `innovus/`, `sta/` (commit `2b8a02b`). Công suất chạy cuối buổi (commit `2c1316b`, report ở `power/`).
 
 | Bước | Kết quả |
 | --- | --- |
@@ -210,13 +210,14 @@ Chạy lại luồng P-33 trên RTL và firmware sau M9 (commit `fc4c438`: Host 
 | **Tempus signoff (SPEF) sau ECO** | **Setup +0,071 ns, hold +0,019 ns, recovery +8,589 ns, removal +0,128 ns. Đạt ở 11 ns** |
 | LEC sau route (`G2G=1`) | PASS, 9.317 điểm tương đương, trên netlist sau ECO |
 | **GLS có SDF** | **PASS 8/8, 0 vi phạm timing, boot 917.163 chu kỳ, clock 11 ns.** Model cell có 489 khối `specify`, 988 thông báo SDF như ngày 04/12 (`SDFNSB` của macro, `SDFNET` của `RECREM`) |
-| Công suất | Chưa chạy. Lượt GLS trễ 0 ghi SAIF trên netlist sau ECO đã chạy tiếp sau buổi, file ở `asic/out_gls/ASIC_Top.saif` trên server. Buổi sau chỉ cần `SAIF=$PWD/asic/out_gls/ASIC_Top.saif make asic-power` (15 phút) |
+| Công suất (Voltus trên database sau ECO) | Vectorless 2,682 mW (trong cell 1,370, chuyển mạch 1,283, rò 0,029), đầu vào 0,2 mỗi chu kỳ 11 ns. **Theo SAIF 1,492 mW** (trong cell 0,768, chuyển mạch 0,693, rò 0,031) từ GLS trễ 0 trên netlist sau ECO, hai lần boot, clock 11 ns (04/12 dùng 10 ns rồi quy đổi). GLS SAIF PASS, boot 917.163 chu kỳ, SAIF phủ 99,72% net. Theo SAIF: clock 0,393 mW (26%), cổng A của Boot ROM logic 0,536 mW (36%, mỗi lần lấy lệnh tra cả bảng ROM tổ hợp, 04/12 cũng 35%), lõi App 0,243 mW, 4 macro SRAM 0,040 mW |
 
 Lỗi gặp trong buổi và đã sửa (commit `3accaf4`):
 
 - `gls/run.sh` đọc model macro của PDK bằng bảng mã mặc định, Python 3.6 trên server dùng ASCII mà model có byte khác ASCII trong comment, nên dừng ở "could not write the memory wrappers".
 - Regex lấy tên instance để dựng đường dẫn tới macro nhận cả `soc(.clk` khi Genus viết tên dính dấu ngoặc, nên `ram_powerup.v` sai cú pháp. Netlist giả dùng thử ở nhà có dấu cách trước ngoặc nên không lộ lỗi.
 - Dòng đếm khối `specify` chỉ nhận dòng thụt bằng dấu cách, model `gsclib045` thụt bằng tab, nên `gls_summary.txt` của lượt SDF in "0 specify blocks" và cảnh báo giả. Report đã lưu ghi số đúng.
+- Trên server, `git pull` không có `--rebase` tạo merge commit, rebase sau đó xung đột vì hai commit report cũ của server (25/11, 04/12) đã lên GitHub với hash khác. Đã đưa `main` của server về `origin/main` bằng `git reset --hard`, lịch sử cũ giữ ở nhánh `server_backup_0412`. Từ nay chỉ dùng `git pull --rebase origin main` trên server.
 
 Còn mở: `run_all.tcl` vẫn kết thúc route với setup âm khi `addFiller`, `editTrim`, `ecoRoute` sau `optDesign` làm mất khoảng 50 ps, nên lần này phải ECO tay. Skew 122 ps chưa đạt 80 ps. Mật độ ngoài macro 73,4%, sát ngưỡng 75%.
 

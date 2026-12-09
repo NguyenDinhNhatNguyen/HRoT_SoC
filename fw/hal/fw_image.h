@@ -15,7 +15,8 @@
  * Sizes: code up to the 4 KB IMEM, data up to 1 KB, so a full image is 32 + 4096 + 1024 + 32 = 5184 bytes.
  * Today the flash is the 4 KB App ROM, so header + code + data + tag must fit 4096 bytes (fw/app/app.ld and
  * rom_image.py check it). A full image fits the 8 KB Secure RAM with about 3 KB left for the Secure firmware
- * (its .bss and stack use about 1 KB today). Raising FW_IMAGE_DATA_MAX needs the Secure RAM budget checked again.
+ * (without the image buffer its .bss, the 12-byte boot epoch record and the 1 KB stack use about 1.4 KB
+ * since M9). Raising FW_IMAGE_DATA_MAX needs the Secure RAM budget checked again.
  *
  * Anti-rollback: the Secure firmware refuses an image whose version is below FW_IMAGE_MIN_VERSION, a
  * constant built into the Secure ROM. There is no one-time-programmable memory, so the floor only moves

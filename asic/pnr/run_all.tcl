@@ -6,6 +6,11 @@
 # is now part of this script (setupTargetSlack and editTrim below). Results in asic/README.md.
 # Ran again on 04/12 (P-33) with 4 sram_2k_macro: 14 VSS connectivity errors and 1 Metal1 DRC after
 # editTrim, both fixed by one ecoRoute run by hand, which is now part of this script (below).
+# Ran again on 09/12 (P-33, 16 KB Boot ROM): the script ended with setup -0.003 ns (Tempus -0.023 ns),
+# because addFiller, editTrim and ecoRoute run after optDesign and cost about 50 ps. One ECO by hand
+# fixed it (deleteFiller, setOptMode -setupTargetSlack 0.080, optDesign -postRoute -setup -hold,
+# addFiller, ecoRoute, DRC box fix, then save the netlist, SPEF and SDF again): Tempus setup +0.071 ns.
+# That ECO is not part of this script yet: check the final setup slack and run it if it is negative.
 # Each step saves DBS/<step>.enc in the run folder, for restoreDesign when debugging.
 #
 # Environment: CORE_W, CORE_H (see floorplan.tcl), UTIL is set in floorplan.tcl.
