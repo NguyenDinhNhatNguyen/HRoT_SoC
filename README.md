@@ -102,7 +102,17 @@ HRoT_SoC/
 - [docs/spec/SoC_Memory_Map.md](docs/spec/SoC_Memory_Map.md): bản đồ địa chỉ và thanh ghi, trình tự khởi động
 - [docs/spec/Security_Model.md](docs/spec/Security_Model.md): mô hình bảo mật, yêu cầu và truy vết tới test
 - [docs/spec/Mailbox_Ascon_Protocol.md](docs/spec/Mailbox_Ascon_Protocol.md): giao thức mailbox cho Ascon
-- [docs/project/Project_Status.md](docs/project/Project_Status.md): trạng thái kỹ thuật theo ngày
 - [docs/diagrams/](docs/diagrams/README.md): bộ sơ đồ kiến trúc và lưu đồ (draw.io)
+
+## Known limits and open items
+
+- Security limits L1 to L18 are listed in [docs/spec/Security_Model.md](docs/spec/Security_Model.md). The main ones: the HMAC key is a test key kept in the Boot ROM, a power loss resets the boot epoch on the FPGA (nonce reuse, L16 and L18), and there is no glitch or physical attack protection.
+- Clock tree skew of the ASIC run is 122 ps, above the 80 ps target (C-02). Timing signoff still passes. This is accepted as a known limit.
+- `asic/pnr/run_all.tcl` can end the route with negative setup slack. The 09/12/2026 run needed one manual ECO, see [docs/project/ASIC_Flow.md](docs/project/ASIC_Flow.md).
+- The Mailbox buffers hold 32 words. Reduce them to 16 words only if the ASIC area is too large.
+- The Secure core sleeps with WFI. Waking the Main core on a UART1 RX interrupt is not done.
+- The Host link over a real serial port is not tested. `DE2_Top.v` leaves UART1 unconnected because the board has one RS-232 port.
+- Power numbers of the FPGA are PowerPlay estimates, not measurements.
+- Task IDs such as P-37 or N-30 in comments and documents refer to the task list of the project, kept in the git history.
 
 Tiến độ và giao diện giữa hai người theo dõi ở Google Sheet "Tiến độ Kiến trúc hai vùng" (link trong `docs/README.md`).

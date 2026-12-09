@@ -1,6 +1,6 @@
 # Hướng dẫn phát triển — HRoT SoC
 
-> Đọc file này trước khi sửa code. Bộ sơ đồ kiến trúc và lưu đồ (22 trang): `docs/diagrams/`. Mô hình bảo mật và truy vết yêu cầu: `docs/spec/Security_Model.md`. Trạng thái và việc đang chờ: `docs/project/Project_Status.md`. Tiến độ, hạn và giao diện đã chốt (I-xx): [Google Sheet "HRoT_SoC — Tiến độ Kiến trúc hai vùng"](https://docs.google.com/spreadsheets/d/1KRVgqhBQTtMYmXy_JcUepT4pIpEweyZhe4eJqxbCPAY/edit) (từ 30/11, Sheet "Tiến độ Đồ án 2" cũ chỉ còn lịch sử) — **nguồn chính thức, đọc bản mới nhất trước khi làm**. Bản đồ địa chỉ/thanh ghi: `docs/spec/SoC_Memory_Map.md` (Nguyên giữ).
+> Đọc file này trước khi sửa code. Bộ sơ đồ kiến trúc và lưu đồ (22 trang): `docs/diagrams/`. Mô hình bảo mật và truy vết yêu cầu: `docs/spec/Security_Model.md`. Tiến độ, hạn và giao diện đã chốt (I-xx): [Google Sheet "HRoT_SoC — Tiến độ Kiến trúc hai vùng"](https://docs.google.com/spreadsheets/d/1KRVgqhBQTtMYmXy_JcUepT4pIpEweyZhe4eJqxbCPAY/edit) (từ 30/11, Sheet "Tiến độ Đồ án 2" cũ chỉ còn lịch sử) — **nguồn chính thức, đọc bản mới nhất trước khi làm**. Bản đồ địa chỉ/thanh ghi: `docs/spec/SoC_Memory_Map.md` (Nguyên giữ).
 
 ## 1. Cấu trúc và phân công
 

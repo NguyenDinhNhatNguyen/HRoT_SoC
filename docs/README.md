@@ -13,8 +13,6 @@ Tiến độ, hạn và các giao diện đã chốt (I-xx) của kiến trúc h
 | `spec/` | [Mailbox_Ascon_Protocol.md](spec/Mailbox_Ascon_Protocol.md) | Giao thức mailbox cho Ascon-AEAD128 (I-10, P-36): khung tin, lệnh ENCRYPT/DECRYPT, STATUS, khóa, nonce, AD | Phát |
 | `verification/` | [SHA256_UVM_TestPlan.md](verification/SHA256_UVM_TestPlan.md) | Kế hoạch kiểm chứng UVM cho SHA-256 | Phát |
 | `guides/` | [Dev_Guide.md](guides/Dev_Guide.md) | Phân công, giao kèo của lõi, cách chạy kiểm tra, quy ước code | Phát |
-| `project/` | [Project_Plan.md](project/Project_Plan.md) | Kế hoạch tổng thể, mốc, lộ trình theo tuần | Phát |
-| `project/` | [Project_Status.md](project/Project_Status.md) | Trạng thái kỹ thuật hiện tại và các điểm cần lưu ý | Phát |
 | `project/` | [PPA_FPGA.md](project/PPA_FPGA.md) | Báo cáo PPA FPGA của ba kit (tốc độ, tài nguyên, công suất ước tính) cho N-30 | Nguyên |
 | `project/` | [ASIC_Flow.md](project/ASIC_Flow.md) | 11 bước flow ASIC (Genus, LEC, GLS, Innovus, Tempus, Voltus), lệnh và cổng nghiệm thu từng bước, theo tab Flow ASIC của Sheet | Nguyên |
 
