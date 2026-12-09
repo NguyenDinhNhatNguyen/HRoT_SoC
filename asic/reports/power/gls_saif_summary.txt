@@ -3,11 +3,10 @@ SAIF: asic/out_gls/ASIC_Top.saif
 ok  : reset_system rises with the clock stopped
 ok  : reset_system still high after the first edge
 ok  : reset_system falls on the second edge
-Boot after 800564 cycles: LED=01 app_running=1
+Boot after 917163 cycles: LED=01 app_running=1
 ok  : Secure Boot releases the App through ASIC_Top
 ok  : reset_system rises between clock edges
 ok  : App held in reset while the pad reset is low
 ok  : second release also takes two edges
 ok  : Secure Boot releases the App again after the reset
 ASIC_Top_tb RESULT: PASS
-SAIF run: routed netlist, zero delay, clock 10 ns (testbench default), both boots, 16.05 ms. Scale internal and switching by 10/11 for 11 ns
