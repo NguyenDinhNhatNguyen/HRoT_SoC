@@ -1,5 +1,7 @@
 # HRoT_SoC
 
+**Project 2 / Đồ án 2 (CE206).** The submitted version is the tag `do-an-2-final`.
+
 Asymmetric dual-core RISC-V SoC with physical isolation and secure boot (Hardware Root of Trust & Secure Boot).
 Two separate zones: the **Secure** zone (Secure core, Secure ROM, Secure RAM, SHA-256, WDT, debug UART) holds the keys and decides
 whether the **Main** core (Normal zone: IMEM, RAM, UART1, GPIO1, TIMER1) may run.
